@@ -6,7 +6,7 @@
    ========================================================================= */
 import type { ArchitectureDocument, Connection, Piece } from './types.ts';
 import type { Analysis } from './engine.ts';
-import { claimedCapabilities, decisionsFor, pieceLabel, requirementNeeds } from './engine.ts';
+import { claimedCapabilities, decisionsFor, pieceLabel, removalDecision, requirementNeeds } from './engine.ts';
 import { techSpec } from './catalog.ts';
 import { serialize } from './serialize.ts';
 // @ts-ignore legacy JS module without types
@@ -89,7 +89,7 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
   const removing = existingMode ? doc.pieces.filter((p) => p.status === 'removing').sort((a, b) => a.id.localeCompare(b.id)) : [];
   for (const p of removing) {
     const conns = doc.connections.filter((c) => c.from === p.id || c.to === p.id);
-    const reasonOf = decisionsFor(doc, p.id)[0];
+    const reasonOf = removalDecision(doc, p.id);
     changes.push({
       id: p.id, title: `Remove ${pieceLabel(p)}`, refs: [p.id, ...conns.flatMap((c) => [c.from, c.to])],
       lines: [

@@ -102,12 +102,14 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
   const S = STRATEGIES[c.strategy];
   const uById = new Map(units.map(u => [u.id, u])), has = id => uById.has(id);
   const prs = plan.prs, prLabel = id => 'PR ' + plan.pById.get(id).n;
+  const present = plan.ordered.filter(u => !plan.work.includes(u)), isPresent = u => present.includes(u);
   const repo = `${c.repoType === 'new' ? 'New' : 'Existing'} ${e.isMono ? 'monorepo' : 'single-package repository'}`;
 
   P(`# Bootstrap Implementation — ${c.name}`); gap();
   P(`> This is the single implementation prompt produced by Bootstrap Planner (catalog v${CATALOG_VERSION}, configuration ${fingerprint(c)}). Every PR described below is part of this one prompt.`); gap();
   P('## Objective'); gap();
-  P(`Bootstrap the ${c.repoType === 'new' ? 'new' : 'existing'} repository for **${c.name}** according to the architecture decisions, the cross-cutting strategies and the ${/^[A-Z][a-z]/.test(S.en) ? S.en[0].toLowerCase() + S.en.slice(1) : S.en} strategy below. Deliver infrastructure and wiring only: no product features, sample domains, or placeholder business logic.`); gap();
+  if (present.length) P(`Change the existing repository for **${c.name}**: build only the scopes in the PRs below. Everything listed as already in the repository exists; build on it and do not re-create, replace or reconfigure it. Deliver infrastructure and wiring only: no product features, sample domains, or placeholder business logic.`, plan.work.map(u => u.id));
+  else P(`Bootstrap the ${c.repoType === 'new' ? 'new' : 'existing'} repository for **${c.name}** according to the architecture decisions, the cross-cutting strategies and the ${/^[A-Z][a-z]/.test(S.en) ? S.en[0].toLowerCase() + S.en.slice(1) : S.en} strategy below. Deliver infrastructure and wiring only: no product features, sample domains, or placeholder business logic.`); gap();
 
   P('## 1. Project Context'); gap();
   P(`- **Project:** ${c.name}`);
@@ -157,12 +159,13 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
   if (has('ts')) P(`- TypeScript ${e.tsStrict === 'strict' ? 'with strict settings plus `noUncheckedIndexedAccess`' : 'with `strict: true`'} in every TypeScript package.`, ['ts']);
   if (e.ecos.length > 1) P('- Follow each ecosystem\'s idiomatic project layout and tooling; do not force one language\'s conventions onto another.');
   if (c.repoType === 'existing') P('- The repository already exists. Inspect its structure, conventions and tooling first; adapt what is there instead of re-scaffolding, and never delete existing work to make room for the bootstrap.');
+  if (present.length) P(`- Already in the repository, not to rebuild: ${present.map(u => u.en).join(', ')}.`, present.map(u => u.id));
   P('- Only the technologies listed under Confirmed selections may be added.');
   gap();
 
   P('## 2. Architecture Decisions'); gap();
   P('### Confirmed selections'); gap();
-  for (const u of plan.ordered) P(`- **${u.area}${u.cat === 'app' ? ` (${u.label})` : ''}:** ${tl(u.tech)}${u.id === 'db' ? ` via ${tl(e.orm)}` : ''}${u.custom ? ' *(user-specified)*' : ''}`, [u.id]);
+  for (const u of plan.ordered) P(`- **${u.area}${u.cat === 'app' ? ` (${u.label})` : ''}:** ${tl(u.tech)}${u.id === 'db' ? ` via ${tl(e.orm)}` : ''}${u.custom ? ' *(user-specified)*' : ''}${isPresent(u) ? ' *(already in the repository)*' : ''}`, [u.id]);
   gap();
   if (an.customs.length){
     P('### User-specified solutions (not in the catalog)'); gap();
@@ -214,7 +217,9 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
   if (!an.gaps.length) P('- None.');
   for (const g of an.gaps){
     const r = g.req && REQUIREMENTS.find(x => x.id === g.req);
-    if (g.id === 'gap:deploy') P('- **Deployment target:** not decided. Do not configure any hosting or deployment. Mention it in the completion report.', [g.id]);
+    const deferred = g.id === 'gap:deploy' && c.deferrals && c.deferrals.deploy;
+    if (deferred) P(`- **Deployment target:** deferred. ${deferred.reason} Reopen when: ${deferred.condition} Do not configure any hosting or deployment.`, [g.id]);
+    else if (g.id === 'gap:deploy') P('- **Deployment target:** not decided. Do not configure any hosting or deployment. Mention it in the completion report.', [g.id]);
     else P(`- **${g.en}:** required by “${r.en}”, but nothing was selected. Do not pick a technology on your own; document the gap and report it.`, [g.id, 'req:'+g.req]);
   }
   gap();
@@ -223,7 +228,7 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
   const allIds = prs.flatMap(p => p.units.map(u => u.id));
   if (c.strategy === 'single'){
     P(`- **Strategy:** ${S.en}. Implement everything on one branch and open exactly one PR.`, allIds);
-    P(`- **Sequence:** commit stage by stage in this order: ${plan.ordered.map((u, i) => `${i+1}. ${u.en}`).join(' → ')}.`, allIds);
+    P(`- **Sequence:** commit stage by stage in this order: ${plan.work.map((u, i) => `${i+1}. ${u.en}`).join(' → ')}.`, allIds);
     P('- **Dependencies:** each stage may rely only on stages committed before it.');
     P('- **Parallelization:** none; stages are sequential inside the single PR.');
   } else {

@@ -57,6 +57,13 @@ function normalize(c){
   const reasons = {};
   for (const [id, why] of Object.entries(c.decisions && typeof c.decisions === 'object' ? c.decisions : {})) if (typeof why === 'string' && why.trim()) reasons[id] = why;
   if (Object.keys(reasons).length) c.decisions = Object.fromEntries(Object.entries(reasons).sort(([a], [b]) => a < b ? -1 : 1)); else delete c.decisions;
+  // Deferred decisions (stage 5): only the deployment target, and only while it is undecided.
+  const dd = (c.deferrals && c.deferrals.deploy) || {}, deferred = {};
+  for (const k of ['reason', 'condition']) if (typeof dd[k] === 'string' && dd[k].trim()) deferred[k] = dd[k];
+  if (c.deploy === 'undecided' && Object.keys(deferred).length) c.deferrals = {deploy: deferred}; else delete c.deferrals;
+  // What an existing repository already has (stage 5): unit ids, only for an existing repository.
+  if (c.repoType === 'existing' && Array.isArray(c.present)){ const p = [...new Set(c.present.filter(x => typeof x === 'string'))].sort(); if (p.length) c.present = p; else delete c.present; }
+  else delete c.present;
   return c;
 }
 

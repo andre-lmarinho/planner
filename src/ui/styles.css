@@ -417,3 +417,16 @@ svg.focus .n.sys.hl{opacity:1}
 .issues .kept{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line2);display:flex;flex-direction:column;gap:4px}
 .issues .keptrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;font-size:11.5px;cursor:pointer}
 .issues .keptrow span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* stage 5: an existing repository, deferring, removing */
+.n.present .body{fill:#101216;stroke-dasharray:2 3}
+.n.present .ttl,.n.present .sub{opacity:.55}
+.n.present .kick{opacity:.75}
+.pgroup{margin-top:10px}
+.pgroup .rql{display:block;margin-bottom:4px}
+.opt.sm{padding:5px 8px;font-size:12px}
+.opt.sm span b{font-weight:500}
+.deferblock{margin-top:8px}
+.deferform{margin-top:6px;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #ff6b6b33;border-radius:8px;background:#ff6b6b0a}
+.deferform .rql{color:#ffc2c2}
+.blocked .deferform button{display:inline-block;align-self:flex-start;margin-top:2px;text-decoration:none;color:var(--text)}

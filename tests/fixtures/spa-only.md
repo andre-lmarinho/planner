@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration f5c2d1d9). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration 77de4381). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -108,7 +108,7 @@ Use these flows as the reference for where each concern lives. Steps run top to 
 - **Social sign-in:** required by “Sign in with Google or GitHub”, but nothing was selected. Do not pick a technology on your own; document the gap and report it.
 - **Persistence layer:** required by “Data persists between sessions”, but nothing was selected. Do not pick a technology on your own; document the gap and report it.
 - **Public marketing site:** required by “Public marketing site with SEO”, but nothing was selected. Do not pick a technology on your own; document the gap and report it.
-- **Deployment target:** not decided. Do not configure any hosting or deployment. Mention it in the completion report.
+- **Deployment target:** deferred. Hosting is chosen once the first version runs end to end. Reopen when: The first version is ready for real users. Do not configure any hosting or deployment.
 
 ## 3. Implementation Strategy
 

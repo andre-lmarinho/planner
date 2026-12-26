@@ -12,7 +12,7 @@ import { fingerprint } from '../src/generator/prompt.js';
 import { normalize } from '../src/configuration/normalize.js';
 import { promptText } from '../src/model/prompt.ts';
 import { analyze } from '../src/model/engine.ts';
-import { proposePiece, dropProposal, openDecision, uniqueId } from '../src/model/edit.ts';
+import { proposePiece, dropProposal, openDecision, uniqueId, markRemoval, cancelRemoval } from '../src/model/edit.ts';
 // @ts-ignore JS test helpers
 import { buildScenario } from './scenarios.mjs';
 // @ts-ignore JS test helpers
@@ -78,11 +78,14 @@ describe('an architecture.json as a source: the Turistar', () => {
     assert.match(text, /Connections to create:\*\*\n {2}- Next\.js `reads-writes` IndexedDB \(browser\) \(client side\): pending itinerary edits/);
   });
 
-  test('removing a piece produces one PR that removes its uses first', () => {
+  test('removing a piece needs a reason, then produces one PR that removes its uses first', () => {
     const doc = turistar();
     doc.pieces.find((p) => p.id === 'wikidata')!.status = 'removing';
+    assert.deepEqual(planFromDocument(doc).blockers.map((i) => i.code), ['removal.reason-missing']);
+    markRemoval(doc, 'wikidata', 'Place facts now come from Geoapify.');
     const text = prompt(doc)!;
     assert.deepEqual(prTitles(text), ['Remove Wikidata']);
+    assert.match(text, /### PR 1: Remove Wikidata\n- \*\*Why:\*\* Place facts now come from Geoapify\./);
     assert.match(text, /First remove these uses, then the dependency and its configuration:\*\*\n {2}- Next\.js `calls` Wikidata/);
   });
 
@@ -259,6 +262,51 @@ describe('decisions: proposing, comparing and deciding (stage 4)', () => {
     assert.equal(openDecision(doc, 'typesense'), 'bring-typesense');
     assert.equal(openDecision(doc, 'typesense'), 'bring-typesense');
     assert.equal(uniqueId(doc, 'typesense'), 'typesense-2');
+  });
+});
+
+describe('changes to an existing system (stage 5)', () => {
+  test('a deferral and the marks of an existing repository are kept only where they apply', () => {
+    const c = buildScenario('existing-repo', catalog);
+    c.present = ['db', 'app:a1', 'db', 'nope'];
+    normalize(c);
+    assert.deepEqual(c.present, ['app:a1', 'db', 'nope']);
+    assert.ok(c.deferrals.deploy.reason);
+    c.repoType = 'new'; c.deploy = 'vercel';
+    normalize(c);
+    assert.equal('present' in c, false);
+    assert.equal('deferrals' in c, false);
+  });
+
+  test('the order of the marks does not change the prompt', () => {
+    const units = fromForm('default-grouped').legacy.units.map((u: { id: string }) => u.id);
+    const a = buildScenario('existing-repo', catalog), b = buildScenario('existing-repo', catalog);
+    a.present = units.slice(0, 10); b.present = units.slice(0, 10).reverse();
+    assert.equal(promptText(planFromConfig(a).blocks!), promptText(planFromConfig(b).blocks!));
+  });
+
+  test('marking a piece for removal and keeping it after all restores the document', () => {
+    const doc = turistar(), before = serialize(doc);
+    assert.equal(markRemoval(doc, 'wikidata', 'Not used anymore.'), 'remove-wikidata');
+    assert.equal(doc.pieces.find((p) => p.id === 'wikidata')!.status, 'removing');
+    cancelRemoval(doc, 'wikidata');
+    assert.equal(serialize(doc), before);
+  });
+
+  test('removing a piece with a past decision keeps its history and needs no duplicate warning', () => {
+    const doc = turistar();
+    markRemoval(doc, 'supabase-realtime', 'Collaboration moves to a CRDT service.');
+    const codes = planFromDocument(doc).blockers.map((i) => i.code);
+    assert.ok(!codes.includes('decision.duplicate'));
+    assert.ok(!codes.includes('removal.reason-missing'));
+    assert.ok(codes.includes('requirement.unmet'), 'collaboration is a must and falls without Realtime');
+    assert.ok(doc.decisions.some((d) => d.id === 'realtime-transport'), 'the past decision stays');
+  });
+
+  test('a proposed piece cannot be marked for removal: it is dropped instead', () => {
+    const doc = turistar();
+    const { piece } = proposePiece(doc, { kind: 'search', tech: 'meilisearch', from: 'web' });
+    assert.equal(markRemoval(doc, piece, 'x'), null);
   });
 });
 

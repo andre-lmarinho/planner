@@ -1,7 +1,8 @@
 /* =========================================================================
-   model/edit — changes to an architecture document made from the interface (stage 4)
+   model/edit — changes to an architecture document made from the interface (stages 4 and 5)
    Propose a piece (with its connection and a pending decision), open a decision for a
-   proposed piece, drop a proposal. Each one mutates the document it receives.
+   proposed piece, drop a proposal, mark an existing piece for removal or keep it after all.
+   Each one mutates the document it receives.
    ========================================================================= */
 import type { ArchitectureDocument, ConnectionKind, PieceKind } from './types.ts';
 import { decisionsFor, pieceLabel } from './engine.ts';
@@ -77,4 +78,24 @@ export function dropProposal(doc: ArchitectureDocument, decisionId: string): voi
   doc.connections = doc.connections.filter((c) => !gone.has(c.from) && !gone.has(c.to));
   for (const r of doc.requirements) if (r.pieces) { r.pieces = r.pieces.filter((id) => !gone.has(id)); if (!r.pieces.length) delete r.pieces; }
   for (const f of doc.flows) f.steps = f.steps.filter((s) => !gone.has(s.piece));
+}
+
+/** Marks an existing piece for removal (or updates the reason), with its `remove-<id>` decision; returns the decision id. */
+export function markRemoval(doc: ArchitectureDocument, pieceId: string, reason = ''): string | null {
+  const p = doc.pieces.find((x) => x.id === pieceId);
+  if (!p || p.status === 'proposed') return null;
+  p.status = 'removing';
+  const id = `remove-${pieceId}`;
+  const d = doc.decisions.find((x) => x.id === id);
+  if (d) { d.reason = reason || d.reason; d.outcome = 'adopt'; }
+  else doc.decisions.push({ id, subject: { pieces: [pieceId] }, question: `Remove ${pieceLabel(p)}?`, reason, outcome: 'adopt' });
+  return id;
+}
+
+/** Keeps a piece marked for removal: back to existing, without its removal decision. */
+export function cancelRemoval(doc: ArchitectureDocument, pieceId: string): void {
+  const p = doc.pieces.find((x) => x.id === pieceId);
+  if (!p || p.status !== 'removing') return;
+  p.status = 'existing';
+  doc.decisions = doc.decisions.filter((d) => d.id !== `remove-${pieceId}`);
 }

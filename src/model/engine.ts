@@ -15,6 +15,12 @@ export function decisionsFor(doc: ArchitectureDocument, pieceId: string): Decisi
   return doc.decisions.filter((d) => d.subject.pieces.includes(pieceId));
 }
 
+/** Why a piece is being removed: its `remove-<id>` decision, else its only decision. */
+export function removalDecision(doc: ArchitectureDocument, pieceId: string): Decision | undefined {
+  const ds = decisionsFor(doc, pieceId);
+  return ds.find((d) => d.id === `remove-${pieceId}`) || (ds.length === 1 ? ds[0] : undefined);
+}
+
 /** What a piece claims to provide: its own override, else its app role, else the catalog. */
 export function claimedCapabilities(p: Piece): Capability[] {
   if (p.provides) return p.provides;
@@ -235,7 +241,8 @@ export function validateStructure(doc: ArchitectureDocument): Issue[] {
   for (const d of doc.decisions) {
     for (const id of d.subject.pieces) {
       ref(d.id, id, 'subject');
-      if (decided.has(id)) block('decision.duplicate', [id, decided.get(id)!, d.id]);
+      // Two decisions on a proposal leave its outcome open; an existing piece may keep its history.
+      if (decided.has(id) && doc.pieces.find((p) => p.id === id)?.status === 'proposed') block('decision.duplicate', [id, decided.get(id)!, d.id]);
       decided.set(id, d.id);
     }
     for (const id of d.requirements || []) ref(d.id, id, 'requirements', reqIds);
@@ -286,6 +293,11 @@ export function analyze(doc: ArchitectureDocument): Analysis {
           else add('warn', 'decision.gains-nothing', [p.id]);
         }
       }
+    }
+    if (p.status === 'removing') {
+      // An adopted removal decision without a reason is already reported as decision.reason-missing.
+      const rd = removalDecision(doc, p.id);
+      if (!rd || (rd.outcome === 'pending' && !rd.reason.trim())) add('block', 'removal.reason-missing', [p.id]);
     }
     if (!st.active) continue;
     if (p.partOf && !ev.pieces[p.partOf]?.active) add('block', 'piece.platform-inactive', [p.id, p.partOf]);

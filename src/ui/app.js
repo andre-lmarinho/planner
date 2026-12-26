@@ -1,7 +1,7 @@
 import { CATALOG_VERSION } from '../catalog/version.js';
 import { ECOSYSTEMS } from '../catalog/ecosystems.js';
 import { T, tl } from '../catalog/tech.js';
-import { CATEGORIES, APP_KINDS, frameworksFor, ecosForKind, SECTIONS, GROUPS } from '../catalog/taxonomy.js';
+import { CATEGORIES, CAT_ORDER, APP_KINDS, frameworksFor, ecosForKind, SECTIONS, GROUPS } from '../catalog/taxonomy.js';
 import { mainEco } from '../catalog/predicates.js';
 import { QUESTIONS, Q_BY_ID } from '../catalog/questions.js';
 import { STRATEGIES } from '../catalog/strategies.js';
@@ -21,8 +21,8 @@ import { describeIssue } from '../model/messages.ts';
 import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
 import { promptText as documentPromptText, documentFingerprint } from '../model/prompt.ts';
 import { systemGraph, KIND_LABEL, STATE_LABEL } from './system.js';
-import { OUTCOME_LABEL, decisionMeta, decisionEditor, editDecision, proposalForm } from './decisions.js';
-import { proposePiece, openDecision, dropProposal } from '../model/edit.ts';
+import { OUTCOME_LABEL, isRemoval, decisionMeta, decisionEditor, editDecision, proposalForm, removalForm } from './decisions.js';
+import { proposePiece, openDecision, dropProposal, markRemoval, cancelRemoval } from '../model/edit.ts';
 import { PRIORITY_LABEL, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId } from './requirements.js';
 /* =========================================================================
    state + render
@@ -32,7 +32,7 @@ const LAYOUT_KEY = 'bootstrap-planner.layout.v1';
 let config = (() => { try { const s = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (s && Array.isArray(s.apps)) return normalize({...clone(DEFAULT), ...s}); } catch(_){} return normalize(clone(DEFAULT)); })();
 const HASH = new URLSearchParams(location.hash.slice(1));
 if (STRATEGIES[HASH.get('strategy')]) config.strategy = HASH.get('strategy');
-let ui = {proposal:null, decEdit:null, reqEdit:null, justify:null, open:'product', lens: HASH.has('plan') ? 'plan' : HASH.has('flow') ? 'flow' : HASH.has('system') ? 'system' : 'arch', flow: HASH.get('flow') || 'request', issuesOpen:false};
+let ui = {proposal:null, removal:null, defer:null, decEdit:null, reqEdit:null, justify:null, open:'product', lens: HASH.has('plan') ? 'plan' : HASH.has('flow') ? 'flow' : HASH.has('system') ? 'system' : 'arch', flow: HASH.get('flow') || 'request', issuesOpen:false};
 /* Source of the architecture: the form (config) or an opened architecture.json (doc). */
 const DOC_KEY = 'bootstrap-planner.document.v1';
 const EXAMPLE_DOCS = typeof EXAMPLES === 'undefined' ? {} : EXAMPLES;
@@ -147,9 +147,20 @@ function sectionBody(sid){
     h += `<div class="q" data-qq="${q.id}"><div class="q-l"><span>${ecoTag}${q.label}${q.multi ? ' <i style="color:var(--dim);font-style:normal">(several)</i>' : ''}</span><span>${q.id}</span></div>${q.hint ? `<div class="q-h">${q.hint}</div>` : ''}<div class="opts">${availableOpts(q, c).map(o => optHTML(q, o)).join('')}</div>${c[q.id] === 'custom' ? customForm('data-custom', q.id, c.custom[q.id], 'Solution name') : ''}</div>`;
   }
   if (qs.length && !qs.some(q => applicable(q, c))) h += `<div class="issue info">Nothing here applies to the current applications.</div>`;
+  if (sid === 'repo' && c.repoType === 'existing') h += presentHTML();
   for (const er of model.errs.filter(x => x.s === sid)) h += `<div class="issue bad">⛔ <span>${esc(er.msg)}${er.fix && er.fix.s !== sid ? ` <button data-go="${er.fix.s}" data-gk="${er.fix.k || ''}">resolve →</button>` : ''}</span></div>`;
   for (const g of model.an.gaps.filter(x => x.s === sid)) h += `<div class="issue warn">◌ <span><b>${g.label}:</b> ${g.hint}</span></div>`;
   return h;
+}
+/* What an existing repository already has (stage 5): marked units are context, the rest becomes PRs. */
+function presentHTML(){
+  const units = model.units, marked = units.filter(u => model.present.has(u.id)).length;
+  const groups = CAT_ORDER.map(cat => [cat, units.filter(u => u.cat === cat)]).filter(([, us]) => us.length);
+  return `<div class="q" data-qq="present"><div class="q-l"><span>Already in the repository</span><span>${marked} of ${units.length}</span></div>
+    <div class="q-h">Mark what the repository already has. Only the rest becomes PRs; what is marked goes into the prompt as context, not to rebuild.</div>
+    <div class="dact"><button class="btn sm" data-presentall="1">Mark all</button><button class="btn sm ghost" data-presentall="0">Clear</button></div>
+    ${groups.map(([cat, us]) => `<div class="pgroup"><span class="rql" style="color:${CATEGORIES[cat].color}">${CATEGORIES[cat].label}</span><div class="opts">${us.map(u => `<button class="opt sm ${model.present.has(u.id) ? 'on' : ''}" style="--c:${CATEGORIES[cat].color}" data-present="${esc(u.id)}" aria-pressed="${model.present.has(u.id)}">${iconHTML(u.icon || u.tech)}<span><b>${esc(u.label)}</b></span></button>`).join('')}</div></div>`).join('')}
+  </div>`;
 }
 function renderRail(){
   const done = SECTIONS.filter(s => sectionStatus(s.id) === 'ok').length;
@@ -178,10 +189,11 @@ function renderDocRail(){
   const focusAttr = ids => `data-focus="${esc(ids.join(' '))}"`;
   const dec = [...d.decisions].sort((a, b) => a.id.localeCompare(b.id)).map(x => `<div class="rq doc"><button class="ditem" ${focusAttr(x.subject.pieces)}>
       <b>${esc(x.question)}</b><span class="dsub">${esc(x.subject.pieces.map(id => { const p = d.pieces.find(q => q.id === id); return p ? pieceLabel(p) : id; }).join(', '))}</span>
-      ${x.condition && ui.decEdit !== x.id ? `<span class="dtext"><i>Reopen when:</i> ${esc(x.condition)}</span>` : ''}</button>${decisionMeta(x, ui.decEdit === x.id)}${ui.decEdit === x.id ? decisionEditor(x, d) : ''}</div>`).join('');
+      ${x.condition && ui.decEdit !== x.id ? `<span class="dtext"><i>Reopen when:</i> ${esc(x.condition)}</span>` : ''}</button>${decisionMeta(x, ui.decEdit === x.id, isRemoval(d, x))}${ui.decEdit === x.id ? decisionEditor(x, d) : ''}</div>`).join('');
   const undecided = d.pieces.filter(p => p.status === 'proposed' && !decisionsFor(d, p.id).length).map(p => `<div class="ditem warnbox"><b>${esc(pieceLabel(p))}</b> is proposed without a decision. <button class="btn sm" data-decopen="${esc(p.id)}">Open a decision</button></div>`).join('');
   const active = new Set(d.pieces.filter(p => ev.pieces[p.id].active).map(p => p.id));
   const propose = ui.proposal ? proposalForm(d, active, ui.proposal) : '<button class="btn ghost addbtn" data-propopen="1">+ Propose a piece</button>';
+  const remove = d.project.mode !== 'existing' ? '' : ui.removal ? removalForm(d, active, ui.removal) : '<button class="btn ghost addbtn" data-remopen="1">− Mark a piece for removal</button>';
   const order = {must:0, should:1, could:2};
   const reqs = [...d.requirements].sort((a, b) => order[a.priority] - order[b.priority] || a.id.localeCompare(b.id)).map(r => {
     const st = ev.requirements[r.id];
@@ -194,11 +206,11 @@ function renderDocRail(){
       <div class="dcard"><h3>${esc(d.project.name)}</h3>${d.project.description ? `<p>${esc(d.project.description)}</p>` : ''}
         <p class="muted">${d.project.mode === 'existing' ? 'Existing pieces are context. The prompt covers only what changes: adopted pieces, pieces being removed and new connections.' : 'New project: everything decided goes into the prompt.'}</p>
         <div class="dact"><button class="btn" data-act="to-form">Back to the form</button><button class="btn ghost" data-act="export-doc">Download architecture.json</button></div></div>
-      <h4>Decisions <span>${d.decisions.length}</span></h4>${undecided}${dec || '<p class="muted">No decision recorded.</p>'}${propose}
+      <h4>Decisions <span>${d.decisions.length}</span></h4>${undecided}${dec || '<p class="muted">No decision recorded.</p>'}${propose}${remove}
       <h4>Requirements <span>${d.requirements.filter(r => ev.requirements[r.id].met).length}/${d.requirements.length} met</span></h4>${reqs || '<p class="muted">No requirement declared.</p>'}
       <div class="addreq"><input class="field sm" data-newreq placeholder="New requirement (e.g. export the itinerary as PDF)"><button class="btn" data-addreq="1">Add</button></div>
       ${flows ? `<h4>Flows <span>${d.flows.length}</span></h4>${flows}` : ''}
-      <p class="note">Requirements and decisions are edited here and saved in this browser; download architecture.json to take it to the repository. Existing pieces and connections are still edited in the file.</p>
+      <p class="note">Requirements and decisions are edited here, pieces proposed or marked for removal, all saved in this browser; download architecture.json to take it to the repository. Connections between existing pieces are still edited in the file.</p>
     </div>`;
 }
 function addCustomRequirement(){
@@ -220,6 +232,15 @@ rail.addEventListener('click', ev => {
   if (t.dataset.decopen){ ui.decEdit = openDecision(doc, t.dataset.decopen); return update(); }
   if (t.dataset.propopen){ ui.proposal = {kind:'search', tech:'meilisearch', from:(plan.doc.pieces.find(p => p.kind === 'app' && plan.analysis.evaluation.pieces[p.id].active) || {}).id || ''}; return renderDocRail(); }
   if (t.dataset.propcancel){ ui.proposal = null; return renderDocRail(); }
+  if (t.dataset.remopen){ ui.removal = {piece:'', reason:''}; ui.proposal = null; return renderDocRail(); }
+  if (t.dataset.remcancel){ ui.removal = null; return renderDocRail(); }
+  if (t.dataset.remgo){
+    const id = ui.removal.piece, dec = markRemoval(doc, id, ui.removal.reason.trim());
+    ui.removal = null; ui.decEdit = dec; update();
+    if (ui.lens !== 'system') setLens('system');
+    return setFocus(sysNeighbors(id));
+  }
+  if (t.dataset.unremove){ cancelRemoval(doc, t.dataset.unremove); ui.decEdit = null; setFocus(null); return update(); }
   if (t.dataset.propgo){
     const r = proposePiece(doc, {...ui.proposal, from: ui.proposal.from || undefined});
     ui.proposal = null; ui.decEdit = r.decision; update();
@@ -249,11 +270,14 @@ rail.addEventListener('click', ev => {
     config.apps.push({id:'a'+(appSeq++), name, kind:k, eco, framework:frameworksFor(k, eco)[0] || 'custom'}); return update();
   }
   if (t.dataset.strat){ config.strategy = t.dataset.strat; ui.lens = 'plan'; return update(); }
+  if (t.dataset.present){ const id = t.dataset.present, p = config.present || []; config.present = p.includes(id) ? p.filter(x => x !== id) : p.concat(id); return update(); }
+  if (t.dataset.presentall){ config.present = t.dataset.presentall === '1' ? model.units.map(u => u.id) : []; return update(); }
 });
 rail.addEventListener('input', ev => {
   const t = ev.target, d = t.dataset;
   if (d.rqacc){ editRequirement(source, source === 'document' ? doc : config, d.rqacc, {acceptance:t.value}); return update({keepRail:true}); }
   if (d.decf){ editDecision(doc, d.dec, d.decf, t.value); return update({keepRail:true}); }
+  if (d.remf === 'reason'){ ui.removal.reason = t.value; return; }
   if (d.prop === 'name' || d.prop === 'question'){ ui.proposal[d.prop] = t.value; const go = rail.querySelector('[data-propgo]'); if (go && d.prop === 'name') go.disabled = !t.value.trim(); return; }
   if (source === 'document') return;
   if (d.text){ config[d.text] = t.value; update({keepRail:true}); }
@@ -266,6 +290,7 @@ rail.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   if (d.rqlink){ if (!t.value) return; const r = plan.doc.requirements.find(x => x.id === d.rqlink); editRequirement(source, source === 'document' ? doc : config, d.rqlink, {pieces:[...(r.pieces || []), t.value]}); return update(); }
   if (d.rqacc || d.decf) return update();
+  if (d.remf === 'piece'){ ui.removal.piece = t.value; return renderDocRail(); }
   if (d.prop && d.prop !== 'name' && d.prop !== 'question'){
     ui.proposal[d.prop] = t.value;
     if (d.prop === 'kind'){ ui.proposal.tech = ''; ui.proposal.connection = ''; }
@@ -347,7 +372,7 @@ function graphNodes(){
   const errRefs = new Set(model.errs.map(x => x.ref).filter(Boolean));
   for (const r of model.an.reqs) N.push({id:'req:'+r.r.id, kind:'req', cat:'req', label:r.r.label, w:RW, h:RH, ok:!!r.sat, r:r.r});
   for (const f of model.an.free) N.push({id:'req:free:'+f.id, kind:'req', cat:'req', label:f.text, w:RW, h:RH, ok:'free', free:f});
-  for (const u of model.units) N.push({id:u.id, kind:'unit', cat:u.cat, label:u.label, sub:u.sub, w:NW, h:NH, u, err:errRefs.has(u.id), icon:u.icon || u.tech, custom:u.custom});
+  for (const u of model.units) N.push({id:u.id, kind:'unit', cat:u.cat, label:u.label, sub:u.sub, w:NW, h:NH, u, err:errRefs.has(u.id), icon:u.icon || u.tech, custom:u.custom, present:model.present.has(u.id)});
   for (const g of model.an.gaps) N.push({id:g.id, kind:'gap', cat:'gap', band:g.band, label:g.label, sub:'pending decision', w:NW, h:NH, g});
   return N;
 }
@@ -381,7 +406,7 @@ function buildNodeEl(){
 }
 function paintNode(g, n){
   g.dataset.id = n.id;
-  g.setAttribute('class', `n ${n.kind}${n.err ? ' err' : ''}${n.custom ? ' custom' : ''}`);
+  g.setAttribute('class', `n ${n.kind}${n.err ? ' err' : ''}${n.custom ? ' custom' : ''}${n.present ? ' present' : ''}`);
   const [body, acc, kick, ttl, sub, st, icon] = g.children;
   const color = CATEGORIES[n.cat].color;
   Object.entries({x:-n.w/2, y:-n.h/2, width:n.w, height:n.h, rx: n.kind === 'req' ? 21 : 10}).forEach(([k, v]) => body.setAttribute(k, v));
@@ -406,6 +431,7 @@ function paintNode(g, n){
   Object.entries({x:-n.w/2, y:-n.h/2 + 10, width:3, height:n.h - 20, rx:1.5, fill:color}).forEach(([k, v]) => acc.setAttribute(k, v));
   kick.setAttribute('x', -n.w/2 + 14); kick.setAttribute('y', -n.h/2 + 17);
   kick.textContent = n.kind === 'gap' ? '◌ pending' : n.cat === 'app' ? `${APP_KINDS[n.u.kind].label} · ${n.u.eco === 'other' ? 'other' : ECOSYSTEMS[n.u.eco].label}` : n.custom ? `${CATEGORIES[n.cat].label} · custom` : CATEGORIES[n.cat].label;
+  if (n.present) kick.textContent += ' · exists';
   ttl.setAttribute('x', -n.w/2 + 14); ttl.setAttribute('y', 5); ttl.textContent = trunc(n.label, 21);
   sub.setAttribute('x', -n.w/2 + 14); sub.setAttribute('y', n.h/2 - 10); sub.textContent = n.sub ? trunc(n.sub, 26) : '';
 }
@@ -861,8 +887,8 @@ function renderPrompt(){
     const legacyErrs = source === 'form' && m.errs.length ? m.errs : null;
     const items = legacyErrs
       ? legacyErrs.map(er => `<button data-go="${(er.fix || {}).s || er.s}" data-gk="${(er.fix || {}).k || ''}">→ ${esc(er.msg)}</button>`)
-      : plan.blockers.map(i => `<button data-ref="${esc(i.refs[0])}">→ ${esc(describeIssue(i, plan.doc))}</button>`);
-    promptBody.innerHTML = `<div class="blocked"><h3>The prompt is waiting on ${items.length} fix${items.length > 1 ? 'es' : ''}</h3>${legacyErrs ? 'An invalid configuration produces no prompt.' : 'The architecture does not hold yet: nothing is generated while something blocks.'} Resolve:${items.join('')}</div>`;
+      : plan.blockers.map(i => i.code === 'decision.deploy-undecided' ? deferDeployHTML(i) : `<button data-ref="${esc(i.refs[0])}">→ ${esc(describeIssue(i, plan.doc))}</button>`);
+    promptBody.innerHTML = `<div class="blocked"><h3>The prompt is waiting on ${items.length} fix${items.length > 1 ? 'es' : ''}</h3>${legacyErrs ? 'The configuration does not produce a prompt yet.' : 'The architecture does not hold yet: nothing is generated while something blocks.'} Resolve:${items.join('')}</div>`;
     meta.innerHTML = `<span style="color:var(--err)">${legacyErrs ? 'blocked by validation' : 'blocked by the architecture rules'}</span>`;
     document.getElementById('oneBadge').style.opacity = .3;
     return;
@@ -880,16 +906,34 @@ function renderPrompt(){
 promptBody.addEventListener('mouseover', ev => { const b = ev.target.closest('.pb[data-refs]'); if (b) setFocus(b.dataset.refs.split(' ')); });
 promptBody.addEventListener('mouseout', ev => { if (!ev.relatedTarget || !ev.relatedTarget.closest || !ev.relatedTarget.closest('.pb[data-refs]')) setFocus(null); });
 promptBody.addEventListener('click', ev => {
+  const s = ev.target.closest('[data-defersave]'); if (s) return saveDeferral();
+  if (ev.target.closest('.deferform')) return;
   const r = ev.target.closest('[data-ref]'); if (r){ if (ui.lens !== 'system') setLens('system'); return setFocus(sysNeighbors(r.dataset.ref)); }
   const b = ev.target.closest('[data-go]'); if (b) focusQuestion(b.dataset.go, b.dataset.gk || null);
 });
+/* A deployment target nobody decided (stage 5): choose one, or defer it with a reason and a condition. */
+function deferDeployHTML(i){
+  const d = (config.deferrals && config.deferrals.deploy) || {};
+  return `<div class="deferblock"><button data-go="delivery" data-gk="deploy">→ ${esc(describeIssue(i, plan.doc))}</button>
+    <div class="deferform"><span class="rql">Or defer it</span>
+      <input class="field sm" data-defer="reason" value="${esc(d.reason || '')}" placeholder="Why not now (e.g. hosting is chosen after the first version)">
+      <input class="field sm" data-defer="condition" value="${esc(d.condition || '')}" placeholder="Reopen when (e.g. the first version is ready for users)">
+      <button class="btn sm" data-defersave="1">Defer the decision</button></div></div>`;
+}
+function saveDeferral(){
+  const v = k => (promptBody.querySelector(`[data-defer="${k}"]`) || {}).value || '';
+  const reason = v('reason').trim(), condition = v('condition').trim();
+  if (!reason || !condition) return toast('A deferral needs both a reason and a condition to reopen it');
+  config.deferrals = {deploy: {reason, condition}}; update(); toast('Decision deferred');
+}
 /* Warnings and notes from the architecture rules, above the prompt. */
 function renderIssues(){
   const el = document.getElementById('issues');
   const list = plan.analysis.issues.filter(i => i.level !== 'block' || plan.blocks);
   // In the form, a piece no requirement asks for can be kept with a recorded reason (stage 4).
   const kept = source === 'form' ? Object.entries(config.decisions || {}) : [];
-  if (!list.length && !kept.length){ el.innerHTML = ''; return; }
+  const deferred = source === 'form' && config.deferrals && config.deferrals.deploy && plan.blocks ? config.deferrals.deploy : null;
+  if (!list.length && !kept.length && !deferred){ el.innerHTML = ''; return; }
   const count = l => list.filter(i => i.level === l).length;
   const label = [['block','block'],['warn','warning'],['info','note']].filter(([l]) => count(l)).map(([l, w]) => `<span class="${l}">${count(l)} ${w}${count(l) > 1 ? 's' : ''}</span>`).join(' · ') || 'nothing pending';
   const name = id => { const p = plan.doc.pieces.find(x => x.id === id); return p ? pieceLabel(p) : id; };
@@ -900,7 +944,8 @@ function renderIssues(){
       ${open ? `<div class="just"><input class="field sm" data-justtext="${esc(i.refs[0])}" placeholder="Why keep ${esc(name(i.refs[0]))}?"><button class="btn sm" data-justsave="${esc(i.refs[0])}">Save</button></div>` : ''}</li>`;
   };
   const keptHTML = kept.length ? `<div class="kept"><span class="rql">Kept by decision</span>${kept.map(([id, why]) => `<div class="keptrow" data-ref="${esc(id)}"><b>${esc(name(id))}</b> <span>${esc(why)}</span><button class="x" data-unjustify="${esc(id)}" title="Delete the reason" aria-label="Delete the reason for ${esc(name(id))}">✕</button></div>`).join('')}</div>` : '';
-  el.innerHTML = `<details ${ui.issuesOpen ? 'open' : ''}><summary>Architecture rules: ${label}</summary><ul>${list.map(item).join('')}</ul>${keptHTML}</details>`;
+  const deferHTML = deferred ? `<div class="kept"><span class="rql">Deferred</span><div class="keptrow" data-ref="gap:deploy"><b>Deployment target</b> <span>${esc(deferred.reason)} Reopen when: ${esc(deferred.condition)}</span><button class="x" data-undefer="1" title="Undo the deferral" aria-label="Undo the deferral of the deployment target">✕</button></div></div>` : '';
+  el.innerHTML = `<details ${ui.issuesOpen ? 'open' : ''}><summary>Architecture rules: ${label}</summary><ul>${list.map(item).join('')}</ul>${keptHTML}${deferHTML}</details>`;
 }
 function saveJustification(id){
   const input = document.querySelector(`#issues [data-justtext="${CSS.escape(id)}"]`); const why = input && input.value.trim(); if (!why) return;
@@ -911,6 +956,7 @@ document.getElementById('issues').addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (b && b.dataset.justify){ ui.justify = b.dataset.justify; renderIssues(); const i = document.querySelector('#issues [data-justtext]'); if (i) i.focus(); return; }
   if (b && b.dataset.justsave) return saveJustification(b.dataset.justsave);
+  if (b && b.dataset.undefer){ delete config.deferrals; return update(); }
   if (b && b.dataset.unjustify){ const {[b.dataset.unjustify]: _, ...rest} = config.decisions || {}; config.decisions = rest; return update(); }
   if (ev.target.closest('.just')) return;
   const li = ev.target.closest('[data-ref]'); if (!li) return;

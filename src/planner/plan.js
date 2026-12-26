@@ -20,17 +20,22 @@ function reduce(ids, depsOf){
   for (const i of ids){ const ds = depsOf(i); res.set(i, ds.filter(d => !ds.some(o => o !== d && reach(o).has(d)))); }
   return res;
 }
-function buildPlan(units, strategy){
+/**
+ * Orders the units and groups them into PRs. Units in `present` (an existing repository's pieces)
+ * stay in the graph and in `ordered`, but no PR builds them: `work` is what the PRs cover.
+ */
+function buildPlan(units, strategy, present = new Set()){
   const byId = new Map(units.map(u => [u.id, u]));
   for (const u of units) u.deps = [...new Set(u.deps.filter(d => byId.has(d)))];
   const t = topo(units.map(u => u.id), id => byId.get(id).deps, id => byId.get(id).order);
   if (t.cycle.length) return {cycle:t.cycle};
   const ordered = t.order.map(id => byId.get(id));
+  const work = ordered.filter(u => !present.has(u.id)), todo = id => !present.has(id);
   let prs;
-  if (strategy === 'single') prs = [{id:'pr:all', title:'Bootstrap', cat:null, units:ordered, deps:[]}];
-  else if (strategy === 'per-tech') prs = ordered.map(u => ({id:'pr:'+u.id, title: u.cat === 'app' ? `${u.label} (${tl(u.tech)})` : u.en, cat:u.cat, units:[u], deps:u.deps.map(d => 'pr:'+d)}));
+  if (strategy === 'single') prs = work.length ? [{id:'pr:all', title:'Bootstrap', cat:null, units:work, deps:[]}] : [];
+  else if (strategy === 'per-tech') prs = work.map(u => ({id:'pr:'+u.id, title: u.cat === 'app' ? `${u.label} (${tl(u.tech)})` : u.en, cat:u.cat, units:[u], deps:u.deps.filter(todo).map(d => 'pr:'+d)}));
   else {
-    const groups = CAT_ORDER.map(cat => ({id:'pr:'+cat, title:CATEGORIES[cat].en, cat, units:ordered.filter(u => u.cat === cat)})).filter(g => g.units.length);
+    const groups = CAT_ORDER.map(cat => ({id:'pr:'+cat, title:CATEGORIES[cat].en, cat, units:work.filter(u => u.cat === cat)})).filter(g => g.units.length);
     const gOf = new Map(); groups.forEach(g => g.units.forEach(u => gOf.set(u.id, g.id)));
     groups.forEach(g => { g.deps = [...new Set(g.units.flatMap(u => u.deps.map(d => gOf.get(d))))].filter(d => d && d !== g.id); });
     prs = groups;
@@ -42,7 +47,7 @@ function buildPlan(units, strategy){
   const out = pt.order.map((id, i) => { const p = pById.get(id); p.n = i+1; p.direct = red.get(id); return p; });
   for (const p of out) p.level = p.direct.length ? 1 + Math.max(...p.direct.map(d => pById.get(d).level)) : 0;
   const unitDirect = reduce(units.map(u => u.id), id => byId.get(id).deps);
-  return {prs:out, ordered, pById, unitDirect};
+  return {prs:out, ordered, work, pById, unitDirect};
 }
 
 export { topo, reduce, buildPlan };

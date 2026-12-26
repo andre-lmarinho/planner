@@ -48,6 +48,10 @@ export function planFromConfig(config: unknown): FormPlan {
   const analysis = analyze(doc);
   const decisions = doc.decisions.map((d) => ({ label: d.subject.pieces.map((id) => { const p = doc.pieces.find((x) => x.id === id); return p ? pieceLabel(p) : id; }).join(', '), reason: d.reason }));
   const legacy = runPipeline(config, { requirements: requirementLines(doc, analysis), decisions });
+  // A deployment target nobody decided is a piece without a decision (stage 5): choose it, or defer it.
+  const c = config as { deploy?: string; deferrals?: { deploy?: { reason?: string; condition?: string } } };
+  const deferral = c.deferrals?.deploy;
+  if (c.deploy === 'undecided' && !(deferral?.reason?.trim() && deferral?.condition?.trim())) analysis.issues.unshift({ level: 'block', code: 'decision.deploy-undecided', refs: ['gap:deploy'] });
   const blockers = legacy.errs.length ? [] : analysis.issues.filter((i) => i.level === 'block');
   return { source: 'form', doc, analysis, legacy, blocks: legacy.errs.length || blockers.length ? null : legacy.blocks, blockers };
 }

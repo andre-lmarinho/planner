@@ -42,6 +42,15 @@ Before deciding, the rules warn when a proposal gains no requirement, or when an
 
 In the form, a piece no requirement asks for can be kept with a recorded reason (**record a reason** in the architecture rules panel). The reason goes into the prompt under "Recorded decisions".
 
+### Changing an existing system
+
+The prompt only describes what changes, from either source:
+
+- **In the form**, with "Existing repository" as the starting point, **Already in the repository** lists every piece of the architecture. Mark what the repository has; only the rest becomes PRs. Marked pieces stay on the map, dimmed and tagged "exists", and go into the prompt as context not to rebuild. With everything marked there is nothing to change, and no prompt.
+- **In an opened `architecture.json`** of an existing system, **− Mark a piece for removal** shows what falls and breaks without the piece and the uses to take out first. The removal needs a reason; it becomes one PR that removes the uses, then the dependency. **Keep it after all** undoes it.
+
+A piece without a decision blocks the prompt. In the form that is the deployment target left undecided: choose one, or **defer** it with a reason and a condition to reopen it. A deferral goes into the prompt, and the agent configures no hosting. The default example comes with one.
+
 The **System** view draws the document: requirements on top, applications, one band per platform (Supabase), data and real time, identity and integrations, and delivery and tooling on the side. Line style shows the state (existing, adopted, pending, deferred, being removed); hovering a piece shows what it provides, its connections, its decision and what falls without it.
 
 - `#plan` opens the execution plan view; `#flow` opens the flows (`#flow=write`, `auth`, `jobs`, `webhook`, `delivery`).

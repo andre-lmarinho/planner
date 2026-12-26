@@ -18,6 +18,7 @@ const DEFAULT = {
   validation:'go-validator', env:'typed', errors:'typed', logging:'structured', errorTracking:'sentry', tracing:'none', rateLimit:'redis',
   'lint.ts':'biome', 'test.ts':'vitest', 'lint.go':'golangci-lint', 'test.go':'go-test', hooks:'lefthook', e2e:'playwright',
   ci:'github-actions', ciMode:'parallel', deploy:'undecided',
+  deferrals:{deploy:{reason:'Hosting is chosen once the first version runs end to end.', condition:'The first version is ready for real users.'}},
   strategy:'grouped', custom:{},
 };
 export { DEFAULT };

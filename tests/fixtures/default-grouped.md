@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration 782db3ee). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration 7d84a9de). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -192,7 +192,7 @@ Outside the request:
 ### Unresolved decisions
 
 - **Public marketing site:** required by “Public marketing site with SEO”, but nothing was selected. Do not pick a technology on your own; document the gap and report it.
-- **Deployment target:** not decided. Do not configure any hosting or deployment. Mention it in the completion report.
+- **Deployment target:** deferred. Hosting is chosen once the first version runs end to end. Reopen when: The first version is ready for real users. Do not configure any hosting or deployment.
 
 ## 3. Implementation Strategy
 

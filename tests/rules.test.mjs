@@ -1,7 +1,6 @@
 // The rules of the tool, on the scenarios found in the analysis of the prototype.
-// "Caught since stage 2" were gaps in stage 1 and now describe the expected behavior.
-// "Current behavior" tests pin what the tool still does NOT catch; each names the stage expected
-// to change it. When that stage lands, rewrite the test to the expected behavior instead of deleting it.
+// "Caught since stage 2" were gaps in stage 1 and now describe the expected behavior; each test
+// names the stage that changed it. Stage 5 closed the last ones the stage 1 analysis listed.
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { runScenario, run, defaults, catalog } from './helpers.mjs';
@@ -114,25 +113,50 @@ describe('caught since stage 2 (were gaps in stage 1)', () => {
     assert.deepEqual(p.blockers.filter((i) => i.code === 'requirement.unmet').map((i) => i.refs[0]).sort(),
       ['background', 'marketing', 'mobile', 'payments', 'roles', 'teams', 'uploads']);
   });
-});
 
-describe('current behavior: still not caught (expected to change)', () => {
-  test('requirements from the form start as should-have: 7 unmet ones and an undecided deploy still give a prompt [stage 5]', () => {
-    const r = runScenario('all-requirements');
-    assert.equal(r.an.gaps.length, 8);
-    assert.ok(plan('all-requirements').blocks);
+  test('a deployment target nobody decided blocks; deferring it with a reason and a condition unblocks (stage 5)', () => {
+    const c = buildScenario('all-requirements', catalog);
+    delete c.deferrals;
+    const p = planFromConfig(c);
+    assert.equal(p.blocks, null);
+    assert.deepEqual(p.blockers.map((i) => i.code), ['decision.deploy-undecided']);
+    c.deferrals = { deploy: { reason: 'Hosting waits for the first version.' } };
+    assert.equal(planFromConfig(c).blocks, null, 'a reason without a condition still blocks');
+    c.deferrals.deploy.condition = 'The first version is ready for users.';
+    const ok = planFromConfig(c);
+    assert.ok(ok.blocks, 'the 7 unmet should-have requirements alone do not block');
+    assert.equal(ok.legacy.an.gaps.length, 8);
+    assert.match(ok.blocks.map((b) => b.text).join('\n'), /- \*\*Deployment target:\*\* deferred\. Hosting waits for the first version\. Reopen when: The first version is ready for users\./);
   });
 
-  test('"existing repository" in the form produces the same plan as a new one [stage 5]', () => {
-    const fresh = runScenario('default-grouped'), existing = runScenario('existing-repo');
-    assert.deepEqual(existing.units.map((u) => u.id), fresh.units.map((u) => u.id));
-    assert.equal(existing.plan.prs.length, fresh.plan.prs.length);
-    assert.match(existing.prompt, /The repository already exists/);
+  test('an existing repository builds only what it does not have yet (stage 5)', () => {
+    const fresh = runScenario('default-grouped');
+    const unmarked = runScenario('existing-repo');
+    assert.deepEqual(unmarked.plan.work.map((u) => u.id), fresh.units.map((u) => u.id), 'nothing marked: everything is built');
+    const c = buildScenario('existing-repo', catalog);
+    c.present = fresh.units.filter((u) => u.cat !== 'qual').map((u) => u.id);
+    const r = run(c);
+    assert.deepEqual(r.plan.work.map((u) => u.cat).filter((x, i, a) => a.indexOf(x) === i), ['qual']);
+    assert.deepEqual(r.plan.prs.map((p) => p.title), ['Quality & Testing']);
+    assert.match(r.prompt, /Change the existing repository for \*\*acme\*\*: build only the scopes in the PRs below\./);
+    assert.match(r.prompt, /- Already in the repository, not to rebuild: /);
+    assert.match(r.prompt, /- \*\*Database:\*\* PostgreSQL via sqlc \*\(already in the repository\)\*/);
   });
 
-  test('a second API still adds 4 units to the plan [stage 5]', () => {
-    const base = runScenario('default-grouped'), r = runScenario('second-python-api');
-    assert.deepEqual(r.units.filter((u) => !base.units.some((b) => b.id === u.id)).map((u) => u.id).sort(),
-      ['app:a4', 'lint:python', 'test:python', 'tool:python']);
+  test('a second API in an existing repository brings only its own 4 units (stage 5)', () => {
+    const base = runScenario('default-grouped');
+    const c = buildScenario('second-python-api', catalog);
+    c.repoType = 'existing'; c.present = base.units.map((u) => u.id);
+    const r = run(c);
+    assert.deepEqual(r.plan.work.map((u) => u.id).sort(), ['app:a4', 'lint:python', 'test:python', 'tool:python']);
+    assert.ok(r.prompt);
+  });
+
+  test('an existing repository with everything marked has nothing to change, and says so (stage 5)', () => {
+    const c = buildScenario('existing-repo', catalog);
+    c.present = runScenario('default-grouped').units.map((u) => u.id);
+    const r = run(c);
+    assert.equal(r.prompt, null);
+    assert.match(r.errs[0].msg, /^Nothing to change/);
   });
 });
