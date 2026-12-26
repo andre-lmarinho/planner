@@ -16,7 +16,7 @@ import { fingerprint } from '../generator/prompt.js';
 import { NW, NH, RW, RH, archLayout, planLayout, FW, FHEAD, flowLayout } from './layout.js';
 import { iconHTML, iconSVG, initials } from './icons.js';
 import { planFromConfig, planFromDocument } from '../model/planner.ts';
-import { parseDocument, serialize } from '../model/serialize.ts';
+import { parseDocument, serialize, ID_PATTERN } from '../model/serialize.ts';
 import { describeIssue } from '../model/messages.ts';
 import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
 import { promptText as documentPromptText, documentFingerprint } from '../model/prompt.ts';
@@ -116,25 +116,25 @@ function sectionBody(sid){
     for (const r of REQUIREMENTS){
       const mr = plan.doc.requirements.find(x => x.id === r.id);
       const tag = mr ? (st => `<small class="${st.cls}">${st.text}</small>`)(requirementStatus(mr, plan.analysis.evaluation.requirements[mr.id])) : '';
-      h += `<div class="rq"><button class="req ${mr ? 'on' : ''}" data-req="${r.id}"><span class="box"></span><span>${r.label}</span>${tag}</button>${mr ? requirementBlock(mr) : ''}</div>`;
+      h += `<div class="rq"><button class="req ${mr ? 'on' : ''}" data-req="${esc(r.id)}"><span class="box"></span><span>${r.label}</span>${tag}</button>${mr ? requirementBlock(mr) : ''}</div>`;
     }
     for (const r of c.customRequirements){
       const mr = plan.doc.requirements.find(x => x.id === 'free-' + r.id); if (!mr) continue;
       const st = requirementStatus(mr, plan.analysis.evaluation.requirements[mr.id]);
-      h += `<div class="rq"><div class="req on free"><span class="box"></span><span>${esc(r.text)}</span><small class="${st.cls}">${st.text}</small><button class="x" data-rmreq="${r.id}" title="Remove">✕</button></div>${requirementBlock(mr)}</div>`;
+      h += `<div class="rq"><div class="req on free"><span class="box"></span><span>${esc(r.text)}</span><small class="${st.cls}">${st.text}</small><button class="x" data-rmreq="${esc(r.id)}" title="Remove">✕</button></div>${requirementBlock(mr)}</div>`;
     }
     h += `</div><div class="addreq"><input class="field sm" data-newreq placeholder="Your own requirement (e.g. export reports as PDF)"><button class="btn" data-addreq="1">Add</button></div></div>`;
   } else if (sid === 'apps'){
     h += `<div class="appl q" data-qq="apps">`;
     for (const a of c.apps){
       const k = APP_KINDS[a.kind];
-      h += `<div class="approw" data-app="${a.id}"><div class="approw-h"><span class="kind" style="--kc:${k.color}">${k.label}</span><input data-appname="${a.id}" value="${esc(a.name)}" spellcheck="false" aria-label="Application name"><button class="x" data-rm="${a.id}" title="Remove">✕</button></div>
+      h += `<div class="approw" data-app="${esc(a.id)}"><div class="approw-h"><span class="kind" style="--kc:${k.color}">${k.label}</span><input data-appname="${esc(a.id)}" value="${esc(a.name)}" spellcheck="false" aria-label="Application name"><button class="x" data-rm="${esc(a.id)}" title="Remove">✕</button></div>
         <div class="sublabel">Language</div>
-        <div class="seg">${ecosForKind(a.kind).map(x => `<button class="${a.eco === x ? 'on' : ''} ${x === 'other' ? 'customb' : ''}" data-eco="${a.id}" data-v="${x}" title="${esc(ECOSYSTEMS[x].hint || ECOSYSTEMS[x].label)}">${x === 'other' ? '<i class="ico mono custom" style="--mc:#9aa1ac">+</i>' : iconHTML(x)}${ECOSYSTEMS[x].label}</button>`).join('')}</div>
-        ${a.eco === 'other' ? `<input class="field sm" data-appeco="${a.id}" placeholder="Which language? (e.g. Elixir, Swift, C++)" value="${esc(a.customEco || '')}" spellcheck="false">` : ''}
+        <div class="seg">${ecosForKind(a.kind).map(x => `<button class="${a.eco === x ? 'on' : ''} ${x === 'other' ? 'customb' : ''}" data-eco="${esc(a.id)}" data-v="${x}" title="${esc(ECOSYSTEMS[x].hint || ECOSYSTEMS[x].label)}">${x === 'other' ? '<i class="ico mono custom" style="--mc:#9aa1ac">+</i>' : iconHTML(x)}${ECOSYSTEMS[x].label}</button>`).join('')}</div>
+        ${a.eco === 'other' ? `<input class="field sm" data-appeco="${esc(a.id)}" placeholder="Which language? (e.g. Elixir, Swift, C++)" value="${esc(a.customEco || '')}" spellcheck="false">` : ''}
         <div class="sublabel">Framework</div>
-        <div class="seg">${frameworksFor(a.kind, a.eco).map(f => `<button class="${a.framework === f ? 'on' : ''}" data-fw="${a.id}" data-v="${f}">${iconHTML(f)}${tl(f)}</button>`).join('')}<button class="customb ${a.framework === 'custom' ? 'on' : ''}" data-fw="${a.id}" data-v="custom"><i class="ico mono custom" style="--mc:#9aa1ac">+</i>Other</button></div>
-        ${a.framework === 'custom' ? customForm('data-appcustom', a.id, a.custom, 'Framework name (e.g. Phoenix)') : ''}</div>`;
+        <div class="seg">${frameworksFor(a.kind, a.eco).map(f => `<button class="${a.framework === f ? 'on' : ''}" data-fw="${esc(a.id)}" data-v="${f}">${iconHTML(f)}${tl(f)}</button>`).join('')}<button class="customb ${a.framework === 'custom' ? 'on' : ''}" data-fw="${esc(a.id)}" data-v="custom"><i class="ico mono custom" style="--mc:#9aa1ac">+</i>Other</button></div>
+        ${a.framework === 'custom' ? customForm('data-appcustom', esc(a.id), a.custom, 'Framework name (e.g. Phoenix)') : ''}</div>`;
     }
     h += `</div><div class="addrow">${Object.entries(APP_KINDS).map(([k, v]) => `<button data-add="${k}">+ ${v.label}</button>`).join('')}</div>`;
   } else if (sid === 'strategy'){
@@ -576,7 +576,7 @@ function sysTip(id){
   }
   const n = sysGraph && sysGraph.nodes.find(x => x.id === id); if (!n) return '';
   const p = n.p, st = ev.pieces[p.id], dec = decisionsFor(d, p.id)[0];
-  const conns = d.connections.filter(c => c.from === p.id || c.to === p.id).map(c => `<li>${c.from === p.id ? '→' : '←'} ${esc(name(c.from === p.id ? c.to : c.from))} <code>${c.kind}</code>${c.side ? ` <i>${c.side === 'client' ? 'browser' : 'server'}</i>` : ''}${c.label ? ` · ${esc(c.label)}` : ''}${c.status !== 'existing' ? ` <i>(${c.status === 'proposed' ? 'proposed' : 'being removed'})</i>` : ''}</li>`).slice(0, 7).join('');
+  const conns = d.connections.filter(c => c.from === p.id || c.to === p.id).map(c => `<li>${c.from === p.id ? '→' : '←'} ${esc(name(c.from === p.id ? c.to : c.from))} <code>${esc(c.kind)}</code>${c.side ? ` <i>${c.side === 'client' ? 'browser' : 'server'}</i>` : ''}${c.label ? ` · ${esc(c.label)}` : ''}${c.status !== 'existing' ? ` <i>(${c.status === 'proposed' ? 'proposed' : 'being removed'})</i>` : ''}</li>`).slice(0, 7).join('');
   const caps = claimedCapabilities(p).map(c => `<code class="${st.capabilities.includes(c) ? '' : 'nocap'}" title="${st.capabilities.includes(c) ? 'counts' : 'does not count: something it requires is missing'}">${esc(c)}</code>`).join(' ');
   const serves = d.requirements.filter(r => ev.requirements[r.id].by.includes(p.id)).map(r => esc(r.text));
   const cmp = compare(d, [p.id]);
@@ -726,7 +726,7 @@ function renderFlow(flow){
   let reach = 60;
   arcs.forEach((a, k) => {
     const r = 30 + k * 16; reach = Math.max(reach, r + 20); a.xr = RS - r;
-    h += `<path class="${a.cls} arc" data-ref="${a.ref}" d="M ${RS} ${a.y} C ${a.xr} ${a.y}, ${a.xr} ${y0}, ${RS - 7} ${y0}" marker-end="url(#${a.marker})"/>`;
+    h += `<path class="${a.cls} arc" data-ref="${esc(a.ref)}" d="M ${RS} ${a.y} C ${a.xr} ${a.y}, ${a.xr} ${y0}, ${RS - 7} ${y0}" marker-end="url(#${a.marker})"/>`;
     h += `<text class="fl-lbl" x="${RS - 6}" y="${a.y + a.dy}" text-anchor="end" fill="${a.color}">${esc(a.label)}</text>`;
   });
   reach = Math.max(reach, ...arcs.map(a => a.label.length * 6.2 + 6));
@@ -740,13 +740,13 @@ function renderFlow(flow){
     if (!s.chips.length) h += `<text class="fempty" x="${FHEAD}" y="${s.y + 37}">— passes through</text>`;
     for (const ch of s.chips){
       const K = KIND[ch.kind];
-      h += `<g class="fchip" data-ref="${ch.ref}" data-detail="${esc(ch.detail)}" data-label="${esc(ch.label)}"><rect x="${ch.x}" y="${s.y + ch.y}" width="${ch.w}" height="26" rx="7" stroke="${K.color}55"/><text class="ic" x="${ch.x + 10}" y="${s.y + ch.y + 17}" fill="${K.color}">${K.glyph}</text><text x="${ch.x + 24}" y="${s.y + ch.y + 17}">${esc(ch.label)}</text></g>`;
+      h += `<g class="fchip" data-ref="${esc(ch.ref)}" data-detail="${esc(ch.detail)}" data-label="${esc(ch.label)}"><rect x="${ch.x}" y="${s.y + ch.y}" width="${ch.w}" height="26" rx="7" stroke="${K.color}55"/><text class="ic" x="${ch.x + 10}" y="${s.y + ch.y + 17}" fill="${K.color}">${K.glyph}</text><text x="${ch.x + 24}" y="${s.y + ch.y + 17}">${esc(ch.label)}</text></g>`;
     }
   }
   let rx = FW + 34;
   const top = st[0].y, bot = st[st.length-1].y + st[st.length-1].h;
   flow.rails.forEach((r, ri) => {
-    h += `<rect class="rail-r" x="${rx}" y="${top}" width="116" height="${bot - top}" rx="12" data-ref="${r.refs.join(' ')}"/>`;
+    h += `<rect class="rail-r" x="${rx}" y="${top}" width="116" height="${bot - top}" rx="12" data-ref="${esc(r.refs.join(' '))}"/>`;
     h += `<text class="rail-t" x="${rx + 12}" y="${top + 22}">${r.label}</text>`;
     r.values.forEach((v, i) => h += `<text class="rail-v" x="${rx + 12}" y="${top + 42 + i*17}">${esc(v)}</text>`);
     for (const s of st) h += `<line class="fl-tap" x1="${ri ? rx - 14 : FW}" x2="${rx}" y1="${port(s)}" y2="${port(s)}"/><circle cx="${rx}" cy="${port(s)}" r="2.5" fill="#8b919c"/>`;
@@ -859,7 +859,7 @@ gF.addEventListener('mouseover', ev => {
   const refs = el.dataset.ref.split(' '), u = model.units.find(x => x.id === refs[0]);
   setFocus(refs); highlightPrompt(null, refs);
   if (el.classList.contains('fchip')){
-    tip.innerHTML = `<div class="k" style="color:${u ? CATEGORIES[u.cat].color : 'var(--gap)'}">${u ? `${CATEGORIES[u.cat].label} · ${esc(u.label)}` : 'Pending decision'}</div><h5>${el.dataset.label}</h5><p style="font-family:var(--mono);font-size:11px;color:#c9ced8">${el.dataset.detail}</p><div class="hint">click to edit the decision</div>`;
+    tip.innerHTML = `<div class="k" style="color:${u ? CATEGORIES[u.cat].color : 'var(--gap)'}">${u ? `${CATEGORIES[u.cat].label} · ${esc(u.label)}` : 'Pending decision'}</div><h5>${esc(el.dataset.label)}</h5><p style="font-family:var(--mono);font-size:11px;color:#c9ced8">${esc(el.dataset.detail)}</p><div class="hint">click to edit the decision</div>`;
     tip.classList.add('on');
   }
 });
@@ -892,7 +892,7 @@ function renderPrompt(){
   if (!blocks){
     const legacyErrs = source === 'form' && m.errs.length ? m.errs : null;
     const items = legacyErrs
-      ? legacyErrs.map(er => `<button data-go="${(er.fix || {}).s || er.s}" data-gk="${(er.fix || {}).k || ''}">→ ${esc(er.msg)}</button>`)
+      ? legacyErrs.map(er => `<button data-go="${esc((er.fix || {}).s || er.s)}" data-gk="${esc((er.fix || {}).k || '')}">→ ${esc(er.msg)}</button>`)
       : plan.blockers.map(i => i.code === 'decision.deploy-undecided' ? deferDeployHTML(i) : `<button data-ref="${esc(i.refs[0])}">→ ${esc(describeIssue(i, plan.doc))}</button>`);
     promptBody.innerHTML = `<div class="blocked"><h3>The prompt is waiting on ${items.length} fix${items.length > 1 ? 'es' : ''}</h3>${legacyErrs ? 'The configuration does not produce a prompt yet.' : 'The architecture does not hold yet: nothing is generated while something blocks.'} Resolve:${items.join('')}</div>`;
     meta.innerHTML = `<span style="color:var(--err)">${legacyErrs ? 'blocked by validation' : 'blocked by the architecture rules'}</span>`;
@@ -903,7 +903,7 @@ function renderPrompt(){
   let inFence = false;
   promptBody.innerHTML = blocks.map(b => {
     const html = b.text.split('\n').map(l => { if (l.startsWith('```')){ inFence = !inFence; return `<span class="fence">${esc(l)}</span>`; } return inFence ? `<span class="fence">${esc(l)}</span>` : mdLine(l); }).join('\n');
-    return `<div class="pb"${b.refs.length ? ` data-refs="${b.refs.join(' ')}"` : ''}>${html || ' '}</div>`;
+    return `<div class="pb"${b.refs.length ? ` data-refs="${esc(b.refs.join(' '))}"` : ''}>${html || ' '}</div>`;
   }).join('');
   const md = promptText();
   const prs = source === 'document' ? blocks.filter(b => b.text.startsWith('### PR ')).length : m.plan.prs.length;
@@ -1060,6 +1060,9 @@ document.getElementById('btnImport').addEventListener('click', () => document.ge
 /** A configuration from a file or a link, checked against the catalog. Throws when it is not one. */
 function importConfig(c){
   if (!c || !Array.isArray(c.apps) || !c.apps.every(a => a && APP_KINDS[a.kind] && typeof a.name === 'string')) throw new Error('format');
+  const okId = v => typeof v === 'string' && ID_PATTERN.test(v);
+  c.apps.forEach((a, i) => { if (a.id !== undefined && !okId(a.id)) throw new Error(`apps[${i}].id is not a valid id (letters, numbers, ":", "_" and "-" only)`); });
+  (Array.isArray(c.customRequirements) ? c.customRequirements : []).forEach((r, i) => { if (!r || !okId(r.id)) throw new Error(`customRequirements[${i}].id is not a valid id (letters, numbers, ":", "_" and "-" only)`); });
   const next = {...clone(DEFAULT), ...c};
   next.apps = c.apps.map((a, i) => ({id: a.id || 'a'+(appSeq+i), name:a.name, kind:a.kind, eco:a.eco, framework:a.framework, custom:a.custom, customEco:a.customEco}));
   for (const q of QUESTIONS){

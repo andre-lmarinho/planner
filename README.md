@@ -117,7 +117,7 @@ Infrastructure that several features share shows up once. For example, a single 
 - **Editable copy**: whoever opens it gets the architecture as their own copy, saved in their browser in place of what they had there. The address goes back to the plain page.
 - **Read-only**: the map, the flows, the rules and the prompt, which can be copied or downloaded; nothing can be changed, and nothing is saved in that browser. **Make an editable copy** turns it into the first kind.
 
-The architecture travels compressed in the part of the link after `#`, which browsers never send to the server: there is no account, no upload and no database, and anyone with the link can open it. The same architecture always gives the same link. A damaged link, or one that would unpack into more than 2 MB, is refused with a reason. On a host with access protection (Vercel's Deployment Protection, for example), the people you share with also need access to the page itself.
+The architecture travels compressed in the part of the link after `#`, which browsers never send to the server: there is no account, no upload and no database, and anyone with the link can open it. The same architecture always gives the same link. A damaged link, or one that would unpack into more than 2 MB, is refused with a reason. What a link carries is someone else's content: ids may use only letters, numbers, `:`, `_` and `-`, and every text is escaped before it reaches the page, in both modes. On a host with access protection (Vercel's Deployment Protection, for example), the people you share with also need access to the page itself.
 
 ## Interface
 

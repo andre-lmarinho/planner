@@ -50,3 +50,12 @@ test('a damaged or oversized link is refused with a reason', async () => {
 test('an unknown kind is refused', async () => {
   await assert.rejects(shareFragment('file', 'x'), /unknown share kind/);
 });
+
+test('ids that could carry markup are refused when a document is read', () => {
+  const d = JSON.parse(turistarText);
+  d.pieces[0].id = 'x"><img src=x onerror=alert(1)>';
+  assert.throws(() => parseDocument(JSON.stringify(d)), /pieces\[0\]\.id: .* is not a valid id/);
+  const c = JSON.parse(turistarText);
+  c.connections[0].to = 'a b';
+  assert.throws(() => parseDocument(JSON.stringify(c)), /connections\[0\]\.to/);
+});

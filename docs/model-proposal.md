@@ -29,6 +29,8 @@ ArchitectureDocument
 
 ## Entities
 
+Every id, and every reference to one, uses only letters, numbers, `:`, `_` and `-`. A document with any other id is refused when it is read.
+
 ### Piece
 
 ```ts
