@@ -186,6 +186,7 @@ When a piece's decision is opened, the model is evaluated twice and shows the di
 - The stage 1 tests freeze the current prompt. After the conversion, a new project's prompt must come out the same, except for the new sections (decisions, context).
 - Today's form stays the way in: answering "database = Postgres" creates the piece and the connection.
 - The document is serialized with lists sorted by `id` and no generated dates. The same document always produces the same file and the same prompt.
+- A document is checked when it is read, the same way for a file, a link and the copy saved in the browser (`model/schema.ts`): required fields, types and the accepted values of `kind`, `status`, `app.role`, `app.eco`, `priority`, `outcome` and connection `kind`. The error names the field and where it is (`pieces[0] (biome).kind: "library" is not one of …`). Unknown references and duplicate ids are not refused: the rules report them on the map.
 
 ## The Turistar reference
 

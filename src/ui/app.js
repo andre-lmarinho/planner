@@ -9,6 +9,7 @@ import { REQUIREMENTS } from '../catalog/requirements.js';
 import { DEFAULT } from '../configuration/defaults.js';
 import { clone, esc, resolve } from '../shared/util.js';
 import { applicable, availableOpts, normalize, appEcoLabel } from '../configuration/normalize.js';
+import { readConfig } from '../configuration/input.js';
 import { C } from '../planner/units.js';
 import { promptMarkdown } from '../pipeline.js';
 import { FLOW_META } from '../flows/flows.js';
@@ -16,7 +17,7 @@ import { fingerprint } from '../generator/prompt.js';
 import { NW, NH, RW, RH, archLayout, planLayout, FW, FHEAD, flowLayout } from './layout.js';
 import { iconHTML, iconSVG, initials } from './icons.js';
 import { planFromConfig, planFromDocument } from '../model/planner.ts';
-import { parseDocument, serialize, ID_PATTERN } from '../model/serialize.ts';
+import { parseDocument, serialize } from '../model/serialize.ts';
 import { describeIssue } from '../model/messages.ts';
 import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
 import { promptText as documentPromptText, documentFingerprint } from '../model/prompt.ts';
@@ -30,41 +31,83 @@ import { shareFragment, readShareFragment } from '../share/link.js';
    ========================================================================= */
 const STORAGE_KEY = 'bootstrap-planner.config.v3';
 const LAYOUT_KEY = 'bootstrap-planner.layout.v1';
-let config = (() => { try { const s = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (s && Array.isArray(s.apps)) return normalize({...clone(DEFAULT), ...s}); } catch(_){} return normalize(clone(DEFAULT)); })();
+const DOC_KEY = 'bootstrap-planner.document.v1';
+/* Saved work this version cannot read is moved here, never deleted: the page opens the form and offers it for download. */
+const UNREADABLE_KEY = 'bootstrap-planner.unreadable.v1';
+function unreadableList(){ try { const l = JSON.parse(localStorage.getItem(UNREADABLE_KEY)); return Array.isArray(l) ? l : []; } catch(_){ return []; } }
+/** The saved copy under `key`, read with `read` (which throws when it is not usable), or null. */
+function readSaved(key, what, read){
+  let raw = null;
+  try { raw = localStorage.getItem(key); } catch(_){}
+  if (raw === null) return null;
+  try { return read(raw); }
+  catch (e){
+    const list = unreadableList();
+    if (!list.some(x => x.text === raw)) list.push({what, error: e.message, text: raw});
+    try { localStorage.setItem(UNREADABLE_KEY, JSON.stringify(list)); } catch(_){}
+    return null;
+  }
+}
+let config = readSaved(STORAGE_KEY, 'configuration', raw => { const c = readConfig(JSON.parse(raw)); planFromConfig(c); return c; }) || normalize(clone(DEFAULT));
 const HASH = new URLSearchParams(location.hash.slice(1));
 if (STRATEGIES[HASH.get('strategy')]) config.strategy = HASH.get('strategy');
 let ui = {proposal:null, removal:null, defer:null, decEdit:null, reqEdit:null, justify:null, open:'product', lens: HASH.has('plan') ? 'plan' : HASH.has('flow') ? 'flow' : HASH.has('system') ? 'system' : 'arch', flow: HASH.get('flow') || 'request', issuesOpen:false};
 /* Source of the architecture: the form (config) or an opened architecture.json (doc). */
-const DOC_KEY = 'bootstrap-planner.document.v1';
 let source = 'form', doc = null, plan = null;
 /* A read-only view of a shared link (stage 6): nothing is edited and nothing is saved in this browser. */
 let readOnly = false;
-try { const saved = localStorage.getItem(DOC_KEY); if (saved){ doc = parseDocument(saved); source = 'document'; } } catch(_){ doc = null; }
+doc = readSaved(DOC_KEY, 'document', raw => { const d = parseDocument(raw); planFromDocument(d); return d; });
+if (doc) source = 'document';
 if (source === 'document') ui.lens = 'system';
 if (HASH.get('open')) ui.open = HASH.get('open');
 let model = null;
-let appSeq = 1 + Math.max(0, ...config.apps.map(a => +String(a.id).replace(/\D/g,'') || 0));
-let reqSeq = 1 + Math.max(0, ...config.customRequirements.map(r => +String(r.id).replace(/\D/g,'') || 0));
+let appSeq = 1, reqSeq = 1;
+/** Next ids for new applications and requirements, past the ones the form already has. */
+function syncSeqs(){
+  appSeq = 1 + Math.max(0, ...config.apps.map(a => +String(a.id).replace(/\D/g,'') || 0));
+  reqSeq = 1 + Math.max(0, ...config.customRequirements.map(r => +String(r.id).replace(/\D/g,'') || 0));
+}
+syncSeqs();
 document.getElementById('catalogVersion').textContent = 'catalog v' + CATALOG_VERSION;
 
 function compute(){
-  if (source === 'document'){
-    plan = planFromDocument(doc); model = null;
-    if (!readOnly) try { localStorage.setItem(DOC_KEY, serialize(doc)); } catch(_){}
-    return;
-  }
+  if (source === 'document'){ plan = planFromDocument(doc); model = null; return; }
   plan = planFromConfig(config);
   model = {...plan.legacy, blocks: plan.blocks};
-  if (!readOnly) try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); localStorage.removeItem(DOC_KEY); } catch(_){}
 }
-function openDocument(d, message){
-  doc = d; source = 'document'; ui.lens = 'system'; update(); if (message) toast(message);
+/* Saved only after the page has drawn what it holds, so a state that breaks never replaces good work. */
+function save(){
+  if (readOnly) return;
+  try {
+    if (source === 'document') localStorage.setItem(DOC_KEY, serialize(doc));
+    else { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); localStorage.removeItem(DOC_KEY); }
+  } catch(_){}
 }
-function backToForm(){
-  doc = null; source = 'form';
-  try { localStorage.removeItem(DOC_KEY); } catch(_){}
-  update(); toast('Back to the form');
+/**
+ * Puts `next` ({source, doc} or {source, config}) in place of the current work. Its plan is computed
+ * first; if that or drawing it fails, the current work stays as it was and nothing is saved.
+ */
+function replaceWork(next, message){
+  const prev = {source, doc, config, lens: ui.lens};
+  try {
+    if (next.source === 'document') planFromDocument(next.doc); else planFromConfig(next.config);
+    source = next.source; doc = next.source === 'document' ? next.doc : null;
+    if (next.config) config = next.config;
+    if (source === 'document' && prev.source !== 'document') ui.lens = 'system';
+    ui.decEdit = ui.reqEdit = ui.proposal = ui.removal = ui.justify = null;
+    syncSeqs();
+    update();
+  } catch (e){
+    ({source, doc, config} = prev); ui.lens = prev.lens;
+    try { update(); } catch(_){}
+    toast(`Could not open it: ${e.message}`);
+    return false;
+  }
+  if (message) toast(message);
+  return true;
 }
+function openDocument(d, message){ return replaceWork({source:'document', doc:d}, message); }
+function backToForm(){ return replaceWork({source:'form'}, 'Back to the form'); }
 
 function sectionStatus(sid){
   if (model.errs.some(x => x.s === sid)) return 'bad';
@@ -1032,6 +1075,7 @@ function update(opts = {}){
   else if (!opts.keepRail) renderRail();
   else rail.querySelectorAll('.sec').forEach(sec => { const id = sec.dataset.sec; sec.querySelector('.sec-s').textContent = sectionSummary(id); sec.querySelector('.dot').className = 'dot ' + sectionStatus(id); });
   renderCanvas(); renderPrompt(); renderPipeline(); renderIssues();
+  save();
 }
 const setLens = l => { ui.lens = l; setFocus(null); tip.classList.remove('on'); renderCanvas(); };
 document.getElementById('lens').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.disabled) setLens(b.dataset.lens); });
@@ -1057,35 +1101,20 @@ function exportDocument(){ download('architecture.json', serialize(plan.doc), 'a
 document.getElementById('btnDoc').addEventListener('click', exportDocument);
 document.getElementById('btnExport').addEventListener('click', () => source === 'document' ? exportDocument() : download(`${slug()}.bootstrap.json`, JSON.stringify({tool:'bootstrap-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
 document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());
-/** A configuration from a file or a link, checked against the catalog. Throws when it is not one. */
-function importConfig(c){
-  if (!c || !Array.isArray(c.apps) || !c.apps.every(a => a && APP_KINDS[a.kind] && typeof a.name === 'string')) throw new Error('format');
-  const okId = v => typeof v === 'string' && ID_PATTERN.test(v);
-  c.apps.forEach((a, i) => { if (a.id !== undefined && !okId(a.id)) throw new Error(`apps[${i}].id is not a valid id (letters, numbers, ":", "_" and "-" only)`); });
-  (Array.isArray(c.customRequirements) ? c.customRequirements : []).forEach((r, i) => { if (!r || !okId(r.id)) throw new Error(`customRequirements[${i}].id is not a valid id (letters, numbers, ":", "_" and "-" only)`); });
-  const next = {...clone(DEFAULT), ...c};
-  next.apps = c.apps.map((a, i) => ({id: a.id || 'a'+(appSeq+i), name:a.name, kind:a.kind, eco:a.eco, framework:a.framework, custom:a.custom, customEco:a.customEco}));
-  for (const q of QUESTIONS){
-    if (q.multi){ if (!Array.isArray(next[q.id])) next[q.id] = DEFAULT[q.id] || []; }
-    else if (next[q.id] !== 'custom' && !q.opts.some(o => o.v === next[q.id])) next[q.id] = DEFAULT[q.id];
-  }
-  appSeq += c.apps.length + 1;
-  reqSeq = 1 + Math.max(0, ...(next.customRequirements || []).map(r => +String(r && r.id).replace(/\D/g,'') || 0));
-  return normalize(next);
-}
 document.getElementById('fileInput').addEventListener('change', async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
   try {
-    const text = await f.text(), j = JSON.parse(text);
-    if (j && j.schemaVersion){
-      try { return openDocument(parseDocument(text), `Document opened: ${j.project && j.project.name || f.name}`); }
-      catch (e){ return toast(`Invalid architecture.json: ${e.message}`); }
+    const text = await f.text();
+    let j; try { j = JSON.parse(text); } catch { return toast(`Invalid file: ${f.name} is not JSON`); }
+    if (j && j.schemaVersion !== undefined){
+      let d; try { d = parseDocument(text); } catch (e){ return toast(`Invalid architecture.json: ${e.message}`); }
+      return openDocument(d, `Document opened: ${d.project.name}`);
     }
-    config = importConfig(j.config || j); source = 'form'; doc = null;
-    update(); toast(j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Imported (catalog ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuration imported');
-  } catch { toast('Invalid file: expected an architecture.json or an exported configuration'); }
+    let c; try { c = readConfig(j && j.config || j); } catch (e){ return toast(`Invalid configuration: ${e.message}`); }
+    replaceWork({source:'form', config:c}, j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Imported (catalog ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuration imported');
+  } catch (e){ toast(`Could not read ${f.name}: ${e.message}`); }
 });
-document.getElementById('btnReset').addEventListener('click', () => { config = normalize(clone(DEFAULT)); appSeq = 3; reqSeq = 1; source = 'form'; doc = null; update(); toast('Example restored'); });
+document.getElementById('btnReset').addEventListener('click', () => replaceWork({source:'form', config:normalize(clone(DEFAULT))}, 'Example restored'));
 /* Read-only handle for debugging in the browser console. */
 window.__planner = {get state(){ return {source, config, doc, plan, ui, readOnly}; }, update, setLens};
 
@@ -1132,18 +1161,42 @@ async function openSharedLink(){
   try { shared = await readShareFragment(location.hash); }
   catch (e){ return toast(`Could not open the link: ${e.message}`); }
   if (!shared) return;
+  let next;
   try {
-    if (shared.kind === 'doc'){ doc = parseDocument(shared.text); source = 'document'; ui.lens = 'system'; }
-    else { config = importConfig(JSON.parse(shared.text)); doc = null; source = 'form'; }
-  } catch (e){ return toast(`Could not open the link: ${e.message === 'format' ? 'not a configuration' : e.message}`); }
-  ui.decEdit = ui.reqEdit = null;
+    next = shared.kind === 'doc' ? {source:'document', doc:parseDocument(shared.text)} : {source:'form', config:readConfig(JSON.parse(shared.text))};
+  } catch (e){ return toast(`Could not open the link: ${e.message}`); }
+  const wasReadOnly = readOnly;
   setReadOnly(shared.read);
+  if (!replaceWork(next)) { setReadOnly(wasReadOnly); return; }
   // An editable copy now lives in this browser; the address goes back to the plain page.
   if (!shared.read) history.replaceState(null, '', baseUrl());
   shareBox.classList.remove('on');
-  update(); toast(shared.read ? 'Read-only view of a shared architecture' : 'Shared architecture opened as your copy');
+  toast(shared.read ? 'Read-only view of a shared architecture' : 'Shared architecture opened as your copy');
 }
 addEventListener('hashchange', openSharedLink);
+
+/* ---------- saved work this version could not read ---------- */
+const savedBar = document.getElementById('savedbar');
+function renderSavedBar(){
+  const list = unreadableList();
+  savedBar.hidden = !list.length;
+  if (!list.length) return;
+  const x = list[list.length - 1];
+  savedBar.innerHTML = `<span>The ${esc(x.what)} saved in this browser could not be read, so the form opened instead: <b>${esc(x.error)}</b>. It is kept here: download it, fix it and import it.${list.length > 1 ? ` (${list.length} kept)` : ''}</span>
+    <button class="btn sm" data-savedget="1">Download it</button><button class="btn sm ghost" data-saveddrop="1">Discard</button>`;
+}
+savedBar.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const list = unreadableList(), x = list[list.length - 1]; if (!x) return renderSavedBar();
+  if (b.dataset.savedget) download(x.what === 'document' ? 'unreadable-architecture.json' : 'unreadable-configuration.json', x.text, 'application/json');
+  if (b.dataset.saveddrop){
+    if (!confirm(`Discard the unreadable ${x.what} saved in this browser? This cannot be undone.`)) return;
+    list.pop();
+    try { list.length ? localStorage.setItem(UNREADABLE_KEY, JSON.stringify(list)) : localStorage.removeItem(UNREADABLE_KEY); } catch(_){}
+    renderSavedBar();
+  }
+});
+renderSavedBar();
 
 if (/(^#|&)(doc|config)=/.test(location.hash) && /(^#|&)read(&|$)/.test(location.hash)) setReadOnly(true);
 update();

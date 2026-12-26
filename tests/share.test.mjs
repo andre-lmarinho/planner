@@ -57,5 +57,5 @@ test('ids that could carry markup are refused when a document is read', () => {
   assert.throws(() => parseDocument(JSON.stringify(d)), /pieces\[0\]\.id: .* is not a valid id/);
   const c = JSON.parse(turistarText);
   c.connections[0].to = 'a b';
-  assert.throws(() => parseDocument(JSON.stringify(c)), /connections\[0\]\.to/);
+  assert.throws(() => parseDocument(JSON.stringify(c)), /connections\[0\] \([^)]+\)\.to/);
 });

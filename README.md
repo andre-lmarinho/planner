@@ -110,6 +110,10 @@ The decisions that connect apps, data and infrastructure have their own group in
 
 Infrastructure that several features share shows up once. For example, a single **Redis** node lists everyone who uses it (cache, rate limit, queues). Inconsistent combinations block the prompt and offer a fix: magic link without email (self-hosted auth), a queue library without a worker in the right language, Postgres-backed queues without Postgres, multi-tenant without organizations, payments without a database.
 
+### Saved work is never lost to a bad file
+
+A file, a link and the copy saved in the browser go through the same check (`model/schema.ts` for documents, `configuration/input.js` for configurations), and the plan is computed before anything replaces the current work. A bad one is refused with the field that is wrong and where it is, and what was there stays. Work is saved only after the page has drawn it. If the copy saved in the browser cannot be read (a file edited by hand, an older version), the page opens the form instead and keeps that copy: a banner offers to download it, or to discard it.
+
 ### Sharing by link
 
 **Share** gives two links to what is open, a document or the form's configuration:
