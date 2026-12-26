@@ -133,6 +133,8 @@ export interface TechSpec {
   provides?: Capability[];
   requires?: Condition[];
   docs?: string;
+  /** Simple Icons slug. */
+  icon?: string;
 }
 
 /* ---------- derived ---------- */

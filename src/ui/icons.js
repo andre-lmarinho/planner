@@ -1,3 +1,4 @@
+import { techSpec } from '../model/catalog.ts';
 import { ICONS } from '../catalog/icons.js';
 import { ECOSYSTEMS } from '../catalog/ecosystems.js';
 import { TECH, T, isCustom, tl } from '../catalog/tech.js';
@@ -16,6 +17,11 @@ const initials = s => { const w = String(s).replace(/[^\p{L}\p{N} ]/gu, ' ').tri
 function iconInfo(id){
   if (!id) return null;
   if (isCustom(id)) return {mono: initials(tl(id)), color:'#9aa1ac', custom:true};
+  if (!TECH[id] && !ECOSYSTEMS[id]){
+    const spec = techSpec(id); if (!spec) return null;
+    const ic = spec.icon && ICONS[spec.icon];
+    return ic ? {path:ic[1], color:legible(ic[0])} : {mono: initials(spec.label), color:'#9aa1ac'};
+  }
   if (T(id).abstract) return null;
   const slug = T(id).icon || (ECOSYSTEMS[id] && ECOSYSTEMS[id].icon);
   const ic = slug && ICONS[slug];

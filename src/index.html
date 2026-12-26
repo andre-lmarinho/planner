@@ -20,9 +20,11 @@
     </div>
     <div class="proj">projeto <b id="projectName">acme</b><span class="ecos" id="projectEcos"></span></div>
     <div class="spacer"></div>
-    <button class="btn ghost" id="btnReset" title="Voltar ao exemplo">Restaurar exemplo</button>
-    <button class="btn" id="btnImport"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V2M5 7l3 3 3-3M2 11v2.5h12V11"/></svg>Importar config</button>
+    <button class="btn ghost" id="btnReset" title="Voltar ao exemplo do formulário">Restaurar exemplo</button>
+    <button class="btn ghost" id="btnTuristar" title="Abrir a arquitetura do Turistar (sistema existente, com tempo real)">Exemplo: Turistar</button>
+    <button class="btn" id="btnImport"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V2M5 7l3 3 3-3M2 11v2.5h12V11"/></svg>Importar</button>
     <button class="btn" id="btnExport"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 5l3-3 3 3M2 11v2.5h12V11"/></svg>Exportar config</button>
+    <button class="btn" id="btnDoc" title="Baixar o documento de arquitetura"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 5l3-3 3 3M2 11v2.5h12V11"/></svg>architecture.json</button>
     <input type="file" id="fileInput" accept="application/json,.json" hidden>
   </header>
   <div class="pipe" id="pipeline"></div>
@@ -37,6 +39,7 @@
     <div class="gutter" data-gutter="rail" title="Arraste para redimensionar · duplo clique para ocultar"></div>
     <section class="stagewrap arch" id="stage">
       <div class="lens" id="lens">
+        <button data-lens="system">Sistema <kbd>S</kbd></button>
         <button data-lens="arch" class="on">Arquitetura <kbd>A</kbd></button>
         <button data-lens="flow">Fluxos <kbd>F</kbd></button>
         <button data-lens="plan">Plano de execução <kbd>P</kbd></button>
@@ -81,6 +84,7 @@
           <button class="btn" id="btnMarkdown"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3M2 11v2.5h12V11"/></svg>Baixar .md</button>
         </div>
       </div>
+      <div class="issues" id="issues"></div>
       <div class="pbody" id="promptBody"></div>
     </aside>
   </div>

@@ -7,10 +7,10 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node --disable-warning=ExperimentalWarning scripts/build.mjs",
     "test": "node --test tests/*.test.mjs tests/*.test.ts",
     "typecheck": "tsc -p .",
-    "check": "node scripts/build.mjs && tsc -p . && node --test tests/*.test.mjs tests/*.test.ts"
+    "check": "node --disable-warning=ExperimentalWarning scripts/build.mjs && tsc -p . && node --test tests/*.test.mjs tests/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

@@ -1,10 +1,12 @@
-// Behavior of the current rules, as found in the analysis of the prototype.
-// "Current behavior" tests pin what the tool does today, including what it does NOT catch yet.
-// Each one names the stage expected to change it; when that stage lands, rewrite the test to the
-// expected behavior instead of deleting it. The new model already catches most of them: see tests/model.test.ts.
+// The rules of the tool, on the scenarios found in the analysis of the prototype.
+// "Caught since stage 2" were gaps in stage 1 and now describe the expected behavior.
+// "Current behavior" tests pin what the tool still does NOT catch; each names the stage expected
+// to change it. When that stage lands, rewrite the test to the expected behavior instead of deleting it.
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { runScenario, run, defaults } from './helpers.mjs';
+import { runScenario, run, defaults, catalog } from './helpers.mjs';
+import { buildScenario } from './scenarios.mjs';
+import { planFromConfig } from '../src/model/planner.ts';
 
 const met = (r, id) => !!r.an.reqs.find((x) => x.r.id === id)?.sat;
 
@@ -48,65 +50,75 @@ describe('rules that already work', () => {
   });
 });
 
-describe('current behavior: gaps the analysis found (expected to change)', () => {
-  test('a queue with a worker and no requirement asking for it is accepted without warning [stage 4]', () => {
-    const r = runScenario('queue-without-requirement');
-    assert.ok(r.units.some((u) => u.id === 'jobs'));
-    assert.ok(!r.an.reqs.some((x) => x.r.id === 'background'));
-    assert.deepEqual(r.errs, []);
-    assert.ok(r.prompt);
+const plan = (name) => planFromConfig(buildScenario(name, catalog));
+const issues = (p) => p.analysis.issues.map((i) => `${i.level} ${i.code} ${i.refs[0]}`);
+
+describe('caught since stage 2 (were gaps in stage 1)', () => {
+  test('"Kafka" typed as a custom queue with no consumer no longer meets background processing, and blocks', () => {
+    const p = plan('kafka-custom-without-consumer');
+    assert.equal(p.analysis.evaluation.requirements.background.met, false);
+    assert.equal(p.blocks, null);
+    assert.ok(issues(p).includes('block piece.requires-unmet jobs'));
   });
 
-  test('a second Python API with no reason adds 4 units and no link to the data [stages 2 and 4]', () => {
-    const base = runScenario('default-grouped'), r = runScenario('second-python-api');
-    assert.equal(r.units.length - base.units.length, 4);
-    assert.deepEqual(r.units.filter((u) => !base.units.some((b) => b.id === u.id)).map((u) => u.id).sort(),
-      ['app:a4', 'lint:python', 'test:python', 'tool:python']);
-    assert.ok(!(r.units.find((u) => u.id === 'db').uses || []).includes('app:a4'));
-    assert.deepEqual(r.errs, []);
+  test('a second Python API connected to nothing is pointed out', () => {
+    const p = plan('second-python-api');
+    assert.ok(issues(p).includes('warn piece.orphan api2'));
+    assert.ok(p.blocks, 'a warning does not block');
   });
 
-  test('removing Redis keeps every met requirement met, and the redundancy is not pointed out [stage 4]', () => {
-    const base = runScenario('default-grouped'), r = runScenario('no-redis');
-    assert.ok(!r.units.some((u) => u.id === 'redis'));
-    assert.deepEqual(r.an.reqs.filter((x) => x.sat).map((x) => x.r.id), base.an.reqs.filter((x) => x.sat).map((x) => x.r.id));
-    assert.deepEqual(r.an.reqs.find((x) => x.r.id === 'performance').sat, ['cdn']);
+  test('a queue with a worker and no requirement asking for it needs a justification', () => {
+    assert.ok(issues(plan('queue-without-requirement')).includes('warn piece.unjustified jobs'));
   });
 
-  test('"Kafka" typed as a custom queue with no consumer counts as meeting background processing [stages 2 and 4]', () => {
-    const r = runScenario('kafka-custom-without-consumer');
-    assert.ok(met(r, 'background'));
-    assert.deepEqual(r.errs, []);
+  test('the default example includes Resend although no requirement asks for email: pointed out', () => {
+    assert.ok(issues(plan('default-grouped')).includes('warn piece.unjustified email'));
   });
 
-  test('a free-text requirement is only prompt text, linked to nothing on the map [stage 3]', () => {
+  test('Redis and the CDN both serve fast reads: each says the other already covers it', () => {
+    const list = issues(plan('default-grouped'));
+    assert.ok(list.includes('warn piece.redundant cache'));
+    assert.ok(list.includes('warn piece.redundant cdn'));
+  });
+
+  test('unchecking every requirement is a warning', () => {
+    assert.ok(issues(plan('no-requirements')).includes('warn project.no-requirements acme'));
+  });
+
+  test('a free-text requirement linked to nothing is pointed out', () => {
+    assert.ok(issues(plan('custom-cache-and-free-requirement')).includes('warn requirement.unlinked free-r1'));
+  });
+});
+
+describe('current behavior: still not caught (expected to change)', () => {
+  test('a free-text requirement cannot be linked to a piece from the form yet [stage 3]', () => {
     const r = runScenario('custom-cache-and-free-requirement');
     assert.match(r.prompt, /Export heavy PDFs without freezing the screen \*\(free-text requirement/);
     assert.ok(!r.units.some((u) => JSON.stringify(u).includes('Export heavy PDFs')));
   });
 
-  test('unchecking every requirement keeps the same 27 units with no warning [stage 4]', () => {
-    const r = runScenario('no-requirements');
-    assert.equal(r.units.length, 27);
-    assert.deepEqual(r.errs, []);
-  });
-
-  test('the default example includes Resend although no requirement asks for email [stage 4]', () => {
-    const r = runScenario('default-grouped');
-    assert.ok(r.units.some((u) => u.id === 'email'));
-    assert.ok(!r.an.reqs.some((x) => x.r.id === 'email'));
-  });
-
-  test('the prompt is generated with 8 unresolved decisions [stage 5]', () => {
+  test('requirements from the form are "should": the prompt is generated with 8 unresolved decisions [stages 3 and 5]', () => {
     const r = runScenario('all-requirements');
     assert.equal(r.an.gaps.length, 8);
-    assert.ok(r.prompt);
+    assert.ok(plan('all-requirements').blocks);
   });
 
-  test('"existing repository" produces the same plan as a new one [stages 2 and 5]', () => {
+  test('pieces from the form are already decided: no decision with a reason is asked for [stage 4]', () => {
+    const p = plan('queue-without-requirement');
+    assert.deepEqual(p.doc.decisions, []);
+    assert.ok(p.doc.pieces.every((x) => x.status === 'existing'));
+  });
+
+  test('"existing repository" in the form produces the same plan as a new one [stage 5]', () => {
     const fresh = runScenario('default-grouped'), existing = runScenario('existing-repo');
     assert.deepEqual(existing.units.map((u) => u.id), fresh.units.map((u) => u.id));
     assert.equal(existing.plan.prs.length, fresh.plan.prs.length);
     assert.match(existing.prompt, /The repository already exists/);
+  });
+
+  test('a second API still adds 4 units to the plan [stage 5]', () => {
+    const base = runScenario('default-grouped'), r = runScenario('second-python-api');
+    assert.deepEqual(r.units.filter((u) => !base.units.some((b) => b.id === u.id)).map((u) => u.id).sort(),
+      ['app:a4', 'lint:python', 'test:python', 'tool:python']);
   });
 });

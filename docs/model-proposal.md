@@ -1,6 +1,6 @@
 # Proposta: modelo de dados da etapa 2
 
-Status: **aprovada**. O núcleo está em `src/model/` (etapa 2a): tipos, catálogo de capacidades, regras, comparação com e sem a peça, conversão do formulário e serialização. A interface e o prompt ainda usam o formulário antigo (etapa 2b).
+Status: **aprovada e implementada** (etapa 2). O núcleo está em `src/model/`. A interface tem a visão Sistema, abre e baixa `architecture.json`, e o prompt sai do documento quando ele é a origem. Edição de requisitos e decisões na tela fica para as etapas 3 e 4; a divisão em PRs por dependência, para a etapa 5.
 Exemplo completo: [`examples/turistar.architecture.json`](examples/turistar.architecture.json).
 
 ## Problema do modelo atual

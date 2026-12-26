@@ -18,7 +18,16 @@
   "flows/flows.js",
   "generator/prompt.js",
   "pipeline.js",
+  "model/types.ts",
+  "model/catalog.ts",
+  "model/engine.ts",
+  "model/messages.ts",
+  "model/serialize.ts",
+  "model/legacy.ts",
+  "model/prompt.ts",
+  "model/planner.ts",
   "ui/layout.js",
   "ui/icons.js",
+  "ui/system.js",
   "ui/app.js"
 ]

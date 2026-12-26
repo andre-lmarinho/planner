@@ -10,11 +10,17 @@ import { DEFAULT } from '../configuration/defaults.js';
 import { clone, esc, resolve } from '../shared/util.js';
 import { applicable, availableOpts, normalize, appEcoLabel } from '../configuration/normalize.js';
 import { C } from '../planner/units.js';
-import { runPipeline, promptMarkdown } from '../pipeline.js';
+import { promptMarkdown } from '../pipeline.js';
 import { FLOW_META } from '../flows/flows.js';
 import { fingerprint } from '../generator/prompt.js';
 import { NW, NH, RW, RH, archLayout, planLayout, FW, FHEAD, flowLayout } from './layout.js';
-import { iconHTML, iconSVG } from './icons.js';
+import { iconHTML, iconSVG, initials } from './icons.js';
+import { planFromConfig, planFromDocument } from '../model/planner.ts';
+import { parseDocument, serialize } from '../model/serialize.ts';
+import { describeIssue } from '../model/messages.ts';
+import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
+import { promptText as documentPromptText, documentFingerprint } from '../model/prompt.ts';
+import { systemGraph, KIND_PT, STATE_PT } from './system.js';
 /* =========================================================================
    state + render
    ========================================================================= */
@@ -23,7 +29,14 @@ const LAYOUT_KEY = 'bootstrap-planner.layout.v1';
 let config = (() => { try { const s = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (s && Array.isArray(s.apps)) return normalize({...clone(DEFAULT), ...s}); } catch(_){} return normalize(clone(DEFAULT)); })();
 const HASH = new URLSearchParams(location.hash.slice(1));
 if (STRATEGIES[HASH.get('strategy')]) config.strategy = HASH.get('strategy');
-let ui = {open:'product', lens: HASH.has('plan') ? 'plan' : HASH.has('flow') ? 'flow' : 'arch', flow: HASH.get('flow') || 'request'};
+let ui = {open:'product', lens: HASH.has('plan') ? 'plan' : HASH.has('flow') ? 'flow' : HASH.has('system') ? 'system' : 'arch', flow: HASH.get('flow') || 'request', issuesOpen:false};
+/* Source of the architecture: the form (config) or an opened architecture.json (doc). */
+const DOC_KEY = 'bootstrap-planner.document.v1';
+const EXAMPLE_DOCS = typeof EXAMPLES === 'undefined' ? {} : EXAMPLES;
+let source = 'form', doc = null, plan = null;
+try { const saved = localStorage.getItem(DOC_KEY); if (saved){ doc = parseDocument(saved); source = 'document'; } } catch(_){ doc = null; }
+if (EXAMPLE_DOCS[HASH.get('example')]){ doc = parseDocument(JSON.stringify(EXAMPLE_DOCS[HASH.get('example')])); source = 'document'; }
+if (source === 'document') ui.lens = 'system';
 if (HASH.get('open')) ui.open = HASH.get('open');
 let model = null;
 let appSeq = 1 + Math.max(0, ...config.apps.map(a => +String(a.id).replace(/\D/g,'') || 0));
@@ -31,8 +44,22 @@ let reqSeq = 1 + Math.max(0, ...config.customRequirements.map(r => +String(r.id)
 document.getElementById('catalogVersion').textContent = 'catálogo v' + CATALOG_VERSION;
 
 function compute(){
-  model = runPipeline(config);
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch(_){}
+  if (source === 'document'){
+    plan = planFromDocument(doc); model = null;
+    try { localStorage.setItem(DOC_KEY, serialize(doc)); } catch(_){}
+    return;
+  }
+  plan = planFromConfig(config);
+  model = {...plan.legacy, blocks: plan.blocks};
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); localStorage.removeItem(DOC_KEY); } catch(_){}
+}
+function openDocument(d, message){
+  doc = d; source = 'document'; ui.lens = 'system'; update(); if (message) toast(message);
+}
+function backToForm(){
+  doc = null; source = 'form';
+  try { localStorage.removeItem(DOC_KEY); } catch(_){}
+  update(); toast('De volta ao formulário');
 }
 
 function sectionStatus(sid){
@@ -132,6 +159,35 @@ function renderRail(){
   rail.innerHTML = html;
   rail.scrollTop = top;
 }
+const OUTCOME_PT = {adopt:'adotada', defer:'adiada', reject:'recusada', pending:'pendente'};
+const PRIORITY_PT = {must:'obrigatório', should:'importante', could:'desejável'};
+function renderDocRail(){
+  const d = plan.doc, ev = plan.analysis.evaluation;
+  document.getElementById('dockRailCount').textContent = String(d.decisions.length);
+  const focusAttr = ids => `data-focus="${esc(ids.join(' '))}"`;
+  const dec = [...d.decisions].sort((a, b) => a.id.localeCompare(b.id)).map(x => `<button class="ditem" ${focusAttr(x.subject.pieces)}>
+      <span class="chip o-${x.outcome}">${OUTCOME_PT[x.outcome]}</span><b>${esc(x.question)}</b>
+      <span class="dsub">${esc(x.subject.pieces.map(id => { const p = d.pieces.find(q => q.id === id); return p ? pieceLabel(p) : id; }).join(', '))}</span>
+      ${x.reason ? `<span class="dtext">${esc(x.reason)}</span>` : ''}${x.condition ? `<span class="dtext"><i>Volta quando:</i> ${esc(x.condition)}</span>` : ''}</button>`).join('');
+  const order = {must:0, should:1, could:2};
+  const reqs = [...d.requirements].sort((a, b) => order[a.priority] - order[b.priority] || a.id.localeCompare(b.id)).map(r => {
+    const st = ev.requirements[r.id];
+    return `<button class="ditem" ${focusAttr(['req:' + r.id, ...st.by])}><span class="chip p-${r.priority}">${PRIORITY_PT[r.priority]}</span><span class="dot ${st.met ? 'ok' : r.priority === 'must' ? 'bad' : 'warn'}"></span><b>${esc(r.text)}</b>
+      ${r.acceptance ? `<span class="dtext">${esc(r.acceptance)}</span>` : ''}</button>`;
+  }).join('');
+  const flows = [...d.flows].sort((a, b) => a.id.localeCompare(b.id)).map(f => `<button class="ditem" ${focusAttr([...new Set(f.steps.map(x => x.piece))])}><b>${esc(f.title)}</b>
+      <ol>${f.steps.map(x => { const p = d.pieces.find(q => q.id === x.piece); return `<li>${esc(p ? pieceLabel(p) : x.piece)}${x.side ? ` <i>(${x.side === 'client' ? 'navegador' : 'servidor'})</i>` : ''}</li>`; }).join('')}</ol></button>`).join('');
+  rail.innerHTML = `<div class="rail-head"><h2>Documento</h2><span>${d.project.mode === 'existing' ? 'sistema existente' : 'projeto novo'}</span><button class="iconbtn" data-collapse="rail" title="Ocultar ( [ )"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3L5 8l5 5"/></svg></button></div>
+    <div class="docrail">
+      <div class="dcard"><h3>${esc(d.project.name)}</h3>${d.project.description ? `<p>${esc(d.project.description)}</p>` : ''}
+        <p class="muted">${d.project.mode === 'existing' ? 'As peças existentes são contexto. O prompt cobre só o que muda: peças adotadas, peças a remover e conexões novas.' : 'Projeto novo: tudo o que está decidido entra no prompt.'}</p>
+        <div class="dact"><button class="btn" data-act="to-form">Voltar ao formulário</button><button class="btn ghost" data-act="export-doc">Baixar architecture.json</button></div></div>
+      <h4>Decisões <span>${d.decisions.length}</span></h4>${dec || '<p class="muted">Nenhuma decisão registrada.</p>'}
+      <h4>Requisitos <span>${d.requirements.filter(r => ev.requirements[r.id].met).length}/${d.requirements.length} atendidos</span></h4>${reqs || '<p class="muted">Nenhum requisito declarado.</p>'}
+      ${flows ? `<h4>Fluxos <span>${d.flows.length}</span></h4>${flows}` : ''}
+      <p class="note">Por enquanto o documento é só leitura aqui: edite o architecture.json e abra de novo. Editar requisitos e decisões na tela chega nas etapas 3 e 4.</p>
+    </div>`;
+}
 function addCustomRequirement(){
   const input = rail.querySelector('[data-newreq]'); const text = input && input.value.trim(); if (!text) return;
   config.customRequirements.push({id:'r'+(reqSeq++), text}); update();
@@ -140,6 +196,10 @@ function addCustomRequirement(){
 rail.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if (!t) return;
   if (t.dataset.collapse) return togglePanel(t.dataset.collapse);
+  if (t.dataset.act === 'to-form') return backToForm();
+  if (t.dataset.act === 'export-doc') return exportDocument();
+  if (t.dataset.focus){ if (ui.lens !== 'system') setLens('system'); return setFocus(t.dataset.focus.split(' ')); }
+  if (source === 'document') return;
   if (t.dataset.toggle){ ui.open = ui.open === t.dataset.toggle ? null : t.dataset.toggle; renderRail(); return; }
   if (t.dataset.go) return focusQuestion(t.dataset.go, t.dataset.gk || null);
   if (t.dataset.q){ config[t.dataset.q] = t.dataset.v; return update(); }
@@ -347,7 +407,130 @@ document.getElementById('flowbar').addEventListener('click', ev => {
   ui.flow = b.dataset.flow; setFocus(null); tip.classList.remove('on'); renderCanvas();
 });
 
+/* ---------- system lens: the architecture document ---------- */
+let gS = null, sysGraph = null;
+const sysNodeEls = new Map(), sysEdgeEls = new Map();
+const ISSUE_COLOR = {block:'var(--err)', warn:'var(--gap)', info:'#8b919c'};
+function paintPiece(g, n){
+  if (n.kind === 'req'){
+    paintNode(g, {...n, ok:n.met});
+    g.classList.add('sys'); if (!n.met) g.classList.add('p-' + n.priority);
+    if (!n.met && n.priority === 'must') g.children[5].setAttribute('fill', '#ff6b6b');
+    return;
+  }
+  g.dataset.id = n.id;
+  g.setAttribute('class', `n unit sys st-${n.state}${n.custom ? ' custom' : ''}${n.issue ? ' is-' + n.issue : ''}${n.active ? '' : ' inactive'}`);
+  const [body, acc, kick, ttl, sub, st, icon] = g.children;
+  const color = CATEGORIES[n.cat].color;
+  Object.entries({x:-n.w/2, y:-n.h/2, width:n.w, height:n.h, rx:10}).forEach(([k, v]) => body.setAttribute(k, v));
+  body.setAttribute('stroke', color + '55');
+  Object.entries({x:-n.w/2, y:-n.h/2 + 10, width:3, height:n.h - 20, rx:1.5, fill:color}).forEach(([k, v]) => acc.setAttribute(k, v));
+  const ix = n.w/2 - 25, iy = -n.h/2 + 9;
+  icon.innerHTML = n.p.tech === 'custom'
+    ? `<g transform="translate(${ix} ${iy})"><rect width="15" height="15" rx="4.2" fill="none" stroke="#9aa1ac" stroke-opacity=".7" stroke-dasharray="2 2"/><text x="7.5" y="10.2" text-anchor="middle" font-size="6.9" font-family="IBM Plex Mono, monospace" font-weight="600" fill="#9aa1ac">${esc(initials(n.label))}</text></g>`
+    : iconSVG(n.p.tech, ix, iy, 15);
+  kick.setAttribute('x', -n.w/2 + 14); kick.setAttribute('y', -n.h/2 + 17); kick.textContent = trunc(n.kicker, 24);
+  ttl.setAttribute('x', -n.w/2 + 14); ttl.setAttribute('y', 5); ttl.textContent = trunc(n.label, 21);
+  sub.setAttribute('x', -n.w/2 + 14); sub.setAttribute('y', n.h/2 - 10); sub.textContent = trunc(n.sub || '', 24);
+  if (n.issue){ st.setAttribute('cx', n.w/2 - 11); st.setAttribute('cy', n.h/2 - 11); st.setAttribute('r', 3.5); st.setAttribute('fill', ISSUE_COLOR[n.issue]); }
+  else st.setAttribute('r', 0);
+}
+function renderSystem(){
+  if (!gS){ gS = mk('g', {id:'gSystem'}); gS.append(mk('g', {class:'lay guide'}), mk('g', {}), mk('g', {})); scene.appendChild(gS); bindSystemEvents(); }
+  const [gGuide, gEdge, gNode] = gS.children;
+  if (lastLens !== 'system') resetView();
+  lastLens = 'system';
+  stage.classList.add('arch'); stage.classList.remove('flow');
+  document.getElementById('flowbar').innerHTML = '';
+  syncLensButtons();
+  [gN, gE, gB, gA, gP].forEach(g => { g.style.opacity = 0; g.style.pointerEvents = 'none'; });
+  renderFlow(null);
+  gS.style.opacity = 1; gS.style.pointerEvents = '';
+  const G = sysGraph = systemGraph(plan.doc, plan.analysis);
+  const byId = new Map(G.nodes.map(n => [n.id, n]));
+  const B = G.guides;
+  gGuide.innerHTML = B.bands.map((b, i) => b.platform
+      ? `<rect class="pframe${b.state === 'removing' ? ' removing' : ''}" x="${b.left}" y="${b.top + 8}" width="${b.right - b.left}" height="${b.bottom - b.top - 8}" rx="16"/><text class="plabel" x="${b.left + 14}" y="${b.y}">${esc(b.label)}</text>`
+      : `${i && !B.bands[i-1].platform ? `<line x1="${B.left}" x2="${B.right}" y1="${B.bands[i-1].sep}" y2="${B.bands[i-1].sep}"/>` : ''}<text x="${B.left}" y="${b.y}">${esc(b.label)}</text>`).join('') +
+    (B.sideCount ? `<text x="${B.side}" y="${B.sideTop}">Entrega & ferramentas</text><line x1="${B.side - 35}" x2="${B.side - 35}" y1="${B.sideTop - 10}" y2="${B.sideBottom}"/>` : '');
+  gNode.replaceChildren(); sysNodeEls.clear();
+  for (const n of G.nodes){
+    const el = buildNodeEl(); paintPiece(el, n);
+    const p = G.pos.get(n.id); el.style.transition = 'none'; el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    gNode.appendChild(el); sysNodeEls.set(n.id, el);
+  }
+  gEdge.replaceChildren(); sysEdgeEls.clear();
+  for (const e of G.edges){
+    const d = edgePath(G.pos.get(e.a), G.pos.get(e.b), byId.get(e.a), byId.get(e.b));
+    const cls = e.k === 'req' ? 'e req' : `e conn k-${e.c.kind} s-${e.status}${e.active ? '' : ' off'}`;
+    const el = mk('path', {class:cls, d, ...(e.k === 'conn' ? {'marker-end':'url(#arrS)'} : {})});
+    el.dataset.a = e.a; el.dataset.b = e.b;
+    gEdge.appendChild(el); sysEdgeEls.set(e.id, el);
+  }
+  let minX = Math.min(B.left - 50, ...G.nodes.map(n => G.pos.get(n.id).x - n.w/2)), maxX = Math.max(B.right + 50, ...G.nodes.map(n => G.pos.get(n.id).x + n.w/2));
+  let minY = Math.min(...G.nodes.map(n => G.pos.get(n.id).y - n.h/2)) - 40, maxY = Math.max(...G.nodes.map(n => G.pos.get(n.id).y + n.h/2)) + 10;
+  if (!G.nodes.length){ minX = -300; maxX = 300; minY = -100; maxY = 100; }
+  lastBounds = {minX, minY, maxX, maxY};
+  fit(lastBounds);
+  renderHud('system');
+}
+function syncLensButtons(){
+  document.querySelectorAll('#lens button').forEach(b => {
+    b.classList.toggle('on', b.dataset.lens === ui.lens);
+    const off = source === 'document' && b.dataset.lens !== 'system';
+    b.disabled = off; b.title = off ? 'Disponível no formulário' : '';
+  });
+}
+function sysNeighbors(id){
+  const s = new Set([id]);
+  sysEdgeEls.forEach(el => { if (el.dataset.a === id) s.add(el.dataset.b); if (el.dataset.b === id) s.add(el.dataset.a); });
+  return [...s];
+}
+function sysTip(id){
+  const d = plan.doc, a = plan.analysis, ev = a.evaluation;
+  const name = pid => { const p = d.pieces.find(x => x.id === pid); return p ? pieceLabel(p) : pid; };
+  const issuesOf = ref => a.issues.filter(i => i.refs.includes(ref)).map(i => `<p class="ti ${i.level}">${esc(describeIssue(i, d))}</p>`).join('');
+  if (id.startsWith('req:')){
+    const r = d.requirements.find(x => 'req:' + x.id === id); if (!r) return '';
+    const st = ev.requirements[r.id];
+    return `<div class="k" style="color:var(--req)">Requisito ${PRIORITY_PT[r.priority]}</div><h5>${esc(r.text)}</h5>
+      ${r.acceptance ? `<p><i>Critério:</i> ${esc(r.acceptance)}</p>` : ''}
+      <p>${st.met ? 'Atendido por: ' + st.by.map(x => esc(name(x))).join(', ') : `Não atendido${st.missing.length ? ': falta ' + st.missing.map(c => `<code>${esc(c)}</code>`).join(', ') : ''}${st.missingPieces.length ? ' · peças fora: ' + st.missingPieces.map(x => esc(name(x))).join(', ') : ''}`}</p>${issuesOf(r.id)}`;
+  }
+  const n = sysGraph && sysGraph.nodes.find(x => x.id === id); if (!n) return '';
+  const p = n.p, st = ev.pieces[p.id], dec = decisionsFor(d, p.id)[0];
+  const conns = d.connections.filter(c => c.from === p.id || c.to === p.id).map(c => `<li>${c.from === p.id ? '→' : '←'} ${esc(name(c.from === p.id ? c.to : c.from))} <code>${c.kind}</code>${c.side ? ` <i>${c.side === 'client' ? 'navegador' : 'servidor'}</i>` : ''}${c.label ? ` · ${esc(c.label)}` : ''}${c.status !== 'existing' ? ` <i>(${c.status === 'proposed' ? 'proposta' : 'a remover'})</i>` : ''}</li>`).slice(0, 7).join('');
+  const caps = claimedCapabilities(p).map(c => `<code class="${st.capabilities.includes(c) ? '' : 'nocap'}" title="${st.capabilities.includes(c) ? 'conta' : 'não conta: algo que ela exige falta'}">${esc(c)}</code>`).join(' ');
+  const serves = d.requirements.filter(r => ev.requirements[r.id].by.includes(p.id)).map(r => esc(r.text));
+  const cmp = compare(d, [p.id]);
+  const what = st.active
+    ? (cmp.requirementsGained.length ? `<p><b>Sem ela, cai:</b> ${cmp.requirementsGained.map(r => esc(d.requirements.find(x => x.id === r).text)).join('; ')}</p>` : '<p><b>Sem ela:</b> nenhum requisito cai.</p>')
+    : (cmp.requirementsGained.length ? `<p><b>Com ela, passa a atender:</b> ${cmp.requirementsGained.map(r => esc(d.requirements.find(x => x.id === r).text)).join('; ')}</p>` : '');
+  const along = cmp.bringsAlong.length ? `<dt>depende de</dt><dd>${cmp.bringsAlong.map(x => esc(name(x))).join(', ')}</dd>` : '';
+  return `<div class="k" style="color:${CATEGORIES[n.cat].color}">${esc(n.kindLabel)} · ${esc(n.stateLabel)}</div><h5>${p.tech === 'custom' ? '' : iconHTML(p.tech)}${esc(n.label)}</h5><dl>
+      <dt>tecnologia</dt><dd>${esc(p.tech === 'custom' ? (p.custom && p.custom.name ? p.custom.name + ' (própria)' : 'sem nome') : n.sub)}</dd>
+      ${caps ? `<dt>oferece</dt><dd>${caps}</dd>` : ''}${along}
+      ${dec ? `<dt>decisão</dt><dd>${OUTCOME_PT[dec.outcome]}${dec.reason ? ' · ' + esc(dec.reason) : ''}${dec.condition ? ` · <i>volta quando:</i> ${esc(dec.condition)}` : ''}</dd>` : ''}
+    </dl>${conns ? `<ul class="tconn">${conns}</ul>` : ''}${serves.length ? `<p>Atende: ${serves.join('; ')}</p>` : ''}${what}${issuesOf(p.id)}${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}`;
+}
+function bindSystemEvents(){
+  gS.addEventListener('mouseover', ev => {
+    const g = ev.target.closest('.n'); if (!g) return;
+    const id = g.dataset.id;
+    setFocus(sysNeighbors(id)); tip.innerHTML = sysTip(id); tip.classList.add('on');
+    if (source === 'document') highlightPrompt(id);
+  });
+  gS.addEventListener('mousemove', moveTip);
+  gS.addEventListener('mouseout', ev => {
+    if (ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.n') === ev.target.closest('.n')) return;
+    setFocus(null); tip.classList.remove('on'); highlightPrompt(null);
+  });
+}
 function renderCanvas(){
+  if (source === 'document') ui.lens = 'system';
+  if (ui.lens === 'system') return renderSystem();
+  if (gS){ gS.style.opacity = 0; gS.style.pointerEvents = 'none'; }
+  [gN, gE, gB].forEach(g => { g.style.opacity = ''; g.style.pointerEvents = ''; });
   const planOk = !!model.plan.prs;
   const lens = ui.lens === 'plan' && !planOk ? 'arch' : ui.lens;
   renderFlowbar();
@@ -355,7 +538,7 @@ function renderCanvas(){
   lastLens = lens; lastFlow = ui.flow;
   stage.classList.toggle('arch', lens === 'arch');
   stage.classList.toggle('flow', lens === 'flow');
-  document.querySelectorAll('#lens button').forEach(b => b.classList.toggle('on', b.dataset.lens === ui.lens));
+  syncLensButtons();
   const nodes = graphNodes(), byId = new Map(nodes.map(n => [n.id, n]));
   const A = archLayout(nodes);
   const L = lens === 'plan' ? planLayout(nodes, model.plan) : null;
@@ -506,6 +689,12 @@ function renderFlow(flow){
 function renderHud(lens){
   const m = model;
   let items = '';
+  if (lens === 'system'){
+    document.getElementById('hud').innerHTML = [['','existente / decidida'],['st-adopted','adotada'],['st-pending','em decisão'],['st-deferred','adiada'],['st-removing','a remover']]
+      .map(([c, l]) => `<span><i class="sw ${c}"></i>${l}</span>`).join('') + '<span><i class="ln" style="background:#5b6372"></i>conexão</span><span><i class="ln" style="background:#ff7eb6"></i>tempo real</span><span><i class="ln" style="background:#e9dfc6"></i>atende requisito</span>';
+    document.getElementById('exclusions').innerHTML = '';
+    return;
+  }
   if (lens === 'arch') items = [['req','Requisito'],['app','Aplicação'],['runtime','A liga'],['data','Dados & acesso'],['integ','Integração'],['found','Fundação'],['qual','Qualidade'],['deliv','Entrega']].map(([k, l]) => `<span><i style="background:${CATEGORIES[k].color}"></i>${l}</span>`).join('') + `<span><i class="dash"></i>Pendente</span>`;
   else if (lens === 'flow') items = `<span><i class="ln" style="background:#7aa7ff"></i>fluxo</span><span><i class="ln" style="background:#5fd38d"></i>resposta antecipada</span><span><i class="ln" style="background:#ff6b6b"></i>rejeição</span>` +
     Object.entries({cache:'cache',auth:'identidade',guard:'proteção',err:'erros'}).map(([k, l]) => `<span><b style="color:${KIND[k].color};font-family:var(--mono)">${KIND[k].glyph}</b>${l}</span>`).join('');
@@ -523,6 +712,12 @@ function setFocus(ids){
     gF.classList.remove('ffocus'); gF.querySelectorAll('.hl-arc').forEach(x => x.classList.remove('hl-arc')); return;
   }
   const S = new Set(ids);
+  if (lastLens === 'system'){
+    svg.classList.add('focus');
+    sysNodeEls.forEach((el, id) => el.classList.toggle('hl', S.has(id)));
+    sysEdgeEls.forEach(el => el.classList.toggle('hl', S.has(el.dataset.a) && S.has(el.dataset.b)));
+    return;
+  }
   if (lastLens === 'flow'){
     gF.classList.add('ffocus');
     gF.querySelectorAll('.fchip').forEach(el => el.classList.toggle('hl', S.has(el.dataset.ref)));
@@ -613,27 +808,51 @@ function mdLine(line){
   s = s.replace(/^(\s*)- \[x\]/, '$1<span class="bul">-</span> <span class="chk">[x]</span>').replace(/^(\s*)- \[ \]/, '$1<span class="bul">-</span> <span class="unchk">[ ]</span>').replace(/^(\s*)- /, '$1<span class="bul">-</span> ').replace(/^(\d+)\. /, '<span class="bul">$1.</span> ');
   return inline(s);
 }
-const promptText = () => promptMarkdown(model.blocks);
+const promptText = () => source === 'document' ? documentPromptText(plan.blocks) : promptMarkdown(model.blocks);
 function renderPrompt(){
   const m = model, meta = document.getElementById('promptMeta');
-  if (!m.blocks){
-    promptBody.innerHTML = `<div class="blocked"><h3>O prompt espera ${m.errs.length} correç${m.errs.length > 1 ? 'ões' : 'ão'}</h3>Uma configuração inválida não gera prompt. Resolva:${m.errs.map(er => `<button data-go="${(er.fix || {}).s || er.s}" data-gk="${(er.fix || {}).k || ''}">→ ${esc(er.msg)}</button>`).join('')}</div>`;
-    meta.innerHTML = '<span style="color:var(--err)">bloqueado pela validação</span>';
+  const blocks = plan.blocks;
+  if (!blocks){
+    const legacyErrs = source === 'form' && m.errs.length ? m.errs : null;
+    const items = legacyErrs
+      ? legacyErrs.map(er => `<button data-go="${(er.fix || {}).s || er.s}" data-gk="${(er.fix || {}).k || ''}">→ ${esc(er.msg)}</button>`)
+      : plan.blockers.map(i => `<button data-ref="${esc(i.refs[0])}">→ ${esc(describeIssue(i, plan.doc))}</button>`);
+    promptBody.innerHTML = `<div class="blocked"><h3>O prompt espera ${items.length} correç${items.length > 1 ? 'ões' : 'ão'}</h3>${legacyErrs ? 'Uma configuração inválida não gera prompt.' : 'A arquitetura ainda não fecha: nada é gerado enquanto houver bloqueio.'} Resolva:${items.join('')}</div>`;
+    meta.innerHTML = `<span style="color:var(--err)">${legacyErrs ? 'bloqueado pela validação' : 'bloqueado pelas regras da arquitetura'}</span>`;
     document.getElementById('oneBadge').style.opacity = .3;
     return;
   }
   document.getElementById('oneBadge').style.opacity = 1;
   let inFence = false;
-  promptBody.innerHTML = m.blocks.map(b => {
+  promptBody.innerHTML = blocks.map(b => {
     const html = b.text.split('\n').map(l => { if (l.startsWith('```')){ inFence = !inFence; return `<span class="fence">${esc(l)}</span>`; } return inFence ? `<span class="fence">${esc(l)}</span>` : mdLine(l); }).join('\n');
     return `<div class="pb"${b.refs.length ? ` data-refs="${b.refs.join(' ')}"` : ''}>${html || ' '}</div>`;
   }).join('');
   const md = promptText();
-  meta.innerHTML = `<span><b>${m.plan.prs.length}</b> PR${m.plan.prs.length > 1 ? 's' : ''} dentro</span><span><b>${md.split('\n').length}</b> linhas</span><span>~<b>${Math.round(md.length/4).toLocaleString('pt-BR')}</b> tokens</span><span>#${fingerprint(config)}</span>`;
+  const prs = source === 'document' ? blocks.filter(b => b.text.startsWith('### PR ')).length : m.plan.prs.length;
+  meta.innerHTML = `<span><b>${prs}</b> PR${prs === 1 ? '' : 's'} dentro</span><span><b>${md.split('\n').length}</b> linhas</span><span>~<b>${Math.round(md.length/4).toLocaleString('pt-BR')}</b> tokens</span><span>#${source === 'document' ? documentFingerprint(plan.doc) : fingerprint(config)}</span>`;
 }
 promptBody.addEventListener('mouseover', ev => { const b = ev.target.closest('.pb[data-refs]'); if (b) setFocus(b.dataset.refs.split(' ')); });
 promptBody.addEventListener('mouseout', ev => { if (!ev.relatedTarget || !ev.relatedTarget.closest || !ev.relatedTarget.closest('.pb[data-refs]')) setFocus(null); });
-promptBody.addEventListener('click', ev => { const b = ev.target.closest('[data-go]'); if (b) focusQuestion(b.dataset.go, b.dataset.gk || null); });
+promptBody.addEventListener('click', ev => {
+  const r = ev.target.closest('[data-ref]'); if (r){ if (ui.lens !== 'system') setLens('system'); return setFocus(sysNeighbors(r.dataset.ref)); }
+  const b = ev.target.closest('[data-go]'); if (b) focusQuestion(b.dataset.go, b.dataset.gk || null);
+});
+/* Warnings and notes from the architecture rules, above the prompt. */
+function renderIssues(){
+  const el = document.getElementById('issues');
+  const list = plan.analysis.issues.filter(i => i.level !== 'block' || plan.blocks);
+  if (!list.length){ el.innerHTML = ''; return; }
+  const count = l => list.filter(i => i.level === l).length;
+  const label = [['block','bloqueio'],['warn','aviso'],['info','nota']].filter(([l]) => count(l)).map(([l, w]) => `<span class="${l}">${count(l)} ${w}${count(l) > 1 ? 's' : ''}</span>`).join(' · ');
+  el.innerHTML = `<details ${ui.issuesOpen ? 'open' : ''}><summary>Regras da arquitetura: ${label}</summary><ul>${list.map(i => `<li class="${i.level}" data-ref="${esc(i.refs[0])}">${esc(describeIssue(i, plan.doc))}</li>`).join('')}</ul></details>`;
+}
+document.getElementById('issues').addEventListener('toggle', ev => { ui.issuesOpen = ev.target.open; }, true);
+document.getElementById('issues').addEventListener('click', ev => {
+  const li = ev.target.closest('li[data-ref]'); if (!li) return;
+  if (ui.lens !== 'system') setLens('system');
+  setFocus(sysNeighbors(li.dataset.ref));
+});
 function highlightPrompt(id, ids){
   clearTimeout(hoverTimer);
   promptBody.querySelectorAll('.pb.hl').forEach(x => x.classList.remove('hl'));
@@ -646,11 +865,12 @@ function highlightPrompt(id, ids){
 
 /* ---------- pipeline strip + header ---------- */
 function renderPipeline(){
-  const m = model, bad = m.errs.length > 0, cyc = !!m.plan.cycle;
+  if (source === 'document') return renderDocPipeline();
+  const m = model, bad = m.errs.length > 0 || plan.blockers.length > 0, cyc = !!m.plan.cycle;
   const glue = m.units.filter(u => u.cat === 'runtime' || ['auth','authz','tenancy','redis'].includes(u.id)).length;
   const st = [
     ['ok','Configuração', `${m.units.length + m.an.gaps.length} decisões`],
-    [bad ? 'bad' : 'ok','Validação', bad ? `${m.errs.length} erro(s)` : 'ok'],
+    [bad ? 'bad' : 'ok','Validação', bad ? `${m.errs.length || plan.blockers.length} erro(s)` : 'ok'],
     [cyc ? 'bad' : 'ok','Dependências', cyc ? 'ciclo' : `${[...m.plan.unitDirect.values()].reduce((s, a) => s + a.length, 0)} arestas`],
     ['ok','Liga', `${glue} estratégias · ${m.flows.length} fluxos`],
     [m.an.gaps.length ? 'warn' : 'ok','Requisitos', m.an.gaps.length ? `${m.an.gaps.length} pendente(s)` : 'todos atendidos'],
@@ -659,42 +879,75 @@ function renderPipeline(){
   ];
   document.getElementById('pipeline').innerHTML = st.map(([s, l, v], i) => `${i ? '<span class="arrow"></span>' : ''}<span class="stage ${s}"><i></i>${l} <em>${v}</em></span>`).join('') + `<span class="final">uma configuração → <b>um prompt</b></span>`;
   document.getElementById('projectName').textContent = config.name || '—';
+  document.getElementById('catalogVersion').textContent = 'catálogo v' + CATALOG_VERSION;
   document.getElementById('projectEcos').innerHTML = m.e.ecos.map(x => x === 'other' ? '<i class="ico mono custom" style="--mc:#9aa1ac" title="Outra">+</i>' : `<span title="${ECOSYSTEMS[x].label}">${iconHTML(x)}</span>`).join('');
+}
+
+function renderDocPipeline(){
+  const d = plan.doc, a = plan.analysis, ev = a.evaluation;
+  const met = d.requirements.filter(r => ev.requirements[r.id].met).length;
+  const mustOff = d.requirements.some(r => r.priority === 'must' && !ev.requirements[r.id].met);
+  const pending = d.pieces.filter(p => { const x = decisionsFor(d, p.id)[0]; return p.status === 'proposed' && (!x || x.outcome === 'pending'); }).length;
+  const nb = a.issues.filter(i => i.level === 'block').length, nw = a.issues.filter(i => i.level === 'warn').length;
+  const changes = plan.blocks ? plan.blocks.filter(b => b.text.startsWith('### PR ')).length : 0;
+  const st = [
+    ['ok','Documento', `${d.pieces.length} peças`],
+    ['ok','Conexões', `${ev.connections.length} ativas`],
+    [mustOff ? 'bad' : met < d.requirements.length ? 'warn' : 'ok','Requisitos', `${met}/${d.requirements.length} atendidos`],
+    [pending ? 'bad' : 'ok','Decisões', `${d.decisions.length}${pending ? ` · ${pending} sem decisão` : ''}`],
+    [nb ? 'bad' : nw ? 'warn' : 'ok','Regras', nb ? `${nb} bloqueio(s)` : nw ? `${nw} aviso(s)` : 'ok'],
+    [plan.blocks ? 'ok' : 'bad','Mudanças', plan.blocks ? `${changes} PR` : '—'],
+    [plan.blocks ? 'ok' : 'bad','Prompt', plan.blocks ? '1 gerado' : 'bloqueado'],
+  ];
+  document.getElementById('pipeline').innerHTML = st.map(([s, l, v], i) => `${i ? '<span class="arrow"></span>' : ''}<span class="stage ${s}"><i></i>${l} <em>${v}</em></span>`).join('') + `<span class="final">um documento → <b>um prompt</b></span>`;
+  document.getElementById('projectName').textContent = d.project.name || '—';
+  document.getElementById('catalogVersion').textContent = 'catálogo v' + (d.catalogVersion || '?');
+  const ecos = [...new Set(d.pieces.filter(p => p.app && ev.pieces[p.id].active).map(p => p.app.eco))];
+  document.getElementById('projectEcos').innerHTML = ecos.map(x => x === 'other' || !ECOSYSTEMS[x] ? '<i class="ico mono custom" style="--mc:#9aa1ac" title="Outra">+</i>' : `<span title="${ECOSYSTEMS[x].label}">${iconHTML(x)}</span>`).join('');
 }
 
 /* ---------- update cycle ---------- */
 function update(opts = {}){
   compute();
-  if (!opts.keepRail) renderRail();
+  if (source === 'document') renderDocRail();
+  else if (!opts.keepRail) renderRail();
   else rail.querySelectorAll('.sec').forEach(sec => { const id = sec.dataset.sec; sec.querySelector('.sec-s').textContent = sectionSummary(id); sec.querySelector('.dot').className = 'dot ' + sectionStatus(id); });
-  renderCanvas(); renderPrompt(); renderPipeline();
+  renderCanvas(); renderPrompt(); renderPipeline(); renderIssues();
 }
 const setLens = l => { ui.lens = l; setFocus(null); tip.classList.remove('on'); renderCanvas(); };
-document.getElementById('lens').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) setLens(b.dataset.lens); });
+document.getElementById('lens').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.disabled) setLens(b.dataset.lens); });
 addEventListener('keydown', ev => {
   if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.key === '[') return togglePanel('rail');
   if (ev.key === ']') return togglePanel('prompt');
-  const l = {a:'arch', f:'flow', p:'plan'}[ev.key.toLowerCase()]; if (l) setLens(l);
+  const l = {s:'system', a:'arch', f:'flow', p:'plan'}[ev.key.toLowerCase()]; if (l && (source === 'form' || l === 'system')) setLens(l);
 });
 addEventListener('resize', refit);
 
 /* ---------- export/ ---------- */
 const toast = msg => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); };
 const download = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-const slug = () => (config.name || 'project').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'project';
+const slug = () => ((source === 'document' ? plan.doc.project.name : config.name) || 'project').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'project';
 document.getElementById('btnCopy').addEventListener('click', async () => {
-  if (!model.blocks) return toast('Resolva os erros antes de copiar');
+  if (!plan.blocks) return toast('Resolva os erros antes de copiar');
   try { await navigator.clipboard.writeText(promptText()); toast('Prompt copiado — 1 prompt, completo'); }
   catch { download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); toast('Sem acesso ao clipboard: baixado como .md'); }
 });
-document.getElementById('btnMarkdown').addEventListener('click', () => { if (!model.blocks) return toast('Resolva os erros antes de baixar'); download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); });
-document.getElementById('btnExport').addEventListener('click', () => download(`${slug()}.bootstrap.json`, JSON.stringify({tool:'bootstrap-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
+document.getElementById('btnMarkdown').addEventListener('click', () => { if (!plan.blocks) return toast('Resolva os erros antes de baixar'); download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); });
+function exportDocument(){ download('architecture.json', serialize(plan.doc), 'application/json'); toast('architecture.json baixado'); }
+document.getElementById('btnDoc').addEventListener('click', exportDocument);
+document.getElementById('btnTuristar').addEventListener('click', () => EXAMPLE_DOCS.turistar && openDocument(parseDocument(JSON.stringify(EXAMPLE_DOCS.turistar)), 'Exemplo aberto: Turistar'));
+document.getElementById('btnExport').addEventListener('click', () => source === 'document' ? exportDocument() : download(`${slug()}.bootstrap.json`, JSON.stringify({tool:'bootstrap-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
 document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());
 document.getElementById('fileInput').addEventListener('change', async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
   try {
-    const j = JSON.parse(await f.text()); const c = j.config || j;
+    const text = await f.text(), j = JSON.parse(text);
+    if (j && j.schemaVersion){
+      try { return openDocument(parseDocument(text), `Documento aberto: ${j.project && j.project.name || f.name}`); }
+      catch (e){ return toast(`architecture.json inválido: ${e.message}`); }
+    }
+    const c = j.config || j;
     if (!c || !Array.isArray(c.apps) || !c.apps.every(a => a && APP_KINDS[a.kind] && typeof a.name === 'string')) throw new Error('format');
     const next = {...clone(DEFAULT), ...c};
     next.apps = c.apps.map((a, i) => ({id: a.id || 'a'+(appSeq+i), name:a.name, kind:a.kind, eco:a.eco, framework:a.framework, custom:a.custom, customEco:a.customEco}));
@@ -702,10 +955,12 @@ document.getElementById('fileInput').addEventListener('change', async ev => {
       if (q.multi){ if (!Array.isArray(next[q.id])) next[q.id] = DEFAULT[q.id] || []; }
       else if (next[q.id] !== 'custom' && !q.opts.some(o => o.v === next[q.id])) next[q.id] = DEFAULT[q.id];
     }
-    config = normalize(next); appSeq += c.apps.length + 1;
+    config = normalize(next); appSeq += c.apps.length + 1; source = 'form'; doc = null;
     update(); toast(j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Importado (catálogo ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuração importada');
-  } catch { toast('Arquivo inválido: esperado JSON exportado pelo Bootstrap Planner'); }
+  } catch { toast('Arquivo inválido: esperado um architecture.json ou uma configuração exportada'); }
 });
-document.getElementById('btnReset').addEventListener('click', () => { config = normalize(clone(DEFAULT)); appSeq = 3; reqSeq = 1; update(); toast('Exemplo restaurado'); });
+document.getElementById('btnReset').addEventListener('click', () => { config = normalize(clone(DEFAULT)); appSeq = 3; reqSeq = 1; source = 'form'; doc = null; update(); toast('Exemplo restaurado'); });
+/* Read-only handle for debugging in the browser console. */
+window.__planner = {get state(){ return {source, config, doc, plan, ui}; }, update, setLens};
 
 update();

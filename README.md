@@ -14,7 +14,14 @@ npm test        # golden, determinism, rule and model tests
 npm run check   # build + typecheck + tests
 ```
 
-Open `dist/index.html` in a browser.
+Open `dist/index.html` in a browser. `#example=turistar` opens the Turistar architecture; `#system` opens the system view.
+
+### Two sources, one prompt
+
+- **The form** (left rail): answers become an architecture document (`fromLegacyConfig`). The prompt is the same as before, but the architecture rules can block it (a queue nobody consumes) and their warnings show above the prompt.
+- **An `architecture.json`** (Importar, or Exemplo: Turistar): the document is the source. Existing pieces are context and the prompt covers only what changes: adopted pieces, pieces being removed and new connections, one PR each in dependency order. The rail shows the decisions, requirements and flows; editing them on screen comes with stages 3 and 4.
+
+The **Sistema** view draws the document: requirements on top, applications, one band per platform (Supabase), data and real time, identity and integrations, and delivery and tooling on the side. Line style shows the state (existing, adopted, pending, deferred, being removed); hovering a piece shows what it provides, its connections, its decision and what falls without it.
 
 - `#plan` opens the execution plan view; `#flow` opens the flows (`#flow=write`, `auth`, `jobs`, `webhook`, `delivery`).
 - `&open=auth` opens a section of the decision rail.
@@ -85,7 +92,7 @@ Infrastructure that several features share shows up once. For example, a single 
 
 ## Internal structure (mirrors spec §8)
 
-All code is in English; the UI copy is in Portuguese and the generated prompt is in English. The source lives in `src/` as ES modules, and `scripts/build.mjs` joins them, in the order of `src/modules.json`, into one classic script inside `dist/index.html`.
+All code is in English; the UI copy is in Portuguese and the generated prompt is in English. The source lives in `src/` as ES modules (JavaScript and TypeScript). `scripts/build.mjs` strips the types with Node's own stripper, wraps each module in its own scope, wires imports to exports in the order of `src/modules.json`, and inlines `docs/examples/*.architecture.json` as examples, all into `dist/index.html`.
 
 - `catalog/`: `ICONS`, `ECOSYSTEMS`, `TECH`, `QUESTIONS`, `APP_KINDS`, `REQUIREMENTS`, `STRATEGIES`
 - `configuration/`: `normalize`, `effective` (conditional questions, custom solutions), `validate`
@@ -93,8 +100,8 @@ All code is in English; the UI copy is in Portuguese and the generated prompt is
 - `flows/`: `buildRequestFlow`, `buildWriteFlow`, `buildAuthFlow`, `buildJobsFlow`, `buildWebhookFlow`, `buildDeliveryFlow`
 - `generator/`: `generatePrompt` → traceable blocks `{text, refs}` → one Markdown file, deterministic (fingerprint = FNV of the catalog version and the configuration serialized with sorted keys)
 - `pipeline.js`: `runPipeline(config)`, the single entry point used by the UI and the tests
-- `ui/`: layout, icon rendering, the app (rail, canvas, prompt panel, export) and the styles
-- `model/` (TypeScript, stage 2): the architecture document. `types.ts` (pieces, connections, requirements, decisions, flows), `catalog.ts` (what each technology is, provides and requires), `engine.ts` (`evaluate`, `analyze` with the rules, `compare` with and without pieces), `legacy.ts` (`fromLegacyConfig`), `serialize.ts` (canonical `architecture.json`) and `messages.ts` (issue text in Portuguese and English). The interface does not use it yet.
+- `ui/`: layout, icon rendering, `system.js` (the Sistema view, pure), the app (rail, canvas, prompt panel, export) and the styles
+- `model/` (TypeScript, stage 2): the architecture document. `types.ts` (pieces, connections, requirements, decisions, flows), `catalog.ts` (what each technology is, provides and requires), `engine.ts` (`evaluate`, `analyze` with the rules, `compare` with and without pieces), `legacy.ts` (`fromLegacyConfig`), `serialize.ts` (canonical `architecture.json`), `messages.ts` (issue text in Portuguese and English), `prompt.ts` (the prompt written from a document) and `planner.ts` (`planFromConfig`, `planFromDocument`).
 
 `ICONS` is filled from the `simple-icons` package by `scripts/inject-icons.mjs`, which collects every `icon:` slug in `src/catalog/` and embeds the matching SVG path and brand color into `src/catalog/icons.js`.
 
@@ -102,7 +109,8 @@ All code is in English; the UI copy is in Portuguese and the generated prompt is
 
 - **Golden** (`tests/golden.test.mjs`): 28 scenarios in `tests/scenarios.mjs` must reproduce the units, dependencies, PRs, gaps, flows and prompt captured from the original single-file prototype (`tests/fixtures/`, written by `scripts/capture-legacy-fixtures.mjs`).
 - **Determinism** (`tests/determinism.test.mjs`): same configuration, same prompt, whatever the key order; exactly one H1 per prompt.
-- **Rules** (`tests/rules.test.mjs`): the validations of the current form, plus the gaps the analysis found, pinned as current behavior and tagged with the stage expected to change them.
+- **Rules** (`tests/rules.test.mjs`): the validations of the form, the stage 1 findings now caught by the architecture rules, and what is still not caught, tagged with the stage expected to change it.
+- **Planner** (`tests/planner.test.ts`): both sources, the Turistar prompt (`tests/fixtures/turistar.md`), one PR per change in dependency order, blocking, and the Sistema map.
 - **Model** (`tests/model.test.ts`): the expected behavior of the architecture document: Turistar holds together, decisions, requirement priorities, what each piece brings with it, the map rules, and the conversion of all 28 scenarios with the same requirements met as today (except the Kafka queue nobody consumes, which no longer counts).
 
 `prototype/index.html` is the original single file, kept as the reference the fixtures were captured from. The build output is byte-identical to it apart from the stage 1 changes (canonical fingerprint, `runPipeline`).
