@@ -149,6 +149,8 @@ The link always opens the file as it is on the repository's default branch, read
 
 A `#gh=` link and a read-only link to a document open as a presentation. The map takes the screen and both side panels fold away; they are still a click away, and opening them is not saved as your own layout. A card leads with the project: its name, description, requirements (and what meets them) and decisions (with their reasons and, when deferred, the condition to reopen them). When the document plans no change, nothing points at the prompt; when it does, the card says how many changes and opens the prompt. The read-only bar sits above the map, never on it or on the legend. Clicking or tapping a piece (or a requirement) opens what it does, what it provides, its connections and the reason of its decision, without needing to hover. **Make an editable copy** ends the presentation and gives you your own layout back.
 
+On a phone, from 360 px wide, the presentation fits the screen without sideways scrolling: one finger moves the map and two fingers zoom it, the project card starts folded at the bottom, and a piece's details open in a sheet that closes. The full editor is still meant for large screens.
+
 ## Interface
 
 - **Side panels**: drag the edge of either panel to resize it. Dragging it far enough, double-clicking the edge, the header button or the `[` / `]` keys collapse it into a thin strip. The layout persists between visits.

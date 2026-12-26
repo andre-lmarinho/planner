@@ -571,6 +571,32 @@ let drag = null;
 svg.addEventListener('mousedown', ev => { if (ev.button !== 0 || ev.target.closest('.n,.fchip,.box,.arc,.rail-r')) return; drag = {x:ev.clientX, y:ev.clientY, vx:view.x, vy:view.y}; stage.classList.add('dragging'); });
 addEventListener('mousemove', ev => { if (!drag) return; view.x = drag.vx + ev.clientX - drag.x; view.y = drag.vy + ev.clientY - drag.y; applyView(); });
 addEventListener('mouseup', () => { drag = null; stage.classList.remove('dragging'); });
+/* Touch: one finger moves the map, two fingers zoom it. A finger that moved does not also tap a piece. */
+const touches = new Map(); let pinch = null, touchMoved = false;
+svg.addEventListener('pointerdown', ev => {
+  if (ev.pointerType !== 'touch') return;
+  touches.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
+  if (touches.size === 1) touchMoved = false;
+  pinch = null;
+});
+svg.addEventListener('pointermove', ev => {
+  const t = touches.get(ev.pointerId); if (!t) return;
+  const pts = [...touches.values()];
+  if (touches.size === 1){
+    const dx = ev.clientX - t.x, dy = ev.clientY - t.y;
+    if (!touchMoved && Math.hypot(dx, dy) < 6) return;
+    touchMoved = true; view.x += dx; view.y += dy; applyView();
+  } else if (touches.size === 2){
+    const [a, b] = pts, o = touches.get(ev.pointerId === [...touches.keys()][0] ? [...touches.keys()][1] : [...touches.keys()][0]);
+    const dist = Math.hypot(ev.clientX - o.x, ev.clientY - o.y), r = svg.getBoundingClientRect();
+    const mid = {x:(ev.clientX + o.x)/2 - r.left, y:(ev.clientY + o.y)/2 - r.top};
+    if (pinch){ view.x += mid.x - pinch.mid.x; view.y += mid.y - pinch.mid.y; zoomAt(dist / pinch.dist, mid.x, mid.y); }
+    pinch = {dist, mid}; touchMoved = true; void a; void b;
+  }
+  t.x = ev.clientX; t.y = ev.clientY;
+});
+const endTouch = ev => { touches.delete(ev.pointerId); if (touches.size < 2) pinch = null; };
+svg.addEventListener('pointerup', endTouch); svg.addEventListener('pointercancel', endTouch);
 svg.addEventListener('dblclick', ev => { if (!ev.target.closest('.n,.fchip')) resetView(); });
 document.querySelector('.zoom').addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
@@ -581,7 +607,7 @@ document.querySelector('.zoom').addEventListener('click', ev => {
 let lastBounds = null, lastLens = null, lastFlow = null;
 function fit(bounds){
   const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H || !bounds) return;
-  const padX = 56, top = presenting ? 40 : lastLens === 'flow' ? 100 : 64, bottom = presenting ? 72 : 64;
+  const narrow = W < 760, padX = narrow ? 16 : 56, top = presenting ? (narrow ? 64 : 40) : lastLens === 'flow' ? 100 : 64, bottom = presenting ? (narrow ? 150 : 72) : 64;
   // In the presentation the card on the right takes its width out of the map's room, on screens wide enough for both.
   const card = presenting && !aboutEl.hidden && !aboutEl.classList.contains('shut') && W > 760 ? aboutEl.offsetWidth + 16 : 0;
   const bw = Math.max(1, bounds.maxX - bounds.minX), bh = Math.max(1, bounds.maxY - bounds.minY);
@@ -719,7 +745,7 @@ function bindSystemEvents(){
   });
   // A click or a tap opens what the piece does: no hover needed.
   gS.addEventListener('click', ev => {
-    const g = ev.target.closest('.n'); if (!g || !presenting) return;
+    const g = ev.target.closest('.n'); if (!g || !presenting || touchMoved) return;
     tip.classList.remove('on'); openDetail(g.dataset.id);
   });
   gS.addEventListener('mousemove', moveTip);
@@ -1172,7 +1198,7 @@ function syncPresenting(){
   if (on === presenting) return;
   presenting = on;
   document.body.classList.toggle('present', on);
-  if (on){ ownLayout = {...layout}; layout.railOpen = false; layout.promptOpen = false; aboutEl.classList.toggle('shut', innerWidth < 760); }
+  if (on){ ownLayout = {...layout}; layout.railOpen = false; layout.promptOpen = false; aboutEl.classList.toggle('shut', Math.min(innerWidth, screen.width || innerWidth) < 760); /* a phone may still lay out the wide editor at this point */ }
   else { if (ownLayout) layout = ownLayout; ownLayout = null; closeDetail(); }
   aboutEl.hidden = !on;
   applyLayout(); setTimeout(refit, 380);
@@ -1195,11 +1221,13 @@ function renderAbout(){
       ${reqs ? `<h3>Requirements</h3><ul class="alist">${reqs}</ul>` : ''}
       ${decs ? `<h3>Decisions</h3><ul class="alist">${decs}</ul>` : ''}
       <p class="ahint">Click a piece on the map to see what it does.</p>
+      <p class="apanels"><button class="btn sm" data-aboutpanel="rail">Document panel</button><button class="btn sm" data-aboutpanel="prompt">Prompt</button></p>
     </div>`;
 }
 aboutEl.addEventListener('click', ev => {
   if (ev.target.closest('[data-abouttoggle]')){ aboutEl.classList.toggle('shut'); renderAbout(); refit(); }
   if (ev.target.closest('[data-aboutprompt]')) togglePanel('prompt', true);
+  const panel = ev.target.closest('[data-aboutpanel]'); if (panel) togglePanel(panel.dataset.aboutpanel, true);
 });
 function openDetail(id){
   const html = sysTip(id); if (!html) return;
@@ -1351,6 +1379,7 @@ const GH_TITLE = {'not-found':'File not found', invalid:'This architecture.json 
 function showGithubState(state, spec, error){
   const repo = spec ? `${esc(spec.owner)}/${esc(spec.repo)}` : '';
   ghLoad.hidden = false;
+  document.documentElement.classList.add('gh-wait');
   ghLoad.innerHTML = state === 'loading'
     ? `<div class="ghcard"><span class="spin" aria-hidden="true"></span><b>Loading the architecture</b><p>Reading <code>${esc(spec.path)}</code> from <b>${repo}</b>${spec.ref ? ` at <code>${esc(spec.ref)}</code>` : ''} on GitHub…</p></div>`
     : `<div class="ghcard bad" role="alert"><b>${GH_TITLE[error.kind] || 'Could not open it'}</b><p>${esc(error.message)}</p>
@@ -1374,6 +1403,7 @@ async function openGithubLink(){
     catch (e){ const err = new Error(`${spec.path} in ${spec.owner}/${spec.repo} is not a valid architecture document: ${e.message}`); err.kind = 'invalid'; throw err; }
   } catch (e){ if (run === ghRun) showGithubState('error', spec, e); return; }
   if (run !== ghRun) return;
+  document.documentElement.classList.remove('gh-wait');
   if (!replaceWork(next, '', '', false, false)) return showGithubState('error', spec, Object.assign(new Error('It could not be drawn.'), {kind:'invalid'}));
   fromGithub = spec;
   renderReadBar();
@@ -1433,5 +1463,7 @@ renderPrevBar();
 
 if (/(^#|&)(doc|config)=/.test(location.hash) && /(^#|&)read(&|$)/.test(location.hash)) setReadOnly(true);
 if (/(^#|&)gh=/.test(location.hash)) setReadOnly(true);
+// A presentation is on its way: a phone lays the page out at its own width from the start, not at the editor's.
+if (readOnly && /(^#|&)(gh|doc)=/.test(location.hash)) document.documentElement.classList.add('fits-phone');
 update();
 if (/(^#|&)gh=/.test(location.hash)) openGithubLink(); else openSharedLink();

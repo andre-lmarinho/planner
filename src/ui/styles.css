@@ -541,3 +541,32 @@ svg.focus .n.sys.hl{opacity:1}
 .detail .muted{color:var(--dim)}
 #tip .tdesc,.detail .tdesc{margin:0 0 6px;color:#c9ced8}
 .about.under{visibility:hidden}
+
+/* presentation on a phone: from 360 px, no sideways scroll; the map is moved and zoomed by touch */
+.present .app{min-width:0;height:100dvh}
+.present #cv{touch-action:none}
+.apanels{display:none;gap:8px;margin:12px 0 0}
+@media (max-width:759px){
+  .present .top{gap:8px;padding:0 10px}
+  .present .brand{font-size:0;gap:0}
+  .present .brand small,.present .proj{display:none}
+  .present #btnDoc{font-size:0;gap:0;padding:0 9px}
+  .present .readbar{font-size:11px;gap:6px;padding:5px 10px;line-height:1.35}
+  .present .readbar .btn{height:26px}
+  .present .main{grid-template-columns:0 0 minmax(0,1fr) 0 0}
+  .present .dock{display:none!important}
+  .present .gutter{visibility:hidden;pointer-events:none;overflow:hidden;width:0}
+  .present .gutter::before,.present .gutter::after{display:none}
+  .present .main:not(.rail-collapsed) #railPanel,.present .main:not(.prompt-collapsed) #promptPanel{position:fixed;inset:0;z-index:50}
+  .present .apanels{display:flex}
+  .present .zoom{top:10px;left:10px}
+  .present .hud{left:8px;right:8px;bottom:84px;max-width:none;gap:6px 10px;padding:6px 9px;font-size:10px}
+  .about,.detail{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-width:none;max-height:72%}
+  .about.shut ~ .detail{bottom:8px}
+  .abouthead{padding:11px 14px}
+  .abouthead b{font-size:16px}
+  .share{position:fixed;left:8px;right:8px;top:56px;width:auto}
+}
+.fits-phone .app{min-width:0}
+/* while a repository's file is on its way, nothing of the saved work or the example is laid out */
+.gh-wait .app{display:none}
