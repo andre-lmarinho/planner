@@ -149,7 +149,7 @@ export type IssueCode =
   | 'piece.requires-unmet' | 'piece.unjustified' | 'piece.redundant' | 'piece.orphan' | 'piece.removable'
   | 'decision.missing' | 'decision.pending' | 'decision.duplicate' | 'decision.reason-missing'
   | 'decision.condition-missing' | 'decision.already-solved' | 'decision.gains-nothing'
-  | 'decision.deploy-undecided' | 'removal.reason-missing'
+  | 'decision.deploy-undecided' | 'removal.reason-missing' | 'removal.not-adopted'
   | 'requirement.acceptance-missing' | 'requirement.unlinked' | 'requirement.unmet'
   | 'project.no-requirements';
 

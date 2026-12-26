@@ -297,7 +297,9 @@ export function analyze(doc: ArchitectureDocument): Analysis {
     if (p.status === 'removing') {
       // An adopted removal decision without a reason is already reported as decision.reason-missing.
       const rd = removalDecision(doc, p.id);
+      // Only an adopted removal removes: any other outcome contradicts the mark, so it blocks and says which.
       if (!rd || (rd.outcome === 'pending' && !rd.reason.trim())) add('block', 'removal.reason-missing', [p.id]);
+      else if (rd.outcome !== 'adopt') add('block', 'removal.not-adopted', [p.id, rd.id], { outcome: rd.outcome });
     }
     if (!st.active) continue;
     if (p.partOf && !ev.pieces[p.partOf]?.active) add('block', 'piece.platform-inactive', [p.id, p.partOf]);

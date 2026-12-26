@@ -32,6 +32,7 @@ const TEMPLATES: Templates = {
   'decision.gains-nothing': (c) => `${c.name(0)}: no requirement becomes met with it. Link a requirement or record why to bring it.`,
   'decision.deploy-undecided': () => 'The deployment target has no decision: choose one, or defer it with a reason and a condition to reopen it.',
   'removal.reason-missing': (c) => `${c.name(0)} is marked for removal without a reason.`,
+  'removal.not-adopted': (c) => `${c.name(0)} is marked for removal, but its removal is ${({ reject: 'rejected', defer: 'deferred', pending: 'still pending' } as Record<string, string>)[c.p.outcome!] || c.p.outcome}. Adopt the removal with a reason, or keep the piece.`,
   'requirement.acceptance-missing': (c) => `Must-have requirement “${c.name(0)}” has no verifiable acceptance criterion.`,
   'requirement.unlinked': (c) => `Requirement “${c.name(0)}” is not linked to any piece or capability.`,
   'requirement.unmet': (c) => `Unmet ${PRIORITY[c.p.priority as 'must']} requirement: “${c.name(0)}”.${c.rest ? ` It depends on ${c.rest}, which is not in the system.` : ''}`,

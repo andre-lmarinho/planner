@@ -87,6 +87,10 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
   const loose = doc.connections.filter((c) => c.status === 'proposed' && ev.connections.includes(c.id) && !addedIds.has(c.from) && !addedIds.has(c.to)).sort((a, b) => a.id.localeCompare(b.id));
   for (const c of loose) changes.push({ id: c.id, title: `Connect ${label(c.from)} to ${label(c.to)}`, refs: [c.from, c.to], lines: [`- ${connText(doc, c)}.`] });
   const removing = existingMode ? doc.pieces.filter((p) => p.status === 'removing').sort((a, b) => a.id.localeCompare(b.id)) : [];
+  // A connection removed between pieces that stay; those of a piece that leaves go in that piece's PR.
+  const leaving = new Set(removing.map((p) => p.id));
+  const cut = existingMode ? doc.connections.filter((c) => c.status === 'removing' && !leaving.has(c.from) && !leaving.has(c.to)).sort((a, b) => a.id.localeCompare(b.id)) : [];
+  for (const c of cut) changes.push({ id: c.id, title: `Disconnect ${label(c.from)} from ${label(c.to)}`, refs: [c.from, c.to], lines: [`- Remove this use, and the code and configuration only it needs: ${connText(doc, c)}.`, `- ${label(c.from)} and ${label(c.to)} stay.`] });
   for (const p of removing) {
     const conns = doc.connections.filter((c) => c.from === p.id || c.to === p.id);
     const reasonOf = removalDecision(doc, p.id);
