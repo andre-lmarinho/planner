@@ -1,5 +1,5 @@
-// The modular code must behave exactly like the original single-file prototype.
-// Fixtures come from scripts/capture-legacy-fixtures.mjs, run against prototype/index.html.
+// The code must keep producing the reviewed fixtures: units, plan, gaps, flows and prompt per scenario.
+// Stage 1 captured them from the original prototype; scripts/capture-fixtures.mjs rewrites them on purpose.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENARIOS, summarize } from './scenarios.mjs';

@@ -218,8 +218,8 @@ describe('the map: several pieces of one kind, connections and justification', (
       { requirements: [req('persist', ['persistence']), req('fast', ['cache.read'])], decisions: [decision('bring-redis', ['redis'], 'adopt')] });
     const a = analyze(doc).issues.find((i) => i.code === 'piece.redundant');
     assert.deepEqual(a?.refs, ['redis', 'cdn']);
-    assert.equal(describeIssue(a!, doc), 'Redis: CDN / HTTP cache já resolve o que ela atende.');
-    assert.equal(describeIssue(a!, doc, 'en'), 'Redis: CDN / HTTP cache already covers what it serves.');
+    assert.equal(describeIssue(a!, doc), 'Redis: CDN / HTTP cache already covers what it serves.');
+    assert.equal(describeIssue(a!, doc), 'Redis: CDN / HTTP cache already covers what it serves.');
   });
 
   test('in an existing system, a piece no requirement depends on is a candidate to leave', () => {

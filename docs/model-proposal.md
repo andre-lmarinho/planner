@@ -1,48 +1,48 @@
-# Proposta: modelo de dados da etapa 2
+# Proposal: the stage 2 data model
 
-Status: **aprovada e implementada** (etapa 2). O núcleo está em `src/model/`. A interface tem a visão Sistema, abre e baixa `architecture.json`, e o prompt sai do documento quando ele é a origem. Requisitos têm prioridade, critério verificável e ligação a peças, editáveis na tela (etapa 3). Decisões se registram na tela com motivo, comparação com e sem a peça e aviso quando algo existente já resolve; peças novas se propõem na tela (etapa 4). A divisão em PRs só do que muda, para o formulário, fica para a etapa 5.
-Exemplo completo: [`examples/turistar.architecture.json`](examples/turistar.architecture.json).
+Status: **approved and implemented** (stage 2). The core lives in `src/model/`. The interface has the System view, opens and downloads `architecture.json`, and the prompt comes from the document when the document is the source. Requirements have a priority, a verifiable criterion and links to pieces, all editable on screen (stage 3). Decisions are recorded on screen with a reason, a comparison with and without the piece, and a warning when something that already exists solves it; new pieces are proposed on screen (stage 4). Splitting into PRs only what changes, for the form, is stage 5.
+Full example: [`examples/turistar.architecture.json`](examples/turistar.architecture.json).
 
-## Problema do modelo atual
+## The problem with the current model
 
-Hoje a configuração é um conjunto de respostas globais (`db`, `orm`, `jobs`, `serverCache`…) e um único servidor principal (`hostApp`). Desse formulário nascem as "unidades". Isso impede quatro coisas:
+Today the configuration is a set of global answers (`db`, `orm`, `jobs`, `serverCache`…) and a single main server (`hostApp`). The "units" come from that form. This rules out four things:
 
-1. **Mais de uma peça do mesmo tipo.** Não existem dois bancos, e uma segunda API não tem ligação com dados.
-2. **Saber quem usa o quê.** Sem conexões, o Kafka sem consumidor conta como atendendo o requisito.
-3. **Sistema existente.** Toda peça é sempre nova, por isso o plano recria tudo.
-4. **Decidir.** Não há onde guardar o motivo, a alternativa ou o resultado da decisão.
+1. **More than one piece of the same kind.** There are never two databases, and a second API has no link to data.
+2. **Knowing who uses what.** Without connections, Kafka with no consumer counts as meeting the requirement.
+3. **An existing system.** Every piece is always new, so the plan rebuilds everything.
+4. **Deciding.** There is nowhere to keep the reason, the alternative or the outcome of a decision.
 
-## Proposta em uma frase
+## The proposal in one sentence
 
-Um documento de arquitetura (`architecture.json`) com cinco listas: **peças**, **conexões**, **requisitos**, **decisões** e **fluxos**. Tudo o que hoje é calculado (unidades, PRs, lacunas, prompt) passa a ser derivado delas. O formulário atual vira só uma forma de criar peças.
+An architecture document (`architecture.json`) with five lists: **pieces**, **connections**, **requirements**, **decisions** and **flows**. Everything computed today (units, PRs, gaps, prompt) is derived from them. The current form becomes just one way to create pieces.
 
 ```text
 ArchitectureDocument
-├── project       nome, modo (new | existing), repositório
-├── strategies    políticas transversais (sessão, autorização, invalidação…)
-├── pieces[]      o que existe ou pode existir, com status
-├── connections[] quem fala com quem, e como
-├── requirements[] o que precisa ser verdade, com prioridade e critério
-├── decisions[]   trazer, adiar ou recusar uma peça, com motivo
-└── flows[]       caminhos explícitos (opcional; o resto é derivado)
+├── project       name, mode (new | existing), repository
+├── strategies    cross-cutting policies (session, authorization, invalidation…)
+├── pieces[]      what exists or may exist, with a status
+├── connections[] who talks to whom, and how
+├── requirements[] what has to be true, with priority and criterion
+├── decisions[]   bring, defer or reject a piece, with a reason
+└── flows[]       explicit paths (optional; the rest is derived)
 ```
 
-## Entidades
+## Entities
 
-### Piece (peça)
+### Piece
 
 ```ts
 type Piece = {
-  id: string;                 // estável, kebab-case: "web", "supabase-realtime"
+  id: string;                 // stable, kebab-case: "web", "supabase-realtime"
   kind: PieceKind;
-  tech: string;               // id do catálogo ("nextjs") ou "custom"
+  tech: string;               // catalog id ("nextjs") or "custom"
   custom?: { name: string; docs?: string };
-  label?: string;             // padrão: rótulo do catálogo
+  label?: string;             // default: the catalog label
   status: 'existing' | 'proposed' | 'removing';
-  partOf?: string;            // peça-plataforma que a contém (Supabase → Auth, Realtime…)
+  partOf?: string;            // platform piece that contains it (Supabase → Auth, Realtime…)
   app?: { role: 'web' | 'site' | 'api' | 'worker' | 'mobile'; eco: Eco; path?: string };
-  settings?: Record<string, string>;  // escolhas da própria peça: orm, validation, logger…
-  provides?: Capability[];    // sobrescreve o que o catálogo diz
+  settings?: Record<string, string>;  // the piece's own choices: orm, validation, logger…
+  provides?: Capability[];    // overrides what the catalog says
   notes?: string;
 };
 
@@ -52,15 +52,15 @@ type PieceKind =
   | 'observability' | 'ci' | 'hosting' | 'tooling';
 ```
 
-- **Várias do mesmo tipo** é o padrão: duas APIs, dois bancos, um Redis só para fila.
-- **`settings` por peça** substitui as respostas globais. O ORM pertence à API que acessa o banco, não ao projeto inteiro. Com isso, `hostApp` deixa de existir.
-- **`partOf`** resolve o Supabase: uma peça `platform` contém Postgres, Auth e Realtime. Cada uma pode ser ligada, contada e removida separadamente. O mesmo vale para Firebase ou AWS.
-- **`status`**: `existing` (já está no sistema), `proposed` (estamos decidindo) e `removing` (vai sair). Uma peça recusada continua no documento como `proposed` com decisão `reject`; aparece apagada no mapa e não entra no plano.
-- **Tipos novos pedidos**: `realtime` (Supabase Realtime, Pusher, Ably, Socket.IO), `external` (Geoapify, CARTO, qualquer API de terceiro), `search` (Meilisearch, Typesense, OpenSearch, Postgres FTS), `analytics-db` (ClickHouse, BigQuery, DuckDB) e `platform` (Supabase, Firebase).
+- **Several of the same kind** is the default: two APIs, two databases, a Redis only for the queue.
+- **Per-piece `settings`** replace the global answers. The ORM belongs to the API that reaches the database, not to the whole project. With this, `hostApp` goes away.
+- **`partOf`** handles Supabase: a `platform` piece contains Postgres, Auth and Realtime. Each can be linked, counted and removed on its own. The same goes for Firebase or AWS.
+- **`status`**: `existing` (already in the system), `proposed` (being decided) and `removing` (on its way out). A rejected piece stays in the document as `proposed` with a `reject` decision; it shows faded on the map and stays out of the plan.
+- **New kinds requested**: `realtime` (Supabase Realtime, Pusher, Ably, Socket.IO), `external` (Geoapify, CARTO, any third-party API), `search` (Meilisearch, Typesense, OpenSearch, Postgres FTS), `analytics-db` (ClickHouse, BigQuery, DuckDB) and `platform` (Supabase, Firebase).
 
-### Capability (o que uma peça oferece e o que ela exige)
+### Capability (what a piece provides and what it requires)
 
-O catálogo diz, para cada tecnologia, o que ela **oferece** e o que **exige** para funcionar:
+For each technology, the catalog says what it **provides** and what it **requires** to work:
 
 ```ts
 // catalog entry (extract)
@@ -71,14 +71,14 @@ river:             { kind: 'queue', provides: ['jobs.background'],
 stripe:            { provides: ['payments'], requires: [{ capability: 'persistence', reason: 'webhook event log' }] }
 supabase-realtime: { kind: 'realtime', provides: ['realtime.broadcast', 'realtime.db-changes'],
                      requires: [{ connection: 'subscribes' }] }
-custom:            { provides: [] }   // o usuário diz o que oferece; nada é suposto
+custom:            { provides: [] }   // the user says what it provides; nothing is assumed
 ```
 
-As regras que hoje estão escritas à mão em `validate()` (pagamento sem banco, River sem worker, multi-tenant sem organização) viram dados do catálogo, verificados por uma função genérica.
+The rules written by hand in `validate()` today (payments without a database, River without a worker, multi-tenant without organizations) become catalog data, checked by one generic function.
 
-Uma capacidade só **conta** quando a peça cumpre o que exige. O Kafka sem consumidor não atende "tarefas em segundo plano". Uma peça `custom` não oferece nada até que o usuário diga o que ela oferece.
+A capability only **counts** when the piece meets what it requires. Kafka with no consumer does not meet "background jobs". A `custom` piece provides nothing until the user says what it provides.
 
-### Connection (conexão)
+### Connection
 
 ```ts
 type Connection = {
@@ -88,17 +88,17 @@ type Connection = {
   kind: 'calls' | 'reads' | 'writes' | 'reads-writes' | 'subscribes'
       | 'publishes' | 'consumes' | 'authenticates' | 'proxies' | 'deploys';
   via?: string;               // 'trpc', 'http', 'sql', 'websocket', 'rpc'…
-  side?: 'client' | 'server'; // para apps que rodam nos dois lados (Next.js)
+  side?: 'client' | 'server'; // for apps that run on both sides (Next.js)
   status: 'existing' | 'proposed' | 'removing';
   label?: string;             // "viewer.events.append", "/api/places/*"
 };
 ```
 
-- Responde "quem usa qual banco". Uma segunda API sem conexão com dados passa a gerar um aviso.
-- **`side`** separa o que o navegador do Next.js faz (assinar o Realtime, entrar com o Supabase Auth) do que o servidor faz (consultar o Postgres, chamar a Geoapify). No Turistar isso é central.
-- Peças órfãs (`proposed` sem nenhuma conexão) geram aviso.
+- It answers "who uses which database". A second API with no connection to data now raises a warning.
+- **`side`** separates what the Next.js browser side does (subscribe to Realtime, sign in with Supabase Auth) from what the server does (query Postgres, call Geoapify). In Turistar this is central.
+- Orphan pieces (`proposed` with no connection) raise a warning.
 
-### Requirement (requisito)
+### Requirement
 
 ```ts
 type Requirement = {
@@ -107,100 +107,100 @@ type Requirement = {
   source: 'catalog' | 'free';
   catalogId?: string;          // "payments", "background"…
   priority: 'must' | 'should' | 'could';
-  acceptance: string;          // critério verificável
-  needs?: Capability[];        // catálogo preenche; requisito livre pode escolher
-  pieces?: string[];           // ligação explícita (obrigatória para livre sem `needs`)
+  acceptance: string;          // verifiable criterion
+  needs?: Capability[];        // filled by the catalog; a free requirement may choose
+  pieces?: string[];           // explicit link (required for a free one without `needs`)
 };
 ```
 
-- **Prioridade.** Só `must` bloqueia o prompt. `should` sem solução vira aviso; `could` vira apenas informação.
-- **Critério verificável.** É obrigatório para `must`. Ele entra no *Definition of Done* do prompt. Exemplo: "duas pessoas editando o mesmo roteiro veem a mudança da outra sem recarregar".
-- **Requisito livre ligado ao mapa.** "Exportar PDFs pesados sem travar a tela" pode declarar `needs: ['jobs.background']` ou apontar `pieces: ['worker']`. Assim, remover o worker derruba o requisito.
-- Um requisito é **atendido** quando existe uma peça `existing`, ou `proposed` com decisão `adopt`, que fornece a capacidade e cumpre os próprios `requires`.
+- **Priority.** Only `must` blocks the prompt. An unmet `should` is a warning; an unmet `could` is only information.
+- **Verifiable criterion.** Required for `must`. It joins the prompt's *Definition of Done*. Example: "two people editing the same itinerary see each other's change without reloading".
+- **A free requirement linked to the map.** "Export heavy PDFs without freezing the screen" can declare `needs: ['jobs.background']` or point to `pieces: ['worker']`. Removing the worker then makes the requirement fall.
+- A requirement is **met** when an `existing` piece, or a `proposed` one with an `adopt` decision, provides the capability and meets its own `requires`.
 
-### Decision (decisão)
+### Decision
 
 ```ts
 type Decision = {
   id: string;
-  subject: { pieces: string[] };   // uma ou mais peças decididas juntas
-  question: string;                // "Trazer Redis para cache compartilhado?"
-  reason: string;                  // obrigatório
+  subject: { pieces: string[] };   // one or more pieces decided together
+  question: string;                // "Bring Redis for a shared cache?"
+  reason: string;                  // required
   outcome: 'pending' | 'adopt' | 'defer' | 'reject';
-  condition?: string;              // obrigatório quando outcome = 'defer'
-  requirements?: string[];         // requisitos que motivaram a peça
-  alternatives?: string[];         // ids de peças ou de tecnologias consideradas
+  condition?: string;              // required when outcome = 'defer'
+  requirements?: string[];         // requirements that motivated the piece
+  alternatives?: string[];         // ids of pieces or technologies considered
   decidedBy?: string;
-  decidedOn?: string;              // data informada pela pessoa (YYYY-MM-DD), nunca gerada
+  decidedOn?: string;              // date entered by the person (YYYY-MM-DD), never generated
 };
 ```
 
-- **Toda peça `proposed` precisa de uma decisão.** Sem decisão, ou com `pending`, o prompt fica bloqueado.
-- Peças `existing` não precisam de decisão. Pode-se registrar uma decisão histórica, como "por que Supabase Realtime e não um servidor de WebSocket próprio".
-- **A comparação com e sem a peça não fica salva.** Ela é calculada sempre que a decisão é aberta (ver abaixo), então não fica desatualizada.
+- **Every `proposed` piece needs a decision.** With none, or with `pending`, the prompt is blocked.
+- `existing` pieces need no decision. A historical decision can be recorded, such as "why Supabase Realtime and not our own WebSocket server".
+- **The with-and-without comparison is not stored.** It is computed every time the decision is opened (see below), so it never goes stale.
 
-### Flow (fluxo explícito, opcional)
+### Flow (explicit, optional)
 
 ```ts
 type Flow = { id: string; title: string;
   steps: { piece: string; side?: 'client' | 'server'; via?: string; checks?: string[] }[] };
 ```
 
-Os seis fluxos atuais continuam sendo **derivados** das peças e conexões. Um fluxo explícito serve para documentar um caminho real de um sistema existente. O caso típico é a sincronização de roteiro do Turistar, que não se deduz só do catálogo.
+The six current flows are still **derived** from pieces and connections. An explicit flow documents a real path of an existing system. The typical case is Turistar's itinerary sync, which the catalog alone cannot deduce.
 
-## Regras que viram decisão
+## Rules that become decisions
 
-Todas derivadas do documento, com testes por regra:
+All derived from the document, with tests per rule:
 
-| Regra | Nível | Achado que ela resolve |
+| Rule | Level | Finding it addresses |
 |---|---|---|
-| Peça `proposed` sem decisão, ou `pending` | bloqueia | gerar prompt com 9 pendências |
-| Requisito `must` sem atendimento | bloqueia | idem |
-| `requires` não cumprido (pagamento sem banco, fila sem consumidor) | bloqueia | Kafka sem consumidor |
-| Peça proposta que não atende nenhum requisito e não é exigida por ninguém | aviso: "o que justifica?" | fila sem requisito; Resend no exemplo padrão |
-| Peça proposta cujas capacidades já são fornecidas por outra peça | aviso: "X já resolve" | redundância Redis × CDN |
-| Peça sem conexões | aviso | segunda API em Python |
-| Peça cuja remoção não derruba nenhum requisito | info: "candidata a sair" | remover o Redis sem efeito |
-| Nenhum requisito declarado | aviso | desmarcar tudo e manter 27 peças |
+| `proposed` piece without a decision, or `pending` | blocks | a prompt generated with 9 open items |
+| unmet `must` requirement | blocks | same |
+| unmet `requires` (payments without a database, a queue with no consumer) | blocks | Kafka with no consumer |
+| proposed piece that meets no requirement and nothing requires | warning: "what justifies it?" | a queue with no requirement; Resend in the default example |
+| proposed piece whose capabilities another piece already provides | warning: "X already covers it" | Redis × CDN redundancy |
+| piece with no connections | warning | a second API in Python |
+| piece whose removal makes no requirement fall | info: "could leave" | removing Redis with no effect |
+| no requirement declared | warning | unticking everything and keeping 27 pieces |
 
-### Comparação com e sem a peça
+### With and without the piece
 
-Ao abrir a decisão de uma peça, o modelo é calculado duas vezes e mostra a diferença:
+When a piece's decision is opened, the model is evaluated twice and shows the difference:
 
-- **O que entra junto:** peças exigidas (Redis → cliente Redis; River → worker Go + Postgres), conexões e variáveis de ambiente.
-- **O que passa a exigir manutenção:** serviços a operar, toolchains novas, segredos e workflows de CI.
-- **Qual requisito cai** sem ela e qual passa a ser atendido com ela.
-- **Quem já resolve:** outras peças que fornecem as mesmas capacidades.
+- **What comes along:** required pieces (Redis → a Redis client; River → a Go worker + Postgres), connections and environment variables.
+- **What now needs upkeep:** services to run, new toolchains, secrets and CI workflows.
+- **Which requirement falls** without it and which becomes met with it.
+- **What already covers it:** other pieces that provide the same capabilities.
 
-## Plano e prompt
+## Plan and prompt
 
-- `project.mode = 'new'`: o plano inclui toda peça `existing` ou adotada (comportamento de hoje).
-- `project.mode = 'existing'`: as peças `existing` são **contexto**. Aparecem no prompt como "não altere", e o plano só cria PRs para peças adotadas, conexões novas e peças `removing`. Remover algo vira um PR com "retire as chamadas e só depois a dependência".
-- Peças com decisão `defer` aparecem no prompt em *Deferred*, com a condição. As recusadas aparecem em *Rejected*, com o motivo, para o agente não reintroduzi-las.
+- `project.mode = 'new'`: the plan includes every `existing` or adopted piece (today's behavior).
+- `project.mode = 'existing'`: `existing` pieces are **context**. They appear in the prompt as "do not change", and the plan only creates PRs for adopted pieces, new connections and `removing` pieces. Removing something becomes a PR with "remove the calls first, then the dependency".
+- Pieces with a `defer` decision appear in the prompt under *Deferred*, with the condition. Rejected ones appear under *Rejected*, with the reason, so the agent does not bring them back.
 
-## Compatibilidade
+## Compatibility
 
-- O formato atual (`config.v3`) é convertido para o documento por uma função `fromLegacyConfig`. Ela cria uma peça `existing` para cada unidade, no modo `new`.
-- Os testes da etapa 1 congelam o prompt atual. Depois da conversão, o prompt de um projeto novo precisa sair igual, com exceção das seções novas (decisões, contexto).
-- O formulário de hoje continua sendo a porta de entrada: responder "banco = Postgres" cria a peça e a conexão.
-- O documento é serializado com as listas ordenadas por `id` e sem datas geradas. O mesmo documento gera sempre o mesmo arquivo e o mesmo prompt.
+- The current format (`config.v3`) is converted to the document by `fromLegacyConfig`. It creates an `existing` piece for each unit, in `new` mode.
+- The stage 1 tests freeze the current prompt. After the conversion, a new project's prompt must come out the same, except for the new sections (decisions, context).
+- Today's form stays the way in: answering "database = Postgres" creates the piece and the connection.
+- The document is serialized with lists sorted by `id` and no generated dates. The same document always produces the same file and the same prompt.
 
-## O exemplo do Turistar
+## The Turistar example
 
-[`examples/turistar.architecture.json`](examples/turistar.architecture.json) foi escrito a partir de `ARCHITECTURE.md`, `INFRASTRUCTURE.md`, `PRODUCT.md`, do README de eventos e do `package.json` do Turistar.
+[`examples/turistar.architecture.json`](examples/turistar.architecture.json) was written from Turistar's `ARCHITECTURE.md`, `INFRASTRUCTURE.md`, `PRODUCT.md`, the events README and `package.json`.
 
-- **Peças e conexões:** 19 peças e 12 conexões. São o Next.js (`web`), o Supabase como plataforma (Postgres, Auth e Realtime), quatro serviços externos (Geoapify, CARTO, Wikidata, PostHog), a hospedagem na Vercel, o CI no GitHub Actions e as ferramentas de qualidade.
-- **Tempo real no mapa:** `supabase-realtime` é uma peça. Ela tem duas conexões: o Postgres publica `plan_events` e o navegador assina o canal. Há também o fluxo explícito `itinerary-sync`, que segue o diagrama do `ARCHITECTURE.md`.
-- **Supabase Storage:** não é peça. Está habilitado no `config.toml` local, mas nenhum código usa. O modelo mostra só o que está em uso.
-- **Decisões:**
-  - Uma **adiada**: armazenamento local persistente para edição offline. O motivo e a condição saem da seção *Limits* do README de eventos. O requisito "editar offline" (`could`) fica sem atendimento por causa dela, sem bloquear o prompt.
-  - Uma histórica, adotada: Supabase Realtime em vez de um servidor de WebSocket próprio. Os documentos do Turistar não dizem por quê; o motivo é **inferido** e está marcado como "INFERRED, confirm".
-- **Verificação com um script descartável:** as referências são válidas, nenhuma peça proposta está sem decisão e nenhum requisito `must` está sem atendimento. Tirando o `supabase-realtime`, cai exatamente o requisito "colaboração em tempo real".
-- Os critérios de aceite e as prioridades são **sugestões minhas**, derivadas do `PRODUCT.md`. Revise antes de usarmos o arquivo como referência.
+- **Pieces and connections:** 19 pieces and 12 connections. They are Next.js (`web`), Supabase as a platform (Postgres, Auth and Realtime), four external services (Geoapify, CARTO, Wikidata, PostHog), hosting on Vercel, CI on GitHub Actions and the quality tooling.
+- **Real time on the map:** `supabase-realtime` is a piece. It has two connections: Postgres publishes `plan_events` and the browser subscribes to the channel. There is also the explicit `itinerary-sync` flow, which follows the diagram in `ARCHITECTURE.md`.
+- **Supabase Storage:** not a piece. It is enabled in the local `config.toml`, but no code uses it. The model shows only what is in use.
+- **Decisions:**
+  - One **deferred**: persistent local storage for offline editing. The reason and the condition come from the *Limits* section of the events README. The "edit offline" requirement (`could`) stays unmet because of it, without blocking the prompt.
+  - One historical, adopted: Supabase Realtime instead of our own WebSocket server. Turistar's documents do not say why; the reason is **inferred** and marked "INFERRED, confirm".
+- **Checked with a throwaway script:** references are valid, no proposed piece lacks a decision and no `must` requirement is unmet. Taking out `supabase-realtime` makes exactly the "real-time collaboration" requirement fall.
+- The acceptance criteria and priorities are **my suggestions**, derived from `PRODUCT.md`. Review them before using the file as a reference.
 
-## Perguntas para você
+## Open questions
 
-1. **Capacidades.** Elas podem viver só no catálogo, com sobrescrita opcional por peça. Ou cada peça declara as suas sempre. Recomendo a primeira, para o documento ficar curto.
-2. **Requisitos do catálogo.** Mantenho os 15 de hoje como atalhos, convertidos para o novo formato. Ok?
-3. **Arquivo no repositório.** Proponho o nome `architecture.json` na raiz de cada projeto. Pode também ficar em `docs/`.
-4. **Responsáveis.** `decidedBy` é texto livre, sem contas, como pede o escopo. Basta?
+1. **Capabilities.** They can live only in the catalog, with an optional per-piece override, or every piece always declares its own. I recommend the first, to keep the document short.
+2. **Catalog requirements.** I keep today's 15 as shortcuts, converted to the new format. OK?
+3. **File in the repository.** I propose the name `architecture.json` at the root of each project. It could also live in `docs/`.
+4. **Owners.** `decidedBy` is free text, with no accounts, as the scope asks. Is that enough?

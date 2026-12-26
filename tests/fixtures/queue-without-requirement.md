@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration 220a993e). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration c1c8aecd). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -9,7 +9,7 @@ Bootstrap the new repository for **acme** according to the architecture decision
 ## 1. Project Context
 
 - **Project:** acme
-- **Description:** Plataforma SaaS onde equipes gerenciam projetos e clientes.
+- **Description:** A SaaS platform where teams manage projects and clients.
 - **Repository:** New monorepo · **Task orchestrator:** Task / just
 - **Ecosystems:** TypeScript, Go
 
@@ -98,14 +98,14 @@ Use these flows as the reference for where each concern lives. Steps run top to 
 
 #### Request lifecycle (read)
 
-1. **Cliente: Navegador** (web · Next.js)
+1. **Client: Browser** (web · Next.js)
    - TanStack Query serves cached data, dedupes in-flight requests and invalidates queries after mutations.
-2. **Borda: CDN** (stale-while-revalidate)
+2. **Edge: CDN** (stale-while-revalidate)
    - The CDN serves public, non-personalized responses from cache with stale-while-revalidate; personalized responses bypass it.
-3. **Aplicação web: web** (Next.js)
+3. **Web app: web** (Next.js)
    - Public pages render statically and revalidate; authenticated pages render dynamically.
    - The web app forwards the session cookie/token to the API and never trusts client-side checks.
-4. **Contrato: REST + OpenAPI** (web → api)
+4. **Contract: REST + OpenAPI** (web → api)
    - Requests and responses are typed end to end through REST + OpenAPI.
 5. **API: api** (Gin)
    - Rate limiting runs first on auth and public write endpoints and answers 429 with Retry-After.
@@ -115,21 +115,21 @@ Use these flows as the reference for where each concern lives. Steps run top to 
    - Reads go through the server cache (Redis); a hit returns without touching the database.
    - Slow or retryable work is enqueued instead of running inside the request.
    - Application errors are converted to HTTP/RPC errors exactly once at the boundary; internals never leak.
-6. **Dados: PostgreSQL** (via sqlc)
+6. **Data: PostgreSQL** (via sqlc)
    - Server modules read and write PostgreSQL through sqlc with explicit selects.
    - One shared Redis client backs server cache, rate limiting.
 
 Outside the request:
-- **Assíncrono: River**
+- **Async: River**
   - Jobs carry ids only, are idempotent and safe to retry.
-- **Serviços externos: Integrações**
+- **External services: Integrations**
   - Transactional email is sent through Resend from one module.
 
 #### Write path & invalidation
 
-1. **Cliente: Formulário / ação** (web · Next.js)
+1. **Client: Form / action** (web · Next.js)
    - The UI may apply an optimistic update and roll it back if the mutation fails.
-2. **Contrato: REST + OpenAPI** (mutação tipada)
+2. **Contract: REST + OpenAPI** (typed mutation)
    - The mutation input is typed end to end.
 3. **API: api** (Gin)
    - Rate limiting runs first on auth and public write endpoints and answers 429 with Retry-After.
@@ -138,51 +138,51 @@ Outside the request:
    - Authorization (ownership checks) is checked before any data access.
    - Slow or retryable work is enqueued instead of running inside the request.
    - Application errors are converted to HTTP/RPC errors exactly once at the boundary; internals never leak.
-4. **Dados: PostgreSQL** (via sqlc)
+4. **Data: PostgreSQL** (via sqlc)
    - Writes that change several rows run inside one transaction.
    - Unique-constraint violations become a CONFLICT application error (409).
-5. **Invalidação: Caches** (por tags)
+5. **Invalidation: Caches** (by tags)
    - The mutating module invalidates the cache tags it affected, right after commit.
    - Public pages that show the changed data are revalidated or purged at the CDN.
    - The client invalidates the queries affected by the mutation.
 
 Outside the request:
-- **Depois do commit: Efeitos colaterais**
+- **After commit: Side effects**
   - Side effects are enqueued after commit.
   - Confirmation emails go through Resend.
 
 #### Sign-in & session
 
-1. **Usuário: Tela de login** (web · Next.js)
+1. **User: Sign-in screen** (web · Next.js)
    - Users can sign in with email and password.
    - Users can sign in with OAuth (Google and GitHub).
-2. **Provedor gerenciado: Clerk** (fora do app)
+2. **Managed provider: Clerk** (outside the app)
    - Sign-in and sign-up endpoints are rate limited.
    - OAuth uses the authorization code flow with state and PKCE.
    - Invalid credentials return 401 without revealing which part was wrong.
-3. **Sessão: Sessão do provedor** (criada no login)
+3. **Session: Provider session** (created at sign-in)
    - The provider issues and rotates the session.
    - The server only verifies the session token.
-4. **Próximas requisições: api** (guard na API)
+4. **Next requests: api** (API guard)
    - Every protected request verifies the session on the server.
    - Authorization (ownership checks) is checked before data access.
-5. **Saída: Logout** (revogação)
+5. **Sign-out: Sign-out** (revocation)
    - Sign-out and revocation happen at the provider.
 
 #### Background jobs
 
-1. **Produtor: api** (Gin)
+1. **Producer: api** (Gin)
    - Producers enqueue ids, never full records.
    - Jobs are enqueued after the database transaction commits, never before.
-2. **Fila: PostgreSQL** (River)
+2. **Queue: PostgreSQL** (River)
    - Queued jobs survive restarts and deploys.
-3. **Execução: worker** (Worker Go)
+3. **Execution: worker** (Worker Go)
    - Each job can run more than once without duplicating effects.
    - Failures retry with exponential backoff and jitter.
    - Jobs that exhaust retries move to a visible, replayable dead-letter state.
 
 Outside the request:
-- **Efeitos: Resultado**
+- **Effects: Result**
   - Jobs write results to the database.
   - Jobs send transactional email.
 
@@ -190,9 +190,9 @@ Outside the request:
 
 1. **Local: Commit** (Lefthook)
    - Pre-commit hooks lint staged files.
-2. **Revisão: Pull request** (GitHub Actions)
+2. **Review: Pull request** (GitHub Actions)
    - Passes through.
-3. **CI: GitHub Actions** (jobs paralelos)
+3. **CI: GitHub Actions** (parallel jobs)
    - TypeScript lint and format checks run.
    - TypeScript typecheck runs.
    - TypeScript tests run.
@@ -200,9 +200,9 @@ Outside the request:
    - Go tests run.
    - End-to-end smoke tests run headless.
    - A failing job blocks the merge.
-4. **Branch principal: Merge** (main)
+4. **Main branch: Merge** (main)
    - Passes through.
-5. **Deploy: A decidir** (decisão pendente)
+5. **Deploy: To decide** (pending decision)
    - The deployment target is unresolved; no hosting is configured.
 
 - **Across every flow:** Every step emits logs, Sentry signals correlated by request id.

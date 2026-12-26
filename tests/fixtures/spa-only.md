@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration e4f2a90a). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration f5c2d1d9). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -9,7 +9,7 @@ Bootstrap the new repository for **acme** according to the architecture decision
 ## 1. Project Context
 
 - **Project:** acme
-- **Description:** Plataforma SaaS onde equipes gerenciam projetos e clientes.
+- **Description:** A SaaS platform where teams manage projects and clients.
 - **Repository:** New single-package repository
 - **Ecosystems:** TypeScript
 
@@ -70,29 +70,29 @@ Use these flows as the reference for where each concern lives. Steps run top to 
 
 #### Request lifecycle (read)
 
-1. **Cliente: Navegador** (web · Vite + React)
+1. **Client: Browser** (web · Vite + React)
    - TanStack Query serves cached data, dedupes in-flight requests and invalidates queries after mutations.
    - The SPA renders on the client and fetches data from the server contract.
-2. **Borda: CDN** (stale-while-revalidate)
+2. **Edge: CDN** (stale-while-revalidate)
    - The CDN serves public, non-personalized responses from cache with stale-while-revalidate; personalized responses bypass it.
-3. **Aplicação web: web** (Vite + React)
+3. **Web app: web** (Vite + React)
    - Passes through.
 
 #### Delivery pipeline
 
 1. **Local: Commit** (Lefthook)
    - Pre-commit hooks lint staged files.
-2. **Revisão: Pull request** (GitHub Actions)
+2. **Review: Pull request** (GitHub Actions)
    - Passes through.
-3. **CI: GitHub Actions** (jobs paralelos)
+3. **CI: GitHub Actions** (parallel jobs)
    - TypeScript lint and format checks run.
    - TypeScript typecheck runs.
    - TypeScript tests run.
    - End-to-end smoke tests run headless.
    - A failing job blocks the merge.
-4. **Branch principal: Merge** (main)
+4. **Main branch: Merge** (main)
    - Passes through.
-5. **Deploy: A decidir** (decisão pendente)
+5. **Deploy: To decide** (pending decision)
    - The deployment target is unresolved; no hosting is configured.
 
 - **Across every flow:** Every step emits Sentry signals correlated by request id.

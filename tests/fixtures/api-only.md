@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration 969755f9). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration c9713a3e). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -9,7 +9,7 @@ Bootstrap the new repository for **acme** according to the architecture decision
 ## 1. Project Context
 
 - **Project:** acme
-- **Description:** Plataforma SaaS onde equipes gerenciam projetos e clientes.
+- **Description:** A SaaS platform where teams manage projects and clients.
 - **Repository:** New single-package repository
 - **Ecosystems:** Go
 
@@ -78,7 +78,7 @@ Use these flows as the reference for where each concern lives. Steps run top to 
 
 #### Request lifecycle (read)
 
-1. **Cliente: Cliente HTTP** (parceiros, integrações)
+1. **Client: HTTP client** (partners, integrations)
    - Passes through.
 2. **API: api** (Gin)
    - Rate limiting runs first on auth and public write endpoints and answers 429 with Retry-After.
@@ -87,17 +87,17 @@ Use these flows as the reference for where each concern lives. Steps run top to 
    - Authorization (ownership checks) is checked before any data access.
    - Reads go through the server cache (Redis); a hit returns without touching the database.
    - Application errors are converted to HTTP/RPC errors exactly once at the boundary; internals never leak.
-3. **Dados: PostgreSQL** (via sqlc)
+3. **Data: PostgreSQL** (via sqlc)
    - Server modules read and write PostgreSQL through sqlc with explicit selects.
    - One shared Redis client backs server cache, rate limiting.
 
 Outside the request:
-- **Serviços externos: Integrações**
+- **External services: Integrations**
   - Transactional email is sent through Resend from one module.
 
 #### Write path & invalidation
 
-1. **Cliente: Cliente HTTP** (parceiros, integrações)
+1. **Client: HTTP client** (partners, integrations)
    - Passes through.
 2. **API: api** (Gin)
    - Rate limiting runs first on auth and public write endpoints and answers 429 with Retry-After.
@@ -105,47 +105,47 @@ Outside the request:
    - The session is verified on the server before any data is read or written; callers are never trusted.
    - Authorization (ownership checks) is checked before any data access.
    - Application errors are converted to HTTP/RPC errors exactly once at the boundary; internals never leak.
-3. **Dados: PostgreSQL** (via sqlc)
+3. **Data: PostgreSQL** (via sqlc)
    - Writes that change several rows run inside one transaction.
    - Unique-constraint violations become a CONFLICT application error (409).
-4. **Invalidação: Caches** (por tags)
+4. **Invalidation: Caches** (by tags)
    - The mutating module invalidates the cache tags it affected, right after commit.
 
 Outside the request:
-- **Depois do commit: Efeitos colaterais**
+- **After commit: Side effects**
   - Confirmation emails go through Resend.
 
 #### Sign-in & session
 
-1. **Usuário: Cliente HTTP** (parceiros, integrações)
+1. **User: HTTP client** (partners, integrations)
    - Users can sign in with email and password.
    - Users can sign in with OAuth (Google and GitHub).
-2. **Provedor gerenciado: Clerk** (fora do app)
+2. **Managed provider: Clerk** (outside the app)
    - Sign-in and sign-up endpoints are rate limited.
    - OAuth uses the authorization code flow with state and PKCE.
    - Invalid credentials return 401 without revealing which part was wrong.
-3. **Sessão: Sessão do provedor** (criada no login)
+3. **Session: Provider session** (created at sign-in)
    - The provider issues and rotates the session.
    - The server only verifies the session token.
-4. **Próximas requisições: api** (guard na API)
+4. **Next requests: api** (API guard)
    - Every protected request verifies the session on the server.
    - Authorization (ownership checks) is checked before data access.
-5. **Saída: Logout** (revogação)
+5. **Sign-out: Sign-out** (revocation)
    - Sign-out and revocation happen at the provider.
 
 #### Delivery pipeline
 
 1. **Local: Commit** (Lefthook)
    - Pre-commit hooks lint staged files.
-2. **Revisão: Pull request** (GitHub Actions)
+2. **Review: Pull request** (GitHub Actions)
    - Passes through.
-3. **CI: GitHub Actions** (jobs paralelos)
+3. **CI: GitHub Actions** (parallel jobs)
    - Go lint and format checks run.
    - Go tests run.
    - A failing job blocks the merge.
-4. **Branch principal: Merge** (main)
+4. **Main branch: Merge** (main)
    - Passes through.
-5. **Deploy: A decidir** (decisão pendente)
+5. **Deploy: To decide** (pending decision)
    - The deployment target is unresolved; no hosting is configured.
 
 - **Across every flow:** Every step emits logs, Sentry signals correlated by request id.

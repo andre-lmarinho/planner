@@ -29,7 +29,7 @@ const ECOSYSTEMS = {
   dart:   {label:'Dart', hint:'Flutter', icon:'dart', manifest:()=>'pubspec.yaml', mod:n=>`lib/${n}.dart`,
            tools:{pm:['pub'], lint:['dart-analyze'], test:['flutter-test']},
            logger:null, redis:null, memory:null, env:'--dart-define values read in a single config file', build:null},
-  other:  {label:'Outra', icon:null, custom:true, manifest:()=>null, mod:n=>n, tools:null, logger:null, redis:null, memory:null,
+  other:  {label:'Other', icon:null, custom:true, manifest:()=>null, mod:n=>n, tools:null, logger:null, redis:null, memory:null,
            env:'the standard configuration approach of the language', build:null},
 };
 

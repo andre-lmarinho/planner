@@ -3,12 +3,12 @@
    ========================================================================= */
 const NW = 176, NH = 56, RW = 170, RH = 42, GX = 22;
 const BANDS = [
-  {id:'req', label:'Requisitos de negócio'},
-  {id:'app', label:'Aplicações'},
-  {id:'runtime', label:'A liga · estratégias transversais', glue:true},
-  {id:'data', label:'Dados, identidade & acesso'},
-  {id:'integ', label:'Integrações'},
-  {id:'found', label:'Fundação'},
+  {id:'req', label:'Business requirements'},
+  {id:'app', label:'Applications'},
+  {id:'runtime', label:'The glue · cross-cutting strategies', glue:true},
+  {id:'data', label:'Data, identity & access'},
+  {id:'integ', label:'Integrations'},
+  {id:'found', label:'Foundation'},
 ];
 const PER_ROW = 4;
 function archLayout(nodes){
@@ -59,7 +59,7 @@ function planLayout(nodes, plan){
         d.p.units.forEach((u, i) => { const ri = Math.floor(i / d.cc), ci = i % d.cc; pos.set(u.id, {x: x + PAD + ci*(NW+12) + NW/2, y: y + HEAD + ri*(NH+GAP) + NH/2}); });
         x += d.w + BGX;
       }
-      rowsOut.push({y, h:rowH, left:-totalW/2, label: k ? '' : plan.prs.length === 1 ? 'PR único' : `Etapa ${li+1}`});
+      rowsOut.push({y, h:rowH, left:-totalW/2, label: k ? '' : plan.prs.length === 1 ? 'Single PR' : `Stage ${li+1}`});
       y += rowH + (k + MAXB < lv.length ? 28 : ROWGAP);
     }
   });
@@ -69,7 +69,7 @@ function planLayout(nodes, plan){
     const per = 4, first = Math.min(per, gapNodes.length);
     gapNodes.forEach((n, i) => { const r = Math.floor(i/per), cnt = Math.min(per, gapNodes.length - r*per), tw = cnt*NW + (cnt-1)*12;
       pos.set(n.id, {x: -tw/2 + (i%per)*(NW+12) + NW/2, y: y + 22 + NH/2 + r*(NH+12)}); });
-    rowsOut.push({y: y - 4, left: -(first*NW + (first-1)*12)/2, label:'Fora do plano · decisões pendentes', gap:true, labelOnly:true});
+    rowsOut.push({y: y - 4, left: -(first*NW + (first-1)*12)/2, label:'Outside the plan · pending decisions', gap:true, labelOnly:true});
   }
   return {pos, boxes, rows: rowsOut, minLeft};
 }

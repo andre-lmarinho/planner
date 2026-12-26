@@ -21,7 +21,7 @@ function optionAvailable(q, o, c){
 }
 function availableOpts(q, c){
   const list = q.opts.filter(o => optionAvailable(q, o, c));
-  if (q.custom) list.push({v:'custom', label:'Outro…', desc:'Solução ainda não registrada'});
+  if (q.custom) list.push({v:'custom', label:'Other…', desc:'A solution not in the catalog yet'});
   return list;
 }
 
@@ -75,7 +75,7 @@ function cleanRequirement(r){
 const ecoName = (e, eco) => eco === 'other'
   ? ([...new Set(e.apps.filter(a => a.eco === 'other').map(a => (a.customEco || '').trim()).filter(Boolean))].join(' / ') || 'custom language')
   : ECOSYSTEMS[eco].label;
-const appEcoLabel = a => a.eco === 'other' ? ((a.customEco || '').trim() || 'Outra linguagem') : ECOSYSTEMS[a.eco].label;
+const appEcoLabel = a => a.eco === 'other' ? ((a.customEco || '').trim() || 'Other language') : ECOSYSTEMS[a.eco].label;
 
 /** Effective view: answers to non-applicable questions become null ([] for multi-select); custom answers get registry ids. */
 function effective(c){

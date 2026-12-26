@@ -20,10 +20,10 @@ import { parseDocument, serialize } from '../model/serialize.ts';
 import { describeIssue } from '../model/messages.ts';
 import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
 import { promptText as documentPromptText, documentFingerprint } from '../model/prompt.ts';
-import { systemGraph, KIND_PT, STATE_PT } from './system.js';
-import { OUTCOME_PT, decisionMeta, decisionEditor, editDecision, proposalForm } from './decisions.js';
+import { systemGraph, KIND_LABEL, STATE_LABEL } from './system.js';
+import { OUTCOME_LABEL, decisionMeta, decisionEditor, editDecision, proposalForm } from './decisions.js';
 import { proposePiece, openDecision, dropProposal } from '../model/edit.ts';
-import { PRIORITY_PT, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId } from './requirements.js';
+import { PRIORITY_LABEL, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId } from './requirements.js';
 /* =========================================================================
    state + render
    ========================================================================= */
@@ -44,7 +44,7 @@ if (HASH.get('open')) ui.open = HASH.get('open');
 let model = null;
 let appSeq = 1 + Math.max(0, ...config.apps.map(a => +String(a.id).replace(/\D/g,'') || 0));
 let reqSeq = 1 + Math.max(0, ...config.customRequirements.map(r => +String(r.id).replace(/\D/g,'') || 0));
-document.getElementById('catalogVersion').textContent = 'catálogo v' + CATALOG_VERSION;
+document.getElementById('catalogVersion').textContent = 'catalog v' + CATALOG_VERSION;
 
 function compute(){
   if (source === 'document'){
@@ -62,7 +62,7 @@ function openDocument(d, message){
 function backToForm(){
   doc = null; source = 'form';
   try { localStorage.removeItem(DOC_KEY); } catch(_){}
-  update(); toast('De volta ao formulário');
+  update(); toast('Back to the form');
 }
 
 function sectionStatus(sid){
@@ -71,16 +71,16 @@ function sectionStatus(sid){
   return 'ok';
 }
 function optLabel(q, v){
-  if (v === 'custom') return tl('custom:' + q.id) === 'Solução personalizada' ? 'Outro' : ((config.custom[q.id] || {}).name || 'Outro');
+  if (v === 'custom') return tl('custom:' + q.id) === 'Custom solution' ? 'Other' : ((config.custom[q.id] || {}).name || 'Other');
   const o = q.opts.find(o => o.v === v); return o ? (resolve(o.label, config) || tl(o.v)) : '—';
 }
 function sectionSummary(sid){
   const c = config;
-  if (sid === 'product') return `${c.name} · ${c.requirements.length + c.customRequirements.length} requisitos`;
-  if (sid === 'apps') return c.apps.map(a => `${a.name}:${a.framework === 'custom' ? ((a.custom || {}).name || 'outro') : tl(a.framework)}`).join(' · ') || 'nenhuma';
+  if (sid === 'product') return `${c.name} · ${c.requirements.length + c.customRequirements.length} requirements`;
+  if (sid === 'apps') return c.apps.map(a => `${a.name}:${a.framework === 'custom' ? ((a.custom || {}).name || 'other') : tl(a.framework)}`).join(' · ') || 'none';
   if (sid === 'strategy') return `${STRATEGIES[c.strategy].label} · ${model.plan.prs ? model.plan.prs.length : 0} PR`;
   const qs = QUESTIONS.filter(q => q.s === sid && applicable(q, c));
-  if (!qs.length) return 'não se aplica a estas apps';
+  if (!qs.length) return 'does not apply to these apps';
   return qs.map(q => q.multi ? (c[q.id].map(v => optLabel(q, v)).join('+') || '—') : optLabel(q, c[q.id])).join(' · ');
 }
 
@@ -94,9 +94,9 @@ function optHTML(q, o){
 }
 function customForm(attr, key, value, nameHint){
   const v = value || {};
-  return `<div class="custom-form"><div class="cf-h">Não está no catálogo? Descreva a solução. Ela entra no prompt como escolha confirmada, com instrução de verificar antes de usar.</div>
+  return `<div class="custom-form"><div class="cf-h">Not in the catalog? Describe the solution. It goes into the prompt as a confirmed choice, with an instruction to verify it before use.</div>
     <input class="field sm" ${attr}="${key}" data-cf="name" placeholder="${esc(nameHint)}" value="${esc(v.name || '')}" spellcheck="false">
-    <input class="field sm" ${attr}="${key}" data-cf="docs" placeholder="URL da documentação (opcional)" value="${esc(v.docs || '')}" spellcheck="false"></div>`;
+    <input class="field sm" ${attr}="${key}" data-cf="docs" placeholder="Documentation URL (optional)" value="${esc(v.docs || '')}" spellcheck="false"></div>`;
 }
 function stratIcon(id){
   const r = (x,y,w,h,c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="${c}" stroke-width="1.4"/>`;
@@ -109,9 +109,9 @@ function sectionBody(sid){
   const c = config, sec = SECTIONS.find(s => s.id === sid);
   let h = sec.why ? `<p class="sec-why">${sec.why}</p>` : '';
   if (sid === 'product'){
-    h += `<div class="q"><div class="q-l"><span>Nome do projeto</span></div><input class="field" data-text="name" value="${esc(c.name)}"></div>`;
-    h += `<div class="q"><div class="q-l"><span>Descrição</span></div><textarea class="field" rows="2" data-text="description">${esc(c.description)}</textarea></div>`;
-    h += `<div class="q" data-qq="reqs"><div class="q-l"><span>Requisitos de negócio</span><span>→ moldam o mapa</span></div><div class="reqs">`;
+    h += `<div class="q"><div class="q-l"><span>Project name</span></div><input class="field" data-text="name" value="${esc(c.name)}"></div>`;
+    h += `<div class="q"><div class="q-l"><span>Description</span></div><textarea class="field" rows="2" data-text="description">${esc(c.description)}</textarea></div>`;
+    h += `<div class="q" data-qq="reqs"><div class="q-l"><span>Business requirements</span><span>→ shape the map</span></div><div class="reqs">`;
     for (const r of REQUIREMENTS){
       const mr = plan.doc.requirements.find(x => x.id === r.id);
       const tag = mr ? (st => `<small class="${st.cls}">${st.text}</small>`)(requirementStatus(mr, plan.analysis.evaluation.requirements[mr.id])) : '';
@@ -120,34 +120,34 @@ function sectionBody(sid){
     for (const r of c.customRequirements){
       const mr = plan.doc.requirements.find(x => x.id === 'free-' + r.id); if (!mr) continue;
       const st = requirementStatus(mr, plan.analysis.evaluation.requirements[mr.id]);
-      h += `<div class="rq"><div class="req on free"><span class="box"></span><span>${esc(r.text)}</span><small class="${st.cls}">${st.text}</small><button class="x" data-rmreq="${r.id}" title="Remover">✕</button></div>${requirementBlock(mr)}</div>`;
+      h += `<div class="rq"><div class="req on free"><span class="box"></span><span>${esc(r.text)}</span><small class="${st.cls}">${st.text}</small><button class="x" data-rmreq="${r.id}" title="Remove">✕</button></div>${requirementBlock(mr)}</div>`;
     }
-    h += `</div><div class="addreq"><input class="field sm" data-newreq placeholder="Requisito próprio (ex.: exportar relatórios em PDF)"><button class="btn" data-addreq="1">Adicionar</button></div></div>`;
+    h += `</div><div class="addreq"><input class="field sm" data-newreq placeholder="Your own requirement (e.g. export reports as PDF)"><button class="btn" data-addreq="1">Add</button></div></div>`;
   } else if (sid === 'apps'){
     h += `<div class="appl q" data-qq="apps">`;
     for (const a of c.apps){
       const k = APP_KINDS[a.kind];
-      h += `<div class="approw" data-app="${a.id}"><div class="approw-h"><span class="kind" style="--kc:${k.color}">${k.label}</span><input data-appname="${a.id}" value="${esc(a.name)}" spellcheck="false" aria-label="Nome da aplicação"><button class="x" data-rm="${a.id}" title="Remover">✕</button></div>
-        <div class="sublabel">Linguagem</div>
+      h += `<div class="approw" data-app="${a.id}"><div class="approw-h"><span class="kind" style="--kc:${k.color}">${k.label}</span><input data-appname="${a.id}" value="${esc(a.name)}" spellcheck="false" aria-label="Application name"><button class="x" data-rm="${a.id}" title="Remove">✕</button></div>
+        <div class="sublabel">Language</div>
         <div class="seg">${ecosForKind(a.kind).map(x => `<button class="${a.eco === x ? 'on' : ''} ${x === 'other' ? 'customb' : ''}" data-eco="${a.id}" data-v="${x}" title="${esc(ECOSYSTEMS[x].hint || ECOSYSTEMS[x].label)}">${x === 'other' ? '<i class="ico mono custom" style="--mc:#9aa1ac">+</i>' : iconHTML(x)}${ECOSYSTEMS[x].label}</button>`).join('')}</div>
-        ${a.eco === 'other' ? `<input class="field sm" data-appeco="${a.id}" placeholder="Qual linguagem? (ex.: Elixir, Swift, C++)" value="${esc(a.customEco || '')}" spellcheck="false">` : ''}
+        ${a.eco === 'other' ? `<input class="field sm" data-appeco="${a.id}" placeholder="Which language? (e.g. Elixir, Swift, C++)" value="${esc(a.customEco || '')}" spellcheck="false">` : ''}
         <div class="sublabel">Framework</div>
-        <div class="seg">${frameworksFor(a.kind, a.eco).map(f => `<button class="${a.framework === f ? 'on' : ''}" data-fw="${a.id}" data-v="${f}">${iconHTML(f)}${tl(f)}</button>`).join('')}<button class="customb ${a.framework === 'custom' ? 'on' : ''}" data-fw="${a.id}" data-v="custom"><i class="ico mono custom" style="--mc:#9aa1ac">+</i>Outro</button></div>
-        ${a.framework === 'custom' ? customForm('data-appcustom', a.id, a.custom, 'Nome do framework (ex.: Phoenix)') : ''}</div>`;
+        <div class="seg">${frameworksFor(a.kind, a.eco).map(f => `<button class="${a.framework === f ? 'on' : ''}" data-fw="${a.id}" data-v="${f}">${iconHTML(f)}${tl(f)}</button>`).join('')}<button class="customb ${a.framework === 'custom' ? 'on' : ''}" data-fw="${a.id}" data-v="custom"><i class="ico mono custom" style="--mc:#9aa1ac">+</i>Other</button></div>
+        ${a.framework === 'custom' ? customForm('data-appcustom', a.id, a.custom, 'Framework name (e.g. Phoenix)') : ''}</div>`;
     }
     h += `</div><div class="addrow">${Object.entries(APP_KINDS).map(([k, v]) => `<button data-add="${k}">+ ${v.label}</button>`).join('')}</div>`;
   } else if (sid === 'strategy'){
     h += `<div class="q strat" data-qq="strategy">${Object.entries(STRATEGIES).map(([k, v]) => `<button class="opt ${c.strategy === k ? 'on' : ''}" style="--c:#ebe8e1" data-strat="${k}">${stratIcon(k)}<span><b>${v.label}</b><small>${v.desc}</small></span></button>`).join('')}</div>`;
-    if (model.plan.prs) h += `<div class="issue info">↳ Sempre <b>&nbsp;1 prompt&nbsp;</b>: ${model.plan.prs.length} PR${model.plan.prs.length > 1 ? 's' : ''} descritos dentro dele.</div>`;
+    if (model.plan.prs) h += `<div class="issue info">↳ Always <b>&nbsp;1 prompt&nbsp;</b>, with ${model.plan.prs.length} PR${model.plan.prs.length > 1 ? 's' : ''} described inside it.</div>`;
   }
   const qs = QUESTIONS.filter(q => q.s === sid);
   for (const q of qs){
     if (!applicable(q, c)) continue;
     const ecoTag = q.eco ? iconHTML(q.eco) : '';
-    h += `<div class="q" data-qq="${q.id}"><div class="q-l"><span>${ecoTag}${q.label}${q.multi ? ' <i style="color:var(--dim);font-style:normal">(vários)</i>' : ''}</span><span>${q.id}</span></div>${q.hint ? `<div class="q-h">${q.hint}</div>` : ''}<div class="opts">${availableOpts(q, c).map(o => optHTML(q, o)).join('')}</div>${c[q.id] === 'custom' ? customForm('data-custom', q.id, c.custom[q.id], 'Nome da solução') : ''}</div>`;
+    h += `<div class="q" data-qq="${q.id}"><div class="q-l"><span>${ecoTag}${q.label}${q.multi ? ' <i style="color:var(--dim);font-style:normal">(several)</i>' : ''}</span><span>${q.id}</span></div>${q.hint ? `<div class="q-h">${q.hint}</div>` : ''}<div class="opts">${availableOpts(q, c).map(o => optHTML(q, o)).join('')}</div>${c[q.id] === 'custom' ? customForm('data-custom', q.id, c.custom[q.id], 'Solution name') : ''}</div>`;
   }
-  if (qs.length && !qs.some(q => applicable(q, c))) h += `<div class="issue info">Nada aqui se aplica às aplicações atuais.</div>`;
-  for (const er of model.errs.filter(x => x.s === sid)) h += `<div class="issue bad">⛔ <span>${esc(er.msg)}${er.fix && er.fix.s !== sid ? ` <button data-go="${er.fix.s}" data-gk="${er.fix.k || ''}">resolver →</button>` : ''}</span></div>`;
+  if (qs.length && !qs.some(q => applicable(q, c))) h += `<div class="issue info">Nothing here applies to the current applications.</div>`;
+  for (const er of model.errs.filter(x => x.s === sid)) h += `<div class="issue bad">⛔ <span>${esc(er.msg)}${er.fix && er.fix.s !== sid ? ` <button data-go="${er.fix.s}" data-gk="${er.fix.k || ''}">resolve →</button>` : ''}</span></div>`;
   for (const g of model.an.gaps.filter(x => x.s === sid)) h += `<div class="issue warn">◌ <span><b>${g.label}:</b> ${g.hint}</span></div>`;
   return h;
 }
@@ -155,7 +155,7 @@ function renderRail(){
   const done = SECTIONS.filter(s => sectionStatus(s.id) === 'ok').length;
   document.getElementById('dockRailCount').textContent = `${done}/${SECTIONS.length}`;
   let lastG = null;
-  let html = `<div class="rail-head"><h2>Decisões</h2><span>${done}/${SECTIONS.length} resolvidas</span><button class="iconbtn" data-collapse="rail" title="Ocultar decisões ( [ )"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3L5 8l5 5"/></svg></button></div>`;
+  let html = `<div class="rail-head"><h2>Decisions</h2><span>${done}/${SECTIONS.length} resolved</span><button class="iconbtn" data-collapse="rail" title="Hide decisions ( [ )"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3L5 8l5 5"/></svg></button></div>`;
   SECTIONS.forEach((s, i) => {
     if (s.group !== lastG){ html += `<div class="grp ${s.group === 'glue' ? 'glue' : ''}">${GROUPS[s.group]}</div>`; lastG = s.group; }
     html += `<div class="sec ${ui.open === s.id ? 'open' : ''} ${s.group === 'glue' ? 'glue' : ''}" data-sec="${s.id}">
@@ -178,27 +178,27 @@ function renderDocRail(){
   const focusAttr = ids => `data-focus="${esc(ids.join(' '))}"`;
   const dec = [...d.decisions].sort((a, b) => a.id.localeCompare(b.id)).map(x => `<div class="rq doc"><button class="ditem" ${focusAttr(x.subject.pieces)}>
       <b>${esc(x.question)}</b><span class="dsub">${esc(x.subject.pieces.map(id => { const p = d.pieces.find(q => q.id === id); return p ? pieceLabel(p) : id; }).join(', '))}</span>
-      ${x.condition && ui.decEdit !== x.id ? `<span class="dtext"><i>Volta quando:</i> ${esc(x.condition)}</span>` : ''}</button>${decisionMeta(x, ui.decEdit === x.id)}${ui.decEdit === x.id ? decisionEditor(x, d) : ''}</div>`).join('');
-  const undecided = d.pieces.filter(p => p.status === 'proposed' && !decisionsFor(d, p.id).length).map(p => `<div class="ditem warnbox"><b>${esc(pieceLabel(p))}</b> está proposta sem decisão. <button class="btn sm" data-decopen="${esc(p.id)}">Abrir decisão</button></div>`).join('');
+      ${x.condition && ui.decEdit !== x.id ? `<span class="dtext"><i>Reopen when:</i> ${esc(x.condition)}</span>` : ''}</button>${decisionMeta(x, ui.decEdit === x.id)}${ui.decEdit === x.id ? decisionEditor(x, d) : ''}</div>`).join('');
+  const undecided = d.pieces.filter(p => p.status === 'proposed' && !decisionsFor(d, p.id).length).map(p => `<div class="ditem warnbox"><b>${esc(pieceLabel(p))}</b> is proposed without a decision. <button class="btn sm" data-decopen="${esc(p.id)}">Open a decision</button></div>`).join('');
   const active = new Set(d.pieces.filter(p => ev.pieces[p.id].active).map(p => p.id));
-  const propose = ui.proposal ? proposalForm(d, active, ui.proposal) : '<button class="btn ghost addbtn" data-propopen="1">+ Propor uma peça</button>';
+  const propose = ui.proposal ? proposalForm(d, active, ui.proposal) : '<button class="btn ghost addbtn" data-propopen="1">+ Propose a piece</button>';
   const order = {must:0, should:1, could:2};
   const reqs = [...d.requirements].sort((a, b) => order[a.priority] - order[b.priority] || a.id.localeCompare(b.id)).map(r => {
     const st = ev.requirements[r.id];
-    return `<div class="rq doc"><button class="ditem" ${focusAttr(['req:' + r.id, ...st.by])}><span class="dot ${st.met ? 'ok' : r.priority === 'must' ? 'bad' : 'warn'}"></span><b>${esc(r.text)}</b>${r.source === 'free' ? '' : ' <i class="muted">catálogo</i>'}</button>${r.source === 'free' ? `<button class="x" data-rmdocreq="${esc(r.id)}" title="Remover requisito" aria-label="Remover requisito">✕</button>` : ''}${requirementBlock(r)}</div>`;
+    return `<div class="rq doc"><button class="ditem" ${focusAttr(['req:' + r.id, ...st.by])}><span class="dot ${st.met ? 'ok' : r.priority === 'must' ? 'bad' : 'warn'}"></span><b>${esc(r.text)}</b>${r.source === 'free' ? '' : ' <i class="muted">catalog</i>'}</button>${r.source === 'free' ? `<button class="x" data-rmdocreq="${esc(r.id)}" title="Remove requirement" aria-label="Remove requirement">✕</button>` : ''}${requirementBlock(r)}</div>`;
   }).join('');
   const flows = [...d.flows].sort((a, b) => a.id.localeCompare(b.id)).map(f => `<button class="ditem" ${focusAttr([...new Set(f.steps.map(x => x.piece))])}><b>${esc(f.title)}</b>
-      <ol>${f.steps.map(x => { const p = d.pieces.find(q => q.id === x.piece); return `<li>${esc(p ? pieceLabel(p) : x.piece)}${x.side ? ` <i>(${x.side === 'client' ? 'navegador' : 'servidor'})</i>` : ''}</li>`; }).join('')}</ol></button>`).join('');
-  rail.innerHTML = `<div class="rail-head"><h2>Documento</h2><span>${d.project.mode === 'existing' ? 'sistema existente' : 'projeto novo'}</span><button class="iconbtn" data-collapse="rail" title="Ocultar ( [ )"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3L5 8l5 5"/></svg></button></div>
+      <ol>${f.steps.map(x => { const p = d.pieces.find(q => q.id === x.piece); return `<li>${esc(p ? pieceLabel(p) : x.piece)}${x.side ? ` <i>(${x.side === 'client' ? 'browser' : 'server'})</i>` : ''}</li>`; }).join('')}</ol></button>`).join('');
+  rail.innerHTML = `<div class="rail-head"><h2>Document</h2><span>${d.project.mode === 'existing' ? 'existing system' : 'new project'}</span><button class="iconbtn" data-collapse="rail" title="Hide ( [ )"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3L5 8l5 5"/></svg></button></div>
     <div class="docrail">
       <div class="dcard"><h3>${esc(d.project.name)}</h3>${d.project.description ? `<p>${esc(d.project.description)}</p>` : ''}
-        <p class="muted">${d.project.mode === 'existing' ? 'As peças existentes são contexto. O prompt cobre só o que muda: peças adotadas, peças a remover e conexões novas.' : 'Projeto novo: tudo o que está decidido entra no prompt.'}</p>
-        <div class="dact"><button class="btn" data-act="to-form">Voltar ao formulário</button><button class="btn ghost" data-act="export-doc">Baixar architecture.json</button></div></div>
-      <h4>Decisões <span>${d.decisions.length}</span></h4>${undecided}${dec || '<p class="muted">Nenhuma decisão registrada.</p>'}${propose}
-      <h4>Requisitos <span>${d.requirements.filter(r => ev.requirements[r.id].met).length}/${d.requirements.length} atendidos</span></h4>${reqs || '<p class="muted">Nenhum requisito declarado.</p>'}
-      <div class="addreq"><input class="field sm" data-newreq placeholder="Novo requisito (ex.: exportar o roteiro em PDF)"><button class="btn" data-addreq="1">Adicionar</button></div>
-      ${flows ? `<h4>Fluxos <span>${d.flows.length}</span></h4>${flows}` : ''}
-      <p class="note">Requisitos se editam aqui e ficam salvos neste navegador; baixe o architecture.json para levar ao repositório. Peças existentes e conexões ainda se editam no arquivo.</p>
+        <p class="muted">${d.project.mode === 'existing' ? 'Existing pieces are context. The prompt covers only what changes: adopted pieces, pieces being removed and new connections.' : 'New project: everything decided goes into the prompt.'}</p>
+        <div class="dact"><button class="btn" data-act="to-form">Back to the form</button><button class="btn ghost" data-act="export-doc">Download architecture.json</button></div></div>
+      <h4>Decisions <span>${d.decisions.length}</span></h4>${undecided}${dec || '<p class="muted">No decision recorded.</p>'}${propose}
+      <h4>Requirements <span>${d.requirements.filter(r => ev.requirements[r.id].met).length}/${d.requirements.length} met</span></h4>${reqs || '<p class="muted">No requirement declared.</p>'}
+      <div class="addreq"><input class="field sm" data-newreq placeholder="New requirement (e.g. export the itinerary as PDF)"><button class="btn" data-addreq="1">Add</button></div>
+      ${flows ? `<h4>Flows <span>${d.flows.length}</span></h4>${flows}` : ''}
+      <p class="note">Requirements and decisions are edited here and saved in this browser; download architecture.json to take it to the repository. Existing pieces and connections are still edited in the file.</p>
     </div>`;
 }
 function addCustomRequirement(){
@@ -348,7 +348,7 @@ function graphNodes(){
   for (const r of model.an.reqs) N.push({id:'req:'+r.r.id, kind:'req', cat:'req', label:r.r.label, w:RW, h:RH, ok:!!r.sat, r:r.r});
   for (const f of model.an.free) N.push({id:'req:free:'+f.id, kind:'req', cat:'req', label:f.text, w:RW, h:RH, ok:'free', free:f});
   for (const u of model.units) N.push({id:u.id, kind:'unit', cat:u.cat, label:u.label, sub:u.sub, w:NW, h:NH, u, err:errRefs.has(u.id), icon:u.icon || u.tech, custom:u.custom});
-  for (const g of model.an.gaps) N.push({id:g.id, kind:'gap', cat:'gap', band:g.band, label:g.label, sub:'decisão pendente', w:NW, h:NH, g});
+  for (const g of model.an.gaps) N.push({id:g.id, kind:'gap', cat:'gap', band:g.band, label:g.label, sub:'pending decision', w:NW, h:NH, g});
   return N;
 }
 function graphEdges(lens){
@@ -405,7 +405,7 @@ function paintNode(g, n){
   if (n.kind === 'unit') body.setAttribute('stroke', color + '55'); else body.removeAttribute('stroke');
   Object.entries({x:-n.w/2, y:-n.h/2 + 10, width:3, height:n.h - 20, rx:1.5, fill:color}).forEach(([k, v]) => acc.setAttribute(k, v));
   kick.setAttribute('x', -n.w/2 + 14); kick.setAttribute('y', -n.h/2 + 17);
-  kick.textContent = n.kind === 'gap' ? '◌ pendente' : n.cat === 'app' ? `${APP_KINDS[n.u.kind].label} · ${n.u.eco === 'other' ? 'outra' : ECOSYSTEMS[n.u.eco].label}` : n.custom ? `${CATEGORIES[n.cat].label} · próprio` : CATEGORIES[n.cat].label;
+  kick.textContent = n.kind === 'gap' ? '◌ pending' : n.cat === 'app' ? `${APP_KINDS[n.u.kind].label} · ${n.u.eco === 'other' ? 'other' : ECOSYSTEMS[n.u.eco].label}` : n.custom ? `${CATEGORIES[n.cat].label} · custom` : CATEGORIES[n.cat].label;
   ttl.setAttribute('x', -n.w/2 + 14); ttl.setAttribute('y', 5); ttl.textContent = trunc(n.label, 21);
   sub.setAttribute('x', -n.w/2 + 14); sub.setAttribute('y', n.h/2 - 10); sub.textContent = n.sub ? trunc(n.sub, 26) : '';
 }
@@ -445,7 +445,7 @@ function renderFlowbar(){
   const fb = document.getElementById('flowbar');
   const ids = new Set(model.flows.map(f => f.id));
   if (!ids.has(ui.flow)) ui.flow = model.flows[0] ? model.flows[0].id : 'request';
-  fb.innerHTML = Object.entries(FLOW_META).map(([id, m]) => `<button data-flow="${id}" class="${ui.flow === id ? 'on' : ''}" ${ids.has(id) ? '' : 'disabled title="Não se aplica a esta arquitetura"'}>${m.label}</button>`).join('');
+  fb.innerHTML = Object.entries(FLOW_META).map(([id, m]) => `<button data-flow="${id}" class="${ui.flow === id ? 'on' : ''}" ${ids.has(id) ? '' : 'disabled title="Does not apply to this architecture"'}>${m.label}</button>`).join('');
 }
 document.getElementById('flowbar').addEventListener('click', ev => {
   const b = ev.target.closest('button[data-flow]'); if (!b || b.disabled) return;
@@ -497,7 +497,7 @@ function renderSystem(){
   gGuide.innerHTML = B.bands.map((b, i) => b.platform
       ? `<rect class="pframe${b.state === 'removing' ? ' removing' : ''}" x="${b.left}" y="${b.top + 8}" width="${b.right - b.left}" height="${b.bottom - b.top - 8}" rx="16"/><text class="plabel" x="${b.left + 14}" y="${b.y}">${esc(b.label)}</text>`
       : `${i && !B.bands[i-1].platform ? `<line x1="${B.left}" x2="${B.right}" y1="${B.bands[i-1].sep}" y2="${B.bands[i-1].sep}"/>` : ''}<text x="${B.left}" y="${b.y}">${esc(b.label)}</text>`).join('') +
-    (B.sideCount ? `<text x="${B.side}" y="${B.sideTop}">Entrega & ferramentas</text><line x1="${B.side - 35}" x2="${B.side - 35}" y1="${B.sideTop - 10}" y2="${B.sideBottom}"/>` : '');
+    (B.sideCount ? `<text x="${B.side}" y="${B.sideTop}">Delivery & tooling</text><line x1="${B.side - 35}" x2="${B.side - 35}" y1="${B.sideTop - 10}" y2="${B.sideBottom}"/>` : '');
   gNode.replaceChildren(); sysNodeEls.clear();
   for (const n of G.nodes){
     const el = buildNodeEl(); paintPiece(el, n);
@@ -523,7 +523,7 @@ function syncLensButtons(){
   document.querySelectorAll('#lens button').forEach(b => {
     b.classList.toggle('on', b.dataset.lens === ui.lens);
     const off = source === 'document' && b.dataset.lens !== 'system';
-    b.disabled = off; b.title = off ? 'Disponível no formulário' : '';
+    b.disabled = off; b.title = off ? 'Available in the form' : '';
   });
 }
 function sysNeighbors(id){
@@ -538,25 +538,25 @@ function sysTip(id){
   if (id.startsWith('req:')){
     const r = d.requirements.find(x => 'req:' + x.id === id); if (!r) return '';
     const st = ev.requirements[r.id];
-    return `<div class="k" style="color:var(--req)">Requisito ${PRIORITY_PT[r.priority]}</div><h5>${esc(r.text)}</h5>
-      ${r.acceptance ? `<p><i>Critério:</i> ${esc(r.acceptance)}</p>` : ''}
-      <p>${st.met ? 'Atendido por: ' + st.by.map(x => esc(name(x))).join(', ') : `Não atendido${st.missing.length ? ': falta ' + st.missing.map(c => `<code>${esc(c)}</code>`).join(', ') : ''}${st.missingPieces.length ? ' · peças fora: ' + st.missingPieces.map(x => esc(name(x))).join(', ') : ''}`}</p>${issuesOf(r.id)}`;
+    return `<div class="k" style="color:var(--req)">${PRIORITY_LABEL[r.priority]} requirement</div><h5>${esc(r.text)}</h5>
+      ${r.acceptance ? `<p><i>Criterion:</i> ${esc(r.acceptance)}</p>` : ''}
+      <p>${st.met ? 'Met by: ' + st.by.map(x => esc(name(x))).join(', ') : `Not met${st.missing.length ? ': missing ' + st.missing.map(c => `<code>${esc(c)}</code>`).join(', ') : ''}${st.missingPieces.length ? ' · pieces not in the system: ' + st.missingPieces.map(x => esc(name(x))).join(', ') : ''}`}</p>${issuesOf(r.id)}`;
   }
   const n = sysGraph && sysGraph.nodes.find(x => x.id === id); if (!n) return '';
   const p = n.p, st = ev.pieces[p.id], dec = decisionsFor(d, p.id)[0];
-  const conns = d.connections.filter(c => c.from === p.id || c.to === p.id).map(c => `<li>${c.from === p.id ? '→' : '←'} ${esc(name(c.from === p.id ? c.to : c.from))} <code>${c.kind}</code>${c.side ? ` <i>${c.side === 'client' ? 'navegador' : 'servidor'}</i>` : ''}${c.label ? ` · ${esc(c.label)}` : ''}${c.status !== 'existing' ? ` <i>(${c.status === 'proposed' ? 'proposta' : 'a remover'})</i>` : ''}</li>`).slice(0, 7).join('');
-  const caps = claimedCapabilities(p).map(c => `<code class="${st.capabilities.includes(c) ? '' : 'nocap'}" title="${st.capabilities.includes(c) ? 'conta' : 'não conta: algo que ela exige falta'}">${esc(c)}</code>`).join(' ');
+  const conns = d.connections.filter(c => c.from === p.id || c.to === p.id).map(c => `<li>${c.from === p.id ? '→' : '←'} ${esc(name(c.from === p.id ? c.to : c.from))} <code>${c.kind}</code>${c.side ? ` <i>${c.side === 'client' ? 'browser' : 'server'}</i>` : ''}${c.label ? ` · ${esc(c.label)}` : ''}${c.status !== 'existing' ? ` <i>(${c.status === 'proposed' ? 'proposed' : 'being removed'})</i>` : ''}</li>`).slice(0, 7).join('');
+  const caps = claimedCapabilities(p).map(c => `<code class="${st.capabilities.includes(c) ? '' : 'nocap'}" title="${st.capabilities.includes(c) ? 'counts' : 'does not count: something it requires is missing'}">${esc(c)}</code>`).join(' ');
   const serves = d.requirements.filter(r => ev.requirements[r.id].by.includes(p.id)).map(r => esc(r.text));
   const cmp = compare(d, [p.id]);
   const what = st.active
-    ? (cmp.requirementsGained.length ? `<p><b>Sem ela, cai:</b> ${cmp.requirementsGained.map(r => esc(d.requirements.find(x => x.id === r).text)).join('; ')}</p>` : '<p><b>Sem ela:</b> nenhum requisito cai.</p>')
-    : (cmp.requirementsGained.length ? `<p><b>Com ela, passa a atender:</b> ${cmp.requirementsGained.map(r => esc(d.requirements.find(x => x.id === r).text)).join('; ')}</p>` : '');
-  const along = cmp.bringsAlong.length ? `<dt>depende de</dt><dd>${cmp.bringsAlong.map(x => esc(name(x))).join(', ')}</dd>` : '';
+    ? (cmp.requirementsGained.length ? `<p><b>Without it, these fall:</b> ${cmp.requirementsGained.map(r => esc(d.requirements.find(x => x.id === r).text)).join('; ')}</p>` : '<p><b>Without it:</b> no requirement falls.</p>')
+    : (cmp.requirementsGained.length ? `<p><b>With it, these become met:</b> ${cmp.requirementsGained.map(r => esc(d.requirements.find(x => x.id === r).text)).join('; ')}</p>` : '');
+  const along = cmp.bringsAlong.length ? `<dt>depends on</dt><dd>${cmp.bringsAlong.map(x => esc(name(x))).join(', ')}</dd>` : '';
   return `<div class="k" style="color:${CATEGORIES[n.cat].color}">${esc(n.kindLabel)} · ${esc(n.stateLabel)}</div><h5>${p.tech === 'custom' ? '' : iconHTML(p.tech)}${esc(n.label)}</h5><dl>
-      <dt>tecnologia</dt><dd>${esc(p.tech === 'custom' ? (p.custom && p.custom.name ? p.custom.name + ' (própria)' : 'sem nome') : n.sub)}</dd>
-      ${caps ? `<dt>oferece</dt><dd>${caps}</dd>` : ''}${along}
-      ${dec ? `<dt>decisão</dt><dd>${OUTCOME_PT[dec.outcome]}${dec.reason ? ' · ' + esc(dec.reason) : ''}${dec.condition ? ` · <i>volta quando:</i> ${esc(dec.condition)}` : ''}</dd>` : ''}
-    </dl>${conns ? `<ul class="tconn">${conns}</ul>` : ''}${serves.length ? `<p>Atende: ${serves.join('; ')}</p>` : ''}${what}${issuesOf(p.id)}${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}`;
+      <dt>technology</dt><dd>${esc(p.tech === 'custom' ? (p.custom && p.custom.name ? p.custom.name + ' (custom)' : 'unnamed') : n.sub)}</dd>
+      ${caps ? `<dt>provides</dt><dd>${caps}</dd>` : ''}${along}
+      ${dec ? `<dt>decision</dt><dd>${OUTCOME_LABEL[dec.outcome]}${dec.reason ? ' · ' + esc(dec.reason) : ''}${dec.condition ? ` · <i>reopen when:</i> ${esc(dec.condition)}` : ''}</dd>` : ''}
+    </dl>${conns ? `<ul class="tconn">${conns}</ul>` : ''}${serves.length ? `<p>Serves: ${serves.join('; ')}</p>` : ''}${what}${issuesOf(p.id)}${p.notes ? `<p class="muted">${esc(p.notes)}</p>` : ''}`;
 }
 function bindSystemEvents(){
   gS.addEventListener('mouseover', ev => {
@@ -629,11 +629,11 @@ function renderCanvas(){
     if (fresh){ fr.setAttribute('x', b.x); fr.setAttribute('y', b.y); fr.setAttribute('width', b.w); fr.setAttribute('height', b.h); }
     fr.setAttribute('stroke', color + '88');
     const single = model.plan.prs.length === 1;
-    num.setAttribute('x', b.x + 14); num.setAttribute('y', b.y + 22); num.setAttribute('fill', color); num.textContent = single ? 'PR ÚNICO' : `PR ${b.p.n}`;
+    num.setAttribute('x', b.x + 14); num.setAttribute('y', b.y + 22); num.setAttribute('fill', color); num.textContent = single ? 'SINGLE PR' : `PR ${b.p.n}`;
     const nw = (single ? 8 : String(b.p.n).length + 3) * 7.2 + 22;
     ttl.setAttribute('x', b.x + nw); ttl.setAttribute('y', b.y + 22); ttl.textContent = trunc(b.p.title, Math.floor((b.w - nw - 10)/7));
     meta.setAttribute('x', b.x + 14); meta.setAttribute('y', b.y + 37);
-    meta.textContent = b.p.direct.length ? '↳ depois de ' + b.p.direct.map(d => 'PR ' + model.plan.pById.get(d).n).join(', ') : (single ? `${b.p.units.length} etapas, em ordem` : '● ponto de partida');
+    meta.textContent = b.p.direct.length ? '↳ after ' + b.p.direct.map(d => 'PR ' + model.plan.pById.get(d).n).join(', ') : (single ? `${b.p.units.length} stages, in order` : '● starting point');
     el.style.transitionDelay = fresh ? '.25s' : '0s';
     requestAnimationFrame(() => { el.style.opacity = 1; });
   }
@@ -647,7 +647,7 @@ function renderCanvas(){
   if (lens === 'arch'){
     const G = A.guides;
     gA.innerHTML = G.bands.map((b, i) => `${b.glue ? `<rect class="glueband" x="${G.left - 50}" y="${b.top}" width="${G.right - G.left + 100}" height="${b.bottom - b.top}" rx="16"/>` : ''}${i && !b.glue && !G.bands[i-1].glue ? `<line x1="${G.left}" x2="${G.right}" y1="${G.bands[i-1].sep}" y2="${G.bands[i-1].sep}"/>` : ''}<text class="${b.glue ? 'glue' : ''}" x="${G.left}" y="${b.y}">${b.label}</text>`).join('') +
-      (G.sideCount ? `<text x="${G.side}" y="${G.sideTop}">Qualidade & entrega</text><line x1="${G.side - 35}" x2="${G.side - 35}" y1="${G.sideTop - 10}" y2="${G.sideBottom}"/>` : '');
+      (G.sideCount ? `<text x="${G.side}" y="${G.sideTop}">Quality & delivery</text><line x1="${G.side - 35}" x2="${G.side - 35}" y1="${G.sideTop - 10}" y2="${G.sideBottom}"/>` : '');
   }
   if (lens === 'plan') gP.innerHTML = L.rows.filter(r => r.label).map(r => `<text x="${r.labelOnly ? r.left : L.minLeft - 24}" y="${r.labelOnly ? r.y : r.y + 22}" ${r.labelOnly ? '' : 'text-anchor="end"'} ${r.gap ? 'style="fill:#a08a4f"' : ''}>${r.label}</text>`).join('');
   gA.style.opacity = lens === 'arch' ? 1 : 0; gP.style.opacity = lens === 'plan' ? 1 : 0;
@@ -705,7 +705,7 @@ function renderFlow(flow){
     h += `<rect class="fcard ${s.async ? 'async' : ''}" x="0" y="${s.y}" width="${FW}" height="${s.h}" rx="12"/>`;
     h += `<text class="fk" x="16" y="${s.y + 22}">${esc(s.kicker)}</text><text class="ft" x="16" y="${s.y + 41}">${esc(trunc(s.label, 17))}</text><text class="fs" x="16" y="${s.y + 57}">${esc(trunc(s.sub || '', 25))}</text>`;
     if (s.icon) h += iconSVG(s.icon, FHEAD - 34, s.y + 12, 16);
-    if (!s.chips.length) h += `<text class="fempty" x="${FHEAD}" y="${s.y + 37}">— apenas repassa</text>`;
+    if (!s.chips.length) h += `<text class="fempty" x="${FHEAD}" y="${s.y + 37}">— passes through</text>`;
     for (const ch of s.chips){
       const K = KIND[ch.kind];
       h += `<g class="fchip" data-ref="${ch.ref}" data-detail="${esc(ch.detail)}" data-label="${esc(ch.label)}"><rect x="${ch.x}" y="${s.y + ch.y}" width="${ch.w}" height="26" rx="7" stroke="${K.color}55"/><text class="ic" x="${ch.x + 10}" y="${s.y + ch.y + 17}" fill="${K.color}">${K.glyph}</text><text x="${ch.x + 24}" y="${s.y + ch.y + 17}">${esc(ch.label)}</text></g>`;
@@ -735,17 +735,17 @@ function renderHud(lens){
   const m = model;
   let items = '';
   if (lens === 'system'){
-    document.getElementById('hud').innerHTML = [['','existente / decidida'],['st-adopted','adotada'],['st-pending','em decisão'],['st-deferred','adiada'],['st-removing','a remover']]
-      .map(([c, l]) => `<span><i class="sw ${c}"></i>${l}</span>`).join('') + '<span><i class="ln" style="background:#5b6372"></i>conexão</span><span><i class="ln" style="background:#ff7eb6"></i>tempo real</span><span><i class="ln" style="background:#e9dfc6"></i>atende requisito</span>';
+    document.getElementById('hud').innerHTML = [['','existing / decided'],['st-adopted','adopted'],['st-pending','being decided'],['st-deferred','deferred'],['st-removing','being removed']]
+      .map(([c, l]) => `<span><i class="sw ${c}"></i>${l}</span>`).join('') + '<span><i class="ln" style="background:#5b6372"></i>connection</span><span><i class="ln" style="background:#ff7eb6"></i>real time</span><span><i class="ln" style="background:#e9dfc6"></i>meets a requirement</span>';
     document.getElementById('exclusions').innerHTML = '';
     return;
   }
-  if (lens === 'arch') items = [['req','Requisito'],['app','Aplicação'],['runtime','A liga'],['data','Dados & acesso'],['integ','Integração'],['found','Fundação'],['qual','Qualidade'],['deliv','Entrega']].map(([k, l]) => `<span><i style="background:${CATEGORIES[k].color}"></i>${l}</span>`).join('') + `<span><i class="dash"></i>Pendente</span>`;
-  else if (lens === 'flow') items = `<span><i class="ln" style="background:#7aa7ff"></i>fluxo</span><span><i class="ln" style="background:#5fd38d"></i>resposta antecipada</span><span><i class="ln" style="background:#ff6b6b"></i>rejeição</span>` +
-    Object.entries({cache:'cache',auth:'identidade',guard:'proteção',err:'erros'}).map(([k, l]) => `<span><b style="color:${KIND[k].color};font-family:var(--mono)">${KIND[k].glyph}</b>${l}</span>`).join('');
-  else if (m.plan.prs) items = `<span>${STRATEGIES[config.strategy].label}</span><span style="color:var(--text)">${m.plan.prs.length} PR${m.plan.prs.length > 1 ? 's' : ''}</span><span>${m.units.length} unidades</span><span>${Math.max(...m.plan.prs.map(p => p.level))+1} etapa(s)</span><span style="color:var(--ok)">→ 1 prompt</span>`;
+  if (lens === 'arch') items = [['req','Requirement'],['app','Application'],['runtime','The glue'],['data','Data & access'],['integ','Integration'],['found','Foundation'],['qual','Quality'],['deliv','Delivery']].map(([k, l]) => `<span><i style="background:${CATEGORIES[k].color}"></i>${l}</span>`).join('') + `<span><i class="dash"></i>Unresolved</span>`;
+  else if (lens === 'flow') items = `<span><i class="ln" style="background:#7aa7ff"></i>flow</span><span><i class="ln" style="background:#5fd38d"></i>early answer</span><span><i class="ln" style="background:#ff6b6b"></i>rejection</span>` +
+    Object.entries({cache:'cache',auth:'identity',guard:'protection',err:'errors'}).map(([k, l]) => `<span><b style="color:${KIND[k].color};font-family:var(--mono)">${KIND[k].glyph}</b>${l}</span>`).join('');
+  else if (m.plan.prs) items = `<span>${STRATEGIES[config.strategy].label}</span><span style="color:var(--text)">${m.plan.prs.length} PR${m.plan.prs.length > 1 ? 's' : ''}</span><span>${m.units.length} units</span><span>${Math.max(...m.plan.prs.map(p => p.level))+1} stage(s)</span><span style="color:var(--ok)">→ 1 prompt</span>`;
   document.getElementById('hud').innerHTML = items;
-  document.getElementById('exclusions').innerHTML = m.an.ex.length ? `<h4>Excluído explicitamente</h4><div>${m.an.ex.map(x => `<span>${x.label}</span>`).join('')}</div>` : '';
+  document.getElementById('exclusions').innerHTML = m.an.ex.length ? `<h4>Explicitly excluded</h4><div>${m.an.ex.map(x => `<span>${x.label}</span>`).join('')}</div>` : '';
 }
 
 /* ---------- hover / cross-highlighting ---------- */
@@ -786,22 +786,22 @@ function tipFor(id){
     const deps = (m.plan.unitDirect.get(u.id) || []).map(d => m.units.find(x => x.id === d).label);
     const users = m.units.filter(x => (m.plan.unitDirect.get(x.id) || []).includes(u.id)).map(x => x.label);
     const why = m.an.reqs.filter(r => r.sat && r.sat.includes(u.id)).map(r => r.r.label);
-    return `<div class="k" style="color:${CATEGORIES[u.cat].color}">${u.cat === 'app' ? APP_KINDS[u.kind].label : CATEGORIES[u.cat].label}${u.custom ? ' · solução própria' : ''}</div><h5>${iconHTML(u.icon || u.tech)}${esc(u.label)}</h5><dl>
-      <dt>escolha</dt><dd>${esc(u.sub || tl(u.tech))}</dd>
-      ${u.app ? `<dt>linguagem</dt><dd>${esc(appEcoLabel(u.app))}</dd>` : ''}
-      ${u.app && u.app.port ? `<dt>caminho</dt><dd>${esc(u.app.path)} · :${u.app.port}</dd>` : ''}
-      <dt>depende de</dt><dd>${deps.length ? deps.map(esc).join(', ') : '—'}</dd>
-      ${users.length ? `<dt>usado por</dt><dd>${users.map(esc).join(', ')}</dd>` : ''}
-      ${pr ? `<dt>entrega</dt><dd>${m.plan.prs.length === 1 ? 'PR único' : 'PR '+pr.n+' · '+esc(pr.title)}</dd>` : ''}
-      ${u.skill ? `<dt>skill</dt><dd>${u.skill} (opcional)</dd>` : ''}</dl>
-      ${why.length ? `<p>Atende: ${why.map(esc).join('; ')}</p>` : ''}<div class="hint">clique para editar a decisão</div>`;
+    return `<div class="k" style="color:${CATEGORIES[u.cat].color}">${u.cat === 'app' ? APP_KINDS[u.kind].label : CATEGORIES[u.cat].label}${u.custom ? ' · custom solution' : ''}</div><h5>${iconHTML(u.icon || u.tech)}${esc(u.label)}</h5><dl>
+      <dt>choice</dt><dd>${esc(u.sub || tl(u.tech))}</dd>
+      ${u.app ? `<dt>language</dt><dd>${esc(appEcoLabel(u.app))}</dd>` : ''}
+      ${u.app && u.app.port ? `<dt>path</dt><dd>${esc(u.app.path)} · :${u.app.port}</dd>` : ''}
+      <dt>depends on</dt><dd>${deps.length ? deps.map(esc).join(', ') : '—'}</dd>
+      ${users.length ? `<dt>used by</dt><dd>${users.map(esc).join(', ')}</dd>` : ''}
+      ${pr ? `<dt>delivery</dt><dd>${m.plan.prs.length === 1 ? 'Single PR' : 'PR '+pr.n+' · '+esc(pr.title)}</dd>` : ''}
+      ${u.skill ? `<dt>skill</dt><dd>${u.skill} (optional)</dd>` : ''}</dl>
+      ${why.length ? `<p>Serves: ${why.map(esc).join('; ')}</p>` : ''}<div class="hint">click to edit the decision</div>`;
   }
   const g = m.an.gaps.find(x => x.id === id);
-  if (g) return `<div class="k" style="color:var(--gap)">Decisão pendente</div><h5>${g.label}</h5><p>${g.hint}</p><p>No prompt: listada em <i>Unresolved decisions</i>; o agente não escolhe por você.</p><div class="hint">clique para resolver</div>`;
+  if (g) return `<div class="k" style="color:var(--gap)">Pending decision</div><h5>${g.label}</h5><p>${g.hint}</p><p>In the prompt: listed under <i>Unresolved decisions</i>; the agent does not choose for you.</p><div class="hint">click to resolve</div>`;
   const r = m.an.reqs.find(x => 'req:'+x.r.id === id);
-  if (r) return `<div class="k" style="color:var(--req)">Requisito de negócio</div><h5>${r.r.label}</h5><p>${r.sat ? 'Atendido por: ' + r.sat.map(s => esc(m.units.find(u => u.id === s).label)).join(', ') : 'Nada escolhido o atende ainda.'}</p>`;
+  if (r) return `<div class="k" style="color:var(--req)">Business requirement</div><h5>${r.r.label}</h5><p>${r.sat ? 'Met by: ' + r.sat.map(s => esc(m.units.find(u => u.id === s).label)).join(', ') : 'Nothing selected meets it yet.'}</p>`;
   const f = m.an.free.find(x => 'req:free:'+x.id === id);
-  if (f) return `<div class="k" style="color:var(--app)">Requisito livre</div><h5>${esc(f.text)}</h5><p>Entra no prompt como contexto: a arquitetura precisa ser compatível com ele, mas ele não vira uma decisão do mapa.</p>`;
+  if (f) return `<div class="k" style="color:var(--app)">Free-text requirement</div><h5>${esc(f.text)}</h5><p>Goes into the prompt as context: the architecture must stay compatible with it, but it does not become a decision on the map.</p>`;
   return '';
 }
 const moveTip = ev => { tip.style.left = Math.min(ev.clientX + 16, innerWidth - 315) + 'px'; tip.style.top = Math.min(ev.clientY + 16, innerHeight - tip.offsetHeight - 10) + 'px'; };
@@ -827,7 +827,7 @@ gF.addEventListener('mouseover', ev => {
   const refs = el.dataset.ref.split(' '), u = model.units.find(x => x.id === refs[0]);
   setFocus(refs); highlightPrompt(null, refs);
   if (el.classList.contains('fchip')){
-    tip.innerHTML = `<div class="k" style="color:${u ? CATEGORIES[u.cat].color : 'var(--gap)'}">${u ? `${CATEGORIES[u.cat].label} · ${esc(u.label)}` : 'Decisão pendente'}</div><h5>${el.dataset.label}</h5><p style="font-family:var(--mono);font-size:11px;color:#c9ced8">${el.dataset.detail}</p><div class="hint">clique para editar a decisão</div>`;
+    tip.innerHTML = `<div class="k" style="color:${u ? CATEGORIES[u.cat].color : 'var(--gap)'}">${u ? `${CATEGORIES[u.cat].label} · ${esc(u.label)}` : 'Pending decision'}</div><h5>${el.dataset.label}</h5><p style="font-family:var(--mono);font-size:11px;color:#c9ced8">${el.dataset.detail}</p><div class="hint">click to edit the decision</div>`;
     tip.classList.add('on');
   }
 });
@@ -862,8 +862,8 @@ function renderPrompt(){
     const items = legacyErrs
       ? legacyErrs.map(er => `<button data-go="${(er.fix || {}).s || er.s}" data-gk="${(er.fix || {}).k || ''}">→ ${esc(er.msg)}</button>`)
       : plan.blockers.map(i => `<button data-ref="${esc(i.refs[0])}">→ ${esc(describeIssue(i, plan.doc))}</button>`);
-    promptBody.innerHTML = `<div class="blocked"><h3>O prompt espera ${items.length} correç${items.length > 1 ? 'ões' : 'ão'}</h3>${legacyErrs ? 'Uma configuração inválida não gera prompt.' : 'A arquitetura ainda não fecha: nada é gerado enquanto houver bloqueio.'} Resolva:${items.join('')}</div>`;
-    meta.innerHTML = `<span style="color:var(--err)">${legacyErrs ? 'bloqueado pela validação' : 'bloqueado pelas regras da arquitetura'}</span>`;
+    promptBody.innerHTML = `<div class="blocked"><h3>The prompt is waiting on ${items.length} fix${items.length > 1 ? 'es' : ''}</h3>${legacyErrs ? 'An invalid configuration produces no prompt.' : 'The architecture does not hold yet: nothing is generated while something blocks.'} Resolve:${items.join('')}</div>`;
+    meta.innerHTML = `<span style="color:var(--err)">${legacyErrs ? 'blocked by validation' : 'blocked by the architecture rules'}</span>`;
     document.getElementById('oneBadge').style.opacity = .3;
     return;
   }
@@ -875,7 +875,7 @@ function renderPrompt(){
   }).join('');
   const md = promptText();
   const prs = source === 'document' ? blocks.filter(b => b.text.startsWith('### PR ')).length : m.plan.prs.length;
-  meta.innerHTML = `<span><b>${prs}</b> PR${prs === 1 ? '' : 's'} dentro</span><span><b>${md.split('\n').length}</b> linhas</span><span>~<b>${Math.round(md.length/4).toLocaleString('pt-BR')}</b> tokens</span><span>#${source === 'document' ? documentFingerprint(plan.doc) : fingerprint(config)}</span>`;
+  meta.innerHTML = `<span><b>${prs}</b> PR${prs === 1 ? '' : 's'} inside</span><span><b>${md.split('\n').length}</b> lines</span><span>~<b>${Math.round(md.length/4).toLocaleString('en-US')}</b> tokens</span><span>#${source === 'document' ? documentFingerprint(plan.doc) : fingerprint(config)}</span>`;
 }
 promptBody.addEventListener('mouseover', ev => { const b = ev.target.closest('.pb[data-refs]'); if (b) setFocus(b.dataset.refs.split(' ')); });
 promptBody.addEventListener('mouseout', ev => { if (!ev.relatedTarget || !ev.relatedTarget.closest || !ev.relatedTarget.closest('.pb[data-refs]')) setFocus(null); });
@@ -891,20 +891,20 @@ function renderIssues(){
   const kept = source === 'form' ? Object.entries(config.decisions || {}) : [];
   if (!list.length && !kept.length){ el.innerHTML = ''; return; }
   const count = l => list.filter(i => i.level === l).length;
-  const label = [['block','bloqueio'],['warn','aviso'],['info','nota']].filter(([l]) => count(l)).map(([l, w]) => `<span class="${l}">${count(l)} ${w}${count(l) > 1 ? 's' : ''}</span>`).join(' · ') || 'nada pendente';
+  const label = [['block','block'],['warn','warning'],['info','note']].filter(([l]) => count(l)).map(([l, w]) => `<span class="${l}">${count(l)} ${w}${count(l) > 1 ? 's' : ''}</span>`).join(' · ') || 'nothing pending';
   const name = id => { const p = plan.doc.pieces.find(x => x.id === id); return p ? pieceLabel(p) : id; };
   const item = i => {
     const canJustify = source === 'form' && i.code === 'piece.unjustified';
     const open = canJustify && ui.justify === i.refs[0];
-    return `<li class="${i.level}" data-ref="${esc(i.refs[0])}">${esc(describeIssue(i, plan.doc))}${canJustify && !open ? ` <button class="linkbtn" data-justify="${esc(i.refs[0])}">registrar motivo</button>` : ''}
-      ${open ? `<div class="just"><input class="field sm" data-justtext="${esc(i.refs[0])}" placeholder="Por que manter ${esc(name(i.refs[0]))}?"><button class="btn sm" data-justsave="${esc(i.refs[0])}">Salvar</button></div>` : ''}</li>`;
+    return `<li class="${i.level}" data-ref="${esc(i.refs[0])}">${esc(describeIssue(i, plan.doc))}${canJustify && !open ? ` <button class="linkbtn" data-justify="${esc(i.refs[0])}">record a reason</button>` : ''}
+      ${open ? `<div class="just"><input class="field sm" data-justtext="${esc(i.refs[0])}" placeholder="Why keep ${esc(name(i.refs[0]))}?"><button class="btn sm" data-justsave="${esc(i.refs[0])}">Save</button></div>` : ''}</li>`;
   };
-  const keptHTML = kept.length ? `<div class="kept"><span class="rql">Mantidas por decisão</span>${kept.map(([id, why]) => `<div class="keptrow" data-ref="${esc(id)}"><b>${esc(name(id))}</b> <span>${esc(why)}</span><button class="x" data-unjustify="${esc(id)}" title="Apagar o motivo" aria-label="Apagar o motivo de ${esc(name(id))}">✕</button></div>`).join('')}</div>` : '';
-  el.innerHTML = `<details ${ui.issuesOpen ? 'open' : ''}><summary>Regras da arquitetura: ${label}</summary><ul>${list.map(item).join('')}</ul>${keptHTML}</details>`;
+  const keptHTML = kept.length ? `<div class="kept"><span class="rql">Kept by decision</span>${kept.map(([id, why]) => `<div class="keptrow" data-ref="${esc(id)}"><b>${esc(name(id))}</b> <span>${esc(why)}</span><button class="x" data-unjustify="${esc(id)}" title="Delete the reason" aria-label="Delete the reason for ${esc(name(id))}">✕</button></div>`).join('')}</div>` : '';
+  el.innerHTML = `<details ${ui.issuesOpen ? 'open' : ''}><summary>Architecture rules: ${label}</summary><ul>${list.map(item).join('')}</ul>${keptHTML}</details>`;
 }
 function saveJustification(id){
   const input = document.querySelector(`#issues [data-justtext="${CSS.escape(id)}"]`); const why = input && input.value.trim(); if (!why) return;
-  config.decisions = {...(config.decisions || {}), [id]: why}; ui.justify = null; update(); toast('Motivo registrado');
+  config.decisions = {...(config.decisions || {}), [id]: why}; ui.justify = null; update(); toast('Reason recorded');
 }
 document.getElementById('issues').addEventListener('toggle', ev => { ui.issuesOpen = ev.target.open; }, true);
 document.getElementById('issues').addEventListener('click', ev => {
@@ -934,18 +934,18 @@ function renderPipeline(){
   const m = model, bad = m.errs.length > 0 || plan.blockers.length > 0, cyc = !!m.plan.cycle;
   const glue = m.units.filter(u => u.cat === 'runtime' || ['auth','authz','tenancy','redis'].includes(u.id)).length;
   const st = [
-    ['ok','Configuração', `${m.units.length + m.an.gaps.length} decisões`],
-    [bad ? 'bad' : 'ok','Validação', bad ? `${m.errs.length || plan.blockers.length} erro(s)` : 'ok'],
-    [cyc ? 'bad' : 'ok','Dependências', cyc ? 'ciclo' : `${[...m.plan.unitDirect.values()].reduce((s, a) => s + a.length, 0)} arestas`],
-    ['ok','Liga', `${glue} estratégias · ${m.flows.length} fluxos`],
-    [m.an.gaps.length ? 'warn' : 'ok','Requisitos', m.an.gaps.length ? `${m.an.gaps.length} pendente(s)` : 'todos atendidos'],
-    [cyc ? 'bad' : 'ok','Plano', m.plan.prs ? `${m.plan.prs.length} PR` : '—'],
-    [bad || cyc ? 'bad' : 'ok','Prompt', bad || cyc ? 'bloqueado' : '1 gerado'],
+    ['ok','Configuration', `${m.units.length + m.an.gaps.length} decisions`],
+    [bad ? 'bad' : 'ok','Validation', bad ? `${m.errs.length || plan.blockers.length} error(s)` : 'ok'],
+    [cyc ? 'bad' : 'ok','Dependencies', cyc ? 'cycle' : `${[...m.plan.unitDirect.values()].reduce((s, a) => s + a.length, 0)} edges`],
+    ['ok','Glue', `${glue} strategies · ${m.flows.length} flows`],
+    [m.an.gaps.length ? 'warn' : 'ok','Requirements', m.an.gaps.length ? `${m.an.gaps.length} open` : 'all met'],
+    [cyc ? 'bad' : 'ok','Plan', m.plan.prs ? `${m.plan.prs.length} PR` : '—'],
+    [bad || cyc ? 'bad' : 'ok','Prompt', bad || cyc ? 'blocked' : '1 generated'],
   ];
-  document.getElementById('pipeline').innerHTML = st.map(([s, l, v], i) => `${i ? '<span class="arrow"></span>' : ''}<span class="stage ${s}"><i></i>${l} <em>${v}</em></span>`).join('') + `<span class="final">uma configuração → <b>um prompt</b></span>`;
+  document.getElementById('pipeline').innerHTML = st.map(([s, l, v], i) => `${i ? '<span class="arrow"></span>' : ''}<span class="stage ${s}"><i></i>${l} <em>${v}</em></span>`).join('') + `<span class="final">one configuration → <b>one prompt</b></span>`;
   document.getElementById('projectName').textContent = config.name || '—';
-  document.getElementById('catalogVersion').textContent = 'catálogo v' + CATALOG_VERSION;
-  document.getElementById('projectEcos').innerHTML = m.e.ecos.map(x => x === 'other' ? '<i class="ico mono custom" style="--mc:#9aa1ac" title="Outra">+</i>' : `<span title="${ECOSYSTEMS[x].label}">${iconHTML(x)}</span>`).join('');
+  document.getElementById('catalogVersion').textContent = 'catalog v' + CATALOG_VERSION;
+  document.getElementById('projectEcos').innerHTML = m.e.ecos.map(x => x === 'other' ? '<i class="ico mono custom" style="--mc:#9aa1ac" title="Other">+</i>' : `<span title="${ECOSYSTEMS[x].label}">${iconHTML(x)}</span>`).join('');
 }
 
 function renderDocPipeline(){
@@ -956,19 +956,19 @@ function renderDocPipeline(){
   const nb = a.issues.filter(i => i.level === 'block').length, nw = a.issues.filter(i => i.level === 'warn').length;
   const changes = plan.blocks ? plan.blocks.filter(b => b.text.startsWith('### PR ')).length : 0;
   const st = [
-    ['ok','Documento', `${d.pieces.length} peças`],
-    ['ok','Conexões', `${ev.connections.length} ativas`],
-    [mustOff ? 'bad' : met < d.requirements.length ? 'warn' : 'ok','Requisitos', `${met}/${d.requirements.length} atendidos`],
-    [pending ? 'bad' : 'ok','Decisões', `${d.decisions.length}${pending ? ` · ${pending} sem decisão` : ''}`],
-    [nb ? 'bad' : nw ? 'warn' : 'ok','Regras', nb ? `${nb} bloqueio(s)` : nw ? `${nw} aviso(s)` : 'ok'],
-    [plan.blocks ? 'ok' : 'bad','Mudanças', plan.blocks ? `${changes} PR` : '—'],
-    [plan.blocks ? 'ok' : 'bad','Prompt', plan.blocks ? '1 gerado' : 'bloqueado'],
+    ['ok','Document', `${d.pieces.length} pieces`],
+    ['ok','Connections', `${ev.connections.length} active`],
+    [mustOff ? 'bad' : met < d.requirements.length ? 'warn' : 'ok','Requirements', `${met}/${d.requirements.length} met`],
+    [pending ? 'bad' : 'ok','Decisions', `${d.decisions.length}${pending ? ` · ${pending} undecided` : ''}`],
+    [nb ? 'bad' : nw ? 'warn' : 'ok','Rules', nb ? `${nb} block(s)` : nw ? `${nw} warning(s)` : 'ok'],
+    [plan.blocks ? 'ok' : 'bad','Changes', plan.blocks ? `${changes} PR` : '—'],
+    [plan.blocks ? 'ok' : 'bad','Prompt', plan.blocks ? '1 generated' : 'blocked'],
   ];
-  document.getElementById('pipeline').innerHTML = st.map(([s, l, v], i) => `${i ? '<span class="arrow"></span>' : ''}<span class="stage ${s}"><i></i>${l} <em>${v}</em></span>`).join('') + `<span class="final">um documento → <b>um prompt</b></span>`;
+  document.getElementById('pipeline').innerHTML = st.map(([s, l, v], i) => `${i ? '<span class="arrow"></span>' : ''}<span class="stage ${s}"><i></i>${l} <em>${v}</em></span>`).join('') + `<span class="final">one document → <b>one prompt</b></span>`;
   document.getElementById('projectName').textContent = d.project.name || '—';
-  document.getElementById('catalogVersion').textContent = 'catálogo v' + (d.catalogVersion || '?');
+  document.getElementById('catalogVersion').textContent = 'catalog v' + (d.catalogVersion || '?');
   const ecos = [...new Set(d.pieces.filter(p => p.app && ev.pieces[p.id].active).map(p => p.app.eco))];
-  document.getElementById('projectEcos').innerHTML = ecos.map(x => x === 'other' || !ECOSYSTEMS[x] ? '<i class="ico mono custom" style="--mc:#9aa1ac" title="Outra">+</i>' : `<span title="${ECOSYSTEMS[x].label}">${iconHTML(x)}</span>`).join('');
+  document.getElementById('projectEcos').innerHTML = ecos.map(x => x === 'other' || !ECOSYSTEMS[x] ? '<i class="ico mono custom" style="--mc:#9aa1ac" title="Other">+</i>' : `<span title="${ECOSYSTEMS[x].label}">${iconHTML(x)}</span>`).join('');
 }
 
 /* ---------- update cycle ---------- */
@@ -995,14 +995,14 @@ const toast = msg => { const t = document.getElementById('toast'); t.textContent
 const download = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const slug = () => ((source === 'document' ? plan.doc.project.name : config.name) || 'project').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'project';
 document.getElementById('btnCopy').addEventListener('click', async () => {
-  if (!plan.blocks) return toast('Resolva os erros antes de copiar');
-  try { await navigator.clipboard.writeText(promptText()); toast('Prompt copiado — 1 prompt, completo'); }
-  catch { download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); toast('Sem acesso ao clipboard: baixado como .md'); }
+  if (!plan.blocks) return toast('Resolve the errors before copying');
+  try { await navigator.clipboard.writeText(promptText()); toast('Prompt copied: 1 prompt, complete'); }
+  catch { download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); toast('No clipboard access: downloaded as .md'); }
 });
-document.getElementById('btnMarkdown').addEventListener('click', () => { if (!plan.blocks) return toast('Resolva os erros antes de baixar'); download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); });
-function exportDocument(){ download('architecture.json', serialize(plan.doc), 'application/json'); toast('architecture.json baixado'); }
+document.getElementById('btnMarkdown').addEventListener('click', () => { if (!plan.blocks) return toast('Resolve the errors before downloading'); download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); });
+function exportDocument(){ download('architecture.json', serialize(plan.doc), 'application/json'); toast('architecture.json downloaded'); }
 document.getElementById('btnDoc').addEventListener('click', exportDocument);
-document.getElementById('btnTuristar').addEventListener('click', () => EXAMPLE_DOCS.turistar && openDocument(parseDocument(JSON.stringify(EXAMPLE_DOCS.turistar)), 'Exemplo aberto: Turistar'));
+document.getElementById('btnTuristar').addEventListener('click', () => EXAMPLE_DOCS.turistar && openDocument(parseDocument(JSON.stringify(EXAMPLE_DOCS.turistar)), 'Example opened: Turistar'));
 document.getElementById('btnExport').addEventListener('click', () => source === 'document' ? exportDocument() : download(`${slug()}.bootstrap.json`, JSON.stringify({tool:'bootstrap-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
 document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());
 document.getElementById('fileInput').addEventListener('change', async ev => {
@@ -1010,8 +1010,8 @@ document.getElementById('fileInput').addEventListener('change', async ev => {
   try {
     const text = await f.text(), j = JSON.parse(text);
     if (j && j.schemaVersion){
-      try { return openDocument(parseDocument(text), `Documento aberto: ${j.project && j.project.name || f.name}`); }
-      catch (e){ return toast(`architecture.json inválido: ${e.message}`); }
+      try { return openDocument(parseDocument(text), `Document opened: ${j.project && j.project.name || f.name}`); }
+      catch (e){ return toast(`Invalid architecture.json: ${e.message}`); }
     }
     const c = j.config || j;
     if (!c || !Array.isArray(c.apps) || !c.apps.every(a => a && APP_KINDS[a.kind] && typeof a.name === 'string')) throw new Error('format');
@@ -1022,10 +1022,10 @@ document.getElementById('fileInput').addEventListener('change', async ev => {
       else if (next[q.id] !== 'custom' && !q.opts.some(o => o.v === next[q.id])) next[q.id] = DEFAULT[q.id];
     }
     config = normalize(next); appSeq += c.apps.length + 1; source = 'form'; doc = null;
-    update(); toast(j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Importado (catálogo ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuração importada');
-  } catch { toast('Arquivo inválido: esperado um architecture.json ou uma configuração exportada'); }
+    update(); toast(j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Imported (catalog ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuration imported');
+  } catch { toast('Invalid file: expected an architecture.json or an exported configuration'); }
 });
-document.getElementById('btnReset').addEventListener('click', () => { config = normalize(clone(DEFAULT)); appSeq = 3; reqSeq = 1; source = 'form'; doc = null; update(); toast('Exemplo restaurado'); });
+document.getElementById('btnReset').addEventListener('click', () => { config = normalize(clone(DEFAULT)); appSeq = 3; reqSeq = 1; source = 'form'; doc = null; update(); toast('Example restored'); });
 /* Read-only handle for debugging in the browser console. */
 window.__planner = {get state(){ return {source, config, doc, plan, ui}; }, update, setLens};
 

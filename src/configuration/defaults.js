@@ -3,7 +3,7 @@
    ========================================================================= */
 const DEFAULT = {
   name:'acme',
-  description:'Plataforma SaaS onde equipes gerenciam projetos e clientes.',
+  description:'A SaaS platform where teams manage projects and clients.',
   requirements:['auth','social','persist','performance','marketing','observability','delivery'],
   customRequirements:[],
   repoType:'new', layout:'monorepo',

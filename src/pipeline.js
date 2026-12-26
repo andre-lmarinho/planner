@@ -21,7 +21,7 @@ function runPipeline(config, view = null){
   const plan = buildPlan(units, config.strategy);
   const an = analyze(config, e, units);
   const flows = buildFlows(e, units);
-  if (plan.cycle) errs.push({s:'strategy', msg:'Ciclo de dependências: ' + plan.cycle.join(', '), ref:plan.cycle[0]});
+  if (plan.cycle) errs.push({s:'strategy', msg:'Dependency cycle: ' + plan.cycle.join(', '), ref:plan.cycle[0]});
   const blocks = errs.length ? null : generatePrompt(config, e, units, plan, an, flows, view);
   return {e, errs, units, plan, an, flows, blocks};
 }

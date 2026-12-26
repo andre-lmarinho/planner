@@ -6,26 +6,26 @@ import { pieceLabel, requirementNeeds } from '../model/engine.ts';
    editRequirement(), which writes to the form configuration or to the document.
    ========================================================================= */
 
-const PRIORITY_PT = {must:'obrigatório', should:'importante', could:'desejável'};
+const PRIORITY_LABEL = {must:'must', should:'should', could:'could'};
 const PRIORITY_HINT = {
-  must: 'Sem ele o prompt não sai. Precisa de critério verificável.',
-  should: 'Se não for atendido, vira aviso.',
-  could: 'Se não for atendido, vira só uma nota.',
+  must: 'Without it there is no prompt. Needs a verifiable criterion.',
+  should: 'If it is not met, it is a warning.',
+  could: 'If it is not met, it is only a note.',
 };
 
 /** Status of a requirement for its tag: met, a gap, or linked to nothing. */
 function requirementStatus(r, st){
-  if (!requirementNeeds(r).length && !(r.pieces || []).length) return {cls:'gap', text:'sem ligação'};
-  return st && st.met ? {cls:'ok', text:'atendido'} : {cls:'gap', text:'lacuna'};
+  if (!requirementNeeds(r).length && !(r.pieces || []).length) return {cls:'gap', text:'unlinked'};
+  return st && st.met ? {cls:'ok', text:'met'} : {cls:'gap', text:'gap'};
 }
 
 /** The line under a selected requirement: priority and criterion; opens the editor. */
 function requirementMeta(r, open){
   const missing = r.priority === 'must' && !r.acceptance.trim();
   const acc = r.acceptance.trim() ? esc(r.acceptance.length > 70 ? r.acceptance.slice(0, 68) + '…' : r.acceptance)
-    : missing ? 'falta o critério verificável' : 'sem critério';
-  return `<button class="rqmeta ${open ? 'open' : ''}" data-rqedit="${esc(r.id)}" aria-expanded="${open}" title="Prioridade e critério de aceite">
-    <span class="chip p-${r.priority}">${PRIORITY_PT[r.priority]}</span><span class="rqacc ${missing ? 'bad' : r.acceptance.trim() ? '' : 'dim'}">${acc}</span><span class="car">▾</span></button>`;
+    : missing ? 'verifiable criterion missing' : 'no criterion';
+  return `<button class="rqmeta ${open ? 'open' : ''}" data-rqedit="${esc(r.id)}" aria-expanded="${open}" title="Priority and acceptance criterion">
+    <span class="chip p-${r.priority}">${PRIORITY_LABEL[r.priority]}</span><span class="rqacc ${missing ? 'bad' : r.acceptance.trim() ? '' : 'dim'}">${acc}</span><span class="car">▾</span></button>`;
 }
 
 /**
@@ -34,21 +34,21 @@ function requirementMeta(r, open){
  */
 function requirementEditor(r, st, doc, pieces){
   const label = id => { const p = doc.pieces.find(x => x.id === id); return p ? pieceLabel(p) : id; };
-  const pri = ['must', 'should', 'could'].map(p => `<button class="${r.priority === p ? 'on' : ''}" data-rqpri="${esc(r.id)}" data-v="${p}" title="${PRIORITY_HINT[p]}">${PRIORITY_PT[p]}</button>`).join('');
+  const pri = ['must', 'should', 'could'].map(p => `<button class="${r.priority === p ? 'on' : ''}" data-rqpri="${esc(r.id)}" data-v="${p}" title="${PRIORITY_HINT[p]}">${PRIORITY_LABEL[p]}</button>`).join('');
   let links;
   if (r.source === 'free'){
     const linked = r.pieces || [];
-    const chips = linked.map(id => `<span class="lk ${st && st.missingPieces.includes(id) ? 'gone' : ''}" title="${st && st.missingPieces.includes(id) ? 'Esta peça não está no sistema' : ''}">${esc(label(id))}<button class="x" data-rqunlink="${esc(r.id)}" data-v="${esc(id)}" title="Desligar" aria-label="Desligar ${esc(label(id))}">✕</button></span>`).join('');
-    const opts = pieces.filter(p => !linked.includes(p.id)).map(p => `<option value="${esc(p.id)}">${esc(pieceLabel(p))}${p.status === 'proposed' ? ' (proposta)' : ''}</option>`).join('');
-    links = `<div class="rqrow"><span class="rql">Atendido por</span><div class="lks">${chips || '<span class="muted">nenhuma peça: o prompt pede só para não impedir</span>'}</div>
-      <select class="field sm" data-rqlink="${esc(r.id)}" aria-label="Ligar a uma peça"><option value="">+ ligar a uma peça</option>${opts}</select></div>`;
+    const chips = linked.map(id => `<span class="lk ${st && st.missingPieces.includes(id) ? 'gone' : ''}" title="${st && st.missingPieces.includes(id) ? 'This piece is not in the system' : ''}">${esc(label(id))}<button class="x" data-rqunlink="${esc(r.id)}" data-v="${esc(id)}" title="Unlink" aria-label="Unlink ${esc(label(id))}">✕</button></span>`).join('');
+    const opts = pieces.filter(p => !linked.includes(p.id)).map(p => `<option value="${esc(p.id)}">${esc(pieceLabel(p))}${p.status === 'proposed' ? ' (proposed)' : ''}</option>`).join('');
+    links = `<div class="rqrow"><span class="rql">Met by</span><div class="lks">${chips || '<span class="muted">no piece: the prompt only asks not to rule it out</span>'}</div>
+      <select class="field sm" data-rqlink="${esc(r.id)}" aria-label="Link to a piece"><option value="">+ link to a piece</option>${opts}</select></div>`;
   } else {
     const by = st ? st.by.map(label) : [];
-    links = `<div class="rqrow"><span class="rql">Atendido por</span><div class="lks">${by.length ? by.map(x => `<span class="lk ro">${esc(x)}</span>`).join('') : `<span class="muted">nada ainda: precisa de ${esc(requirementNeeds(r).join(', '))}</span>`}</div></div>`;
+    links = `<div class="rqrow"><span class="rql">Met by</span><div class="lks">${by.length ? by.map(x => `<span class="lk ro">${esc(x)}</span>`).join('') : `<span class="muted">nothing yet: needs ${esc(requirementNeeds(r).join(', '))}</span>`}</div></div>`;
   }
   return `<div class="rqed" data-rqfor="${esc(r.id)}">
-    <div class="rqrow"><span class="rql">Prioridade</span><div class="seg rqpri">${pri}</div><span class="rqhint">${PRIORITY_HINT[r.priority]}</span></div>
-    <label class="rqrow"><span class="rql">Critério de aceite</span><textarea class="field sm" rows="3" data-rqacc="${esc(r.id)}" placeholder="Como saber que está pronto: o que alguém faz ou vê para conferir.">${esc(r.acceptance)}</textarea></label>
+    <div class="rqrow"><span class="rql">Priority</span><div class="seg rqpri">${pri}</div><span class="rqhint">${PRIORITY_HINT[r.priority]}</span></div>
+    <label class="rqrow"><span class="rql">Acceptance criterion</span><textarea class="field sm" rows="3" data-rqacc="${esc(r.id)}" placeholder="How to tell it is done: what someone does or sees to check it.">${esc(r.acceptance)}</textarea></label>
     ${links}
   </div>`;
 }
@@ -81,4 +81,4 @@ function newRequirementId(doc, text){
   return id;
 }
 
-export { PRIORITY_PT, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId };
+export { PRIORITY_LABEL, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId };

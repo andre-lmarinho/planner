@@ -6,11 +6,11 @@ import { ecoName, appEcoLabel } from '../configuration/normalize.js';
    planner/ — implementation units, dependencies, strategies
    ========================================================================= */
 const C = s => '`' + s + '`';
-const RENDER = {hybrid:'Híbrida', ssr:'SSR', spa:'SPA'};
-const AUTHZ = {ownership:['Dono do recurso','Ownership checks'], rbac:['RBAC','Role-based access control'], org:['Organizações + papéis','Organizations with roles']};
-const TENANCY = {'tenant-column':['tenantId compartilhado','Shared schema with tenant id'], rls:['Postgres RLS','Postgres row-level security'], schema:['Schema por tenant','Schema per tenant']};
+const RENDER = {hybrid:'Hybrid', ssr:'SSR', spa:'SPA'};
+const AUTHZ = {ownership:['Resource owner','Ownership checks'], rbac:['RBAC','Role-based access control'], org:['Organizations + roles','Organizations with roles']};
+const TENANCY = {'tenant-column':['Shared tenantId','Shared schema with tenant id'], rls:['Postgres RLS','Postgres row-level security'], schema:['Schema per tenant','Schema per tenant']};
 const METHODS = {password:'email and password', magic:'magic link', oauth:'OAuth (Google and GitHub)', passkey:'passkeys (WebAuthn)'};
-const METHOD_LABELS = {password:'senha', magic:'magic link', oauth:'OAuth', passkey:'passkey'};
+const METHOD_LABELS = {password:'password', magic:'magic link', oauth:'OAuth', passkey:'passkey'};
 const prefix = a => a.path === '.' ? '' : a.path + '/';
 const customNote = id => isCustom(id) ? ' (user-specified, not in the catalog)' : '';
 
@@ -63,7 +63,7 @@ function buildUnits(e){
       act: toolchainActs(e, eco, pm),
       val:[install ? `${C(install)} succeeds on a clean checkout.` : 'Dependencies install on a clean checkout.']});
   }
-  if (hasMono) add({id:'mono', cat:'found', q:'mono', tech:e.mono, area:'Task orchestration', label:tl(e.mono), sub:'tarefas na raiz', deps:e.ecos.map(x => 'tool:'+x),
+  if (hasMono) add({id:'mono', cat:'found', q:'mono', tech:e.mono, area:'Task orchestration', label:tl(e.mono), sub:'root tasks', deps:e.ecos.map(x => 'tool:'+x),
     act:[`Configure ${tl(e.mono)}${customNote(e.mono)} tasks for ${C('dev')}, ${C('build')}, ${C('lint')}, ${C('test')} across every app, with correct dependency ordering.`,
       'Expose those tasks from the repository root so every app runs through the orchestrator, whatever its language.',
       'Leave remote caching disconnected unless credentials are provided; do not invent tokens.'],
@@ -73,7 +73,7 @@ function buildUnits(e){
       e.tsStrict==='strict' ? 'Enable `strict`, `noUncheckedIndexedAccess` and `noImplicitOverride`.' : 'Enable `strict`.',
       `Add a ${C('typecheck')} script to every TypeScript app.`],
     val:['Typecheck passes in every TypeScript app.']});
-  if (e.env === 'typed') add({id:'env', cat:'found', q:'env', tech:null, area:'Configuration', label:'Env tipado', en:'Typed environment', sub:'validado no boot', deps:toolDeps(),
+  if (e.env === 'typed') add({id:'env', cat:'found', q:'env', tech:null, area:'Configuration', label:'Typed env', en:'Typed environment', sub:'validated at startup', deps:toolDeps(),
     act:[ ...e.ecos.map(eco => `${ecoName(e, eco)} apps parse their environment at startup with ${eco === 'ts' && e.validation && T(e.validation).eco === 'ts' ? tl(e.validation) + ' schemas' : ECOSYSTEMS[eco].env} and fail fast with a readable message.`),
       'Separate server-only variables from public ones; public variables never include secrets.',
       'Every other scope registers its variables in the matching `.env.example` (names only).'],
@@ -106,8 +106,8 @@ function buildUnits(e){
       val:['The data layer connects to a local database when one is available; otherwise report the check as skipped.']});
   }
 
-  const redisUsers = [e.serverCache==='redis' && 'cache', e.rateLimit==='redis' && 'rate limit', T(e.jobs).backend==='redis' && 'filas'].filter(Boolean);
-  const REDIS_EN = {cache:'server cache', 'rate limit':'rate limiting', filas:'job queues'};
+  const redisUsers = [e.serverCache==='redis' && 'cache', e.rateLimit==='redis' && 'rate limit', T(e.jobs).backend==='redis' && 'queues'].filter(Boolean);
+  const REDIS_EN = {cache:'server cache', 'rate limit':'rate limiting', queues:'job queues'};
   const redisClient = ECOSYSTEMS[e.mainEco].redis;
   if (redisUsers.length) add({id:'redis', cat:'data', q:e.serverCache==='redis' ? 'serverCache' : e.rateLimit==='redis' ? 'rateLimit' : 'jobs', tech:'redis', area:'Shared in-memory store', label:'Redis', sub:redisUsers.join(' · '),
     usersEn:redisUsers.map(x => REDIS_EN[x]), deps:[mainTool].concat(hasMono ? ['mono'] : []),
@@ -124,7 +124,7 @@ function buildUnits(e){
     const bound = {server:'Check the session explicitly in every protected page and route handler on the server, never only in layouts.',
       middleware:'Add middleware redirects for unauthenticated users as a fast path, and re-check the session on the server wherever data is read; middleware is not the security boundary.',
       'api-guard':`Protect ${C(host.name)} routes with an auth guard/middleware; the web app forwards the session cookie or token and never trusts client-side checks.`}[e.authBoundary];
-    add({id:'auth', cat:'data', q:'auth', tech:e.auth, area:'Authentication', label:tl(e.auth), sub:e.authMethods.map(m => METHOD_LABELS[m]).join(' · ') || 'sem métodos',
+    add({id:'auth', cat:'data', q:'auth', tech:e.auth, area:'Authentication', label:tl(e.auth), sub:e.authMethods.map(m => METHOD_LABELS[m]).join(' · ') || 'no methods',
       deps:hostDep.concat(t.needsDb && has('db') ? ['db'] : []),
       act:[`Integrate ${tl(e.auth)}${customNote(e.auth)} in ${C(host.path)} following its official setup guide${docsOf(e.auth) ? ` (${docsOf(e.auth)})` : ''}.`,
         `Enable only these sign-in methods: ${e.authMethods.map(m => METHODS[m]).join(', ')}. Sign-up, sign-in and sign-out only; no profile pages.`,
@@ -136,7 +136,7 @@ function buildUnits(e){
       val:['A local sign-up → sign-in → sign-out round trip works when credentials are present.', 'An anonymous request to a protected route is rejected with 401 or a redirect.']});
   }
   if (has('auth') && e.authz && e.authz !== 'none'){
-    add({id:'authz', cat:'data', q:'authz', tech:'authz:'+e.authz, area:'Authorization', label:'Autorização', en:'Authorization', sub:AUTHZ[e.authz][0], deps:['auth'].concat(has('db') ? ['db'] : []),
+    add({id:'authz', cat:'data', q:'authz', tech:'authz:'+e.authz, area:'Authorization', label:'Authorization', en:'Authorization', sub:AUTHZ[e.authz][0], deps:['auth'].concat(has('db') ? ['db'] : []),
       act:{ownership:['Add one ownership helper used by server modules; every query on user-owned data filters by owner id.'],
         rbac:['Add a role on the user and one central policy module (`can(user, action)`); handlers never compare role strings themselves.'],
         org:['Model organizations, memberships and roles; each request resolves an active organization and checks membership before any data access.']}[e.authz]
@@ -167,7 +167,7 @@ function buildUnits(e){
   if (uiIds.length){
     const rend = e.rendering;
     add({id:'cdn', cat:'runtime', q: rend ? 'rendering' : 'cdn', tech:'http-cache', area:'Rendering & HTTP caching', label:'Render & cache HTTP', en:'Rendering & HTTP caching',
-      sub:[rend && RENDER[rend], e.cdn === 'swr' ? 'CDN + SWR' : 'só assets'].filter(Boolean).join(' · '), deps:uiIds,
+      sub:[rend && RENDER[rend], e.cdn === 'swr' ? 'CDN + SWR' : 'assets only'].filter(Boolean).join(' · '), deps:uiIds,
       act:[ rend === 'hybrid' ? 'Render public pages statically with time-based revalidation; render authenticated pages dynamically.'
           : rend === 'ssr' ? 'Render pages on the server per request; never cache personalized HTML.'
           : rend === 'spa' ? 'Serve the web app as a static SPA; all data comes from the server contract.' : 'Serve the public site statically.',
@@ -182,8 +182,8 @@ function buildUnits(e){
       events:'Publish an invalidation event after each successful write; subscribers drop the affected keys.'}[e.invalidation];
     const fwCache = T(host.framework).cache, memLib = ECOSYSTEMS[host.eco].memory;
     const tech = e.serverCache === 'redis' ? 'redis' : e.serverCache === 'memory' ? memLib : e.serverCache === 'framework' ? host.framework : e.serverCache;
-    const name = e.serverCache === 'framework' ? fwCache : e.serverCache === 'memory' ? (memLib ? tl(memLib) : 'memória') : tl(e.serverCache);
-    add({id:'cache', cat:'runtime', q:'serverCache', tech, area:'Server cache', label:'Cache de servidor', en:'Server cache', sub:`${name} · ${({ttl:'TTL', tags:'tags', events:'eventos'})[e.invalidation] || ''}`,
+    const name = e.serverCache === 'framework' ? fwCache : e.serverCache === 'memory' ? (memLib ? tl(memLib) : 'memory') : tl(e.serverCache);
+    add({id:'cache', cat:'runtime', q:'serverCache', tech, area:'Server cache', label:'Server cache', en:'Server cache', sub:`${name} · ${({ttl:'TTL', tags:'tags', events:'events'})[e.invalidation] || ''}`,
       deps:hostDep.concat(e.serverCache === 'redis' && has('redis') ? ['redis'] : []),
       act: e.serverCache === 'framework'
         ? [`Use ${fwCache} with explicit expirations and tags on every cached read; do not rely on implicit defaults.`, inv]
@@ -192,14 +192,14 @@ function buildUnits(e){
   }
   if (e.clientCache && e.clientCache !== 'none'){
     const ids = e.apps.filter(a => (a.kind === 'web' || a.kind === 'mobile') && REACT.has(a.framework)).map(a => 'app:'+a.id);
-    add({id:'clientCache', cat:'runtime', q:'clientCache', tech:e.clientCache, area:'Client data cache', label:'Cache no cliente', en:'Client data cache', sub:tl(e.clientCache),
+    add({id:'clientCache', cat:'runtime', q:'clientCache', tech:e.clientCache, area:'Client data cache', label:'Client cache', en:'Client data cache', sub:tl(e.clientCache),
       deps:ids.concat(has('apiLayer') ? ['apiLayer'] : []),
       act:[`Configure one ${tl(e.clientCache)} client per app with explicit stale times and retries only for network errors.`,
         'Add one global handler that surfaces failed mutations to the user.', 'After every mutation, invalidate the affected queries; never patch unrelated cache entries.'],
       val:['The provider is mounted at the app root and the app checks pass.']});
   }
   if (host){
-    add({id:'errors', cat:'runtime', q: e.errors === 'typed' ? 'errors' : 'validation', tech:e.validation, area:'Errors & input validation', label:'Erros & validação', en:'Errors & input validation',
+    add({id:'errors', cat:'runtime', q: e.errors === 'typed' ? 'errors' : 'validation', tech:e.validation, area:'Errors & input validation', label:'Errors & validation', en:'Errors & input validation',
       sub: e.errors === 'typed' ? `AppError · ${tl(e.validation)}` : tl(e.validation), deps:serverDeps.concat(has('apiLayer') ? ['apiLayer'] : []),
       act:[`Validate every external input (body, params, query, webhooks) with ${tl(e.validation)}${customNote(e.validation)} at the boundary and reject invalid input with 400.`].concat(
         e.errors === 'typed' ? ['Create an application error type with semantic codes (NOT_FOUND, CONFLICT, FORBIDDEN, …) raised by server modules without transport dependencies.', 'Convert application errors to HTTP/RPC errors exactly once at the boundary; never leak stack traces or internal messages.']
@@ -209,7 +209,7 @@ function buildUnits(e){
   if (e.logging && e.logging !== 'plain' && e.servers.length){
     const loggers = [...new Set(e.servers.map(a => a.eco))].map(eco => ({eco, lib: isCustom(e.logging) ? e.logging : ECOSYSTEMS[eco].logger}));
     add({id:'logging', cat:'runtime', q:'logging', tech: isCustom(e.logging) ? e.logging : ECOSYSTEMS[e.mainEco].logger, area:'Structured logging', label:'Logs', en:'Structured logging',
-      sub:`${loggers.map(l => l.lib ? tl(l.lib) : 'estruturado').join(' · ')} · request id`, deps:e.servers.map(a => 'app:'+a.id),
+      sub:`${loggers.map(l => l.lib ? tl(l.lib) : 'structured').join(' · ')} · request id`, deps:e.servers.map(a => 'app:'+a.id),
       act:[`Use one structured logger per server app: ${loggers.map(l => `${l.lib ? tl(l.lib) : 'a structured logger'} in ${ecoName(e, l.eco)}`).join(', ')}; JSON in production, human-readable in development.`,
         'Attach a request id to every log line of a request and propagate it to downstream calls.', 'Never log secrets, tokens, cookies or full request bodies.'],
       val:['Each server app logs one structured line per request with a request id.']});
@@ -217,7 +217,7 @@ function buildUnits(e){
   const obsTech = (e.errorTracking && e.errorTracking !== 'none') ? e.errorTracking : (e.tracing && e.tracing !== 'none') ? e.tracing : null;
   if (obsTech){
     const parts = [e.errorTracking && e.errorTracking !== 'none' && tl(e.errorTracking), e.tracing && e.tracing !== 'none' && (e.tracing === 'opentelemetry' ? 'OTel' : tl(e.tracing))].filter(Boolean);
-    add({id:'observability', cat:'runtime', q: e.errorTracking && e.errorTracking !== 'none' ? 'errorTracking' : 'tracing', tech:obsTech, area:'Observability', label:'Observabilidade', en:'Observability', sub:parts.join(' + '),
+    add({id:'observability', cat:'runtime', q: e.errorTracking && e.errorTracking !== 'none' ? 'errorTracking' : 'tracing', tech:obsTech, area:'Observability', label:'Observability', en:'Observability', sub:parts.join(' + '),
       deps:e.apps.map(a => 'app:'+a.id).concat(has('logging') ? ['logging'] : []),
       act:[ e.errorTracking === 'sentry' ? 'Initialize Sentry in every app with its official SDK for that language; read `SENTRY_DSN` and stay disabled when it is unset.'
           : isCustom(e.errorTracking) ? `Integrate ${tl(e.errorTracking)} (user-specified) for error tracking in every app; stay disabled when unconfigured.` : null,
@@ -227,14 +227,14 @@ function buildUnits(e){
       val:['Apps start normally with observability variables unset.']});
   }
   if (e.rateLimit && e.rateLimit !== 'none' && host) add({id:'ratelimit', cat:'runtime', q:'rateLimit', tech:'ratelimit:'+e.rateLimit, area:'Rate limiting', label:'Rate limit', en:'Rate limiting',
-    sub: e.rateLimit === 'redis' ? 'Redis · janela deslizante' : 'memória · por instância', deps:hostDep.concat(e.rateLimit === 'redis' && has('redis') ? ['redis'] : []),
+    sub: e.rateLimit === 'redis' ? 'Redis · sliding window' : 'memory · per instance', deps:hostDep.concat(e.rateLimit === 'redis' && has('redis') ? ['redis'] : []),
     act:[ e.rateLimit === 'redis' ? 'Add a sliding-window rate limiter backed by the shared Redis client.' : 'Add an in-memory rate limiter and document that limits are per instance.',
       'Apply it to authentication endpoints and public write endpoints; respond 429 with `Retry-After`.'],
     val:['A test proves the limiter returns 429 after the limit is exceeded.']});
 
   // integrations
   const jt = T(e.jobs), worker = e.worker.find(w => w.eco === e.mainEco);
-  if (e.jobs && e.jobs !== 'none' && host) add({id:'jobs', cat:'integ', q:'jobs', tech:e.jobs, area:'Background jobs', label:tl(e.jobs), sub: worker && jt.worker ? `consumido por ${worker.name}` : jt.backend === 'managed' ? 'runtime gerenciado' : 'no processo',
+  if (e.jobs && e.jobs !== 'none' && host) add({id:'jobs', cat:'integ', q:'jobs', tech:e.jobs, area:'Background jobs', label:tl(e.jobs), sub: worker && jt.worker ? `consumed by ${worker.name}` : jt.backend === 'managed' ? 'managed runtime' : 'in process',
     deps:hostDep.concat(worker && jt.worker ? ['app:'+worker.id] : [], jt.backend === 'redis' && has('redis') ? ['redis'] : [], (jt.backend === 'postgres' || jt.backend === 'db') && has('db') ? ['db'] : []),
     act:[ jt.worker ? `Define jobs in ${C(modulePath(e, 'jobs'))}; producers enqueue from server modules only and ${C(worker ? worker.name : 'the worker')} runs ${tl(e.jobs)}${customNote(e.jobs)} to consume them.`
         : jt.backend === 'managed' ? `Install the ${tl(e.jobs)} SDK, expose its serve endpoint in ${C(host.name)} and define no business functions yet.`
@@ -242,13 +242,13 @@ function buildUnits(e){
       jt.backend === 'temporal' ? 'Point workers at a Temporal Server (local dev server or Temporal Cloud) through `TEMPORAL_ADDRESS`; do not provision it.' : null,
       'Jobs carry ids, not full records, are enqueued after the database transaction commits, and must be idempotent and safe to retry.'].filter(Boolean),
     val:['The job runtime starts and connects to its backend; one no-op job runs once.']});
-  if (e.storage && e.storage !== 'none' && host) add({id:'storage', cat:'integ', q:'storage', tech:e.storage, area:'File storage', label:tl(e.storage), sub:'URLs assinadas', deps:hostDep,
+  if (e.storage && e.storage !== 'none' && host) add({id:'storage', cat:'integ', q:'storage', tech:e.storage, area:'File storage', label:tl(e.storage), sub:'signed URLs', deps:hostDep,
     act:[`Create ${C(modulePath(e, 'storage'))} that issues signed, expiring upload and download URLs through ${tl(e.storage)}${customNote(e.storage)}; files never stream through the server.`, 'Validate content type and size before issuing an upload URL.'],
     val:['Signed URL generation is unit tested with a mocked client.']});
   if (e.email && e.email !== 'none' && host) add({id:'email', cat:'integ', q:'email', tech:e.email, area:'Transactional email', label:tl(e.email), sub: e.authMethods.includes('magic') ? 'transacional · magic link' : 'transacional', deps:hostDep,
     act:[`Create ${C(modulePath(e, 'email'))} with one send function using ${tl(e.email)}${customNote(e.email)}; templates live in one folder.`, 'When the provider is unconfigured (development), log the email instead of sending it.'],
     val:['A unit test asserts the development fallback logs instead of sending.']});
-  if (e.payments && e.payments !== 'none' && host) add({id:'payments', cat:'integ', q:'payments', tech:e.payments, area:'Payments', label:tl(e.payments), sub:'webhooks idempotentes', deps:hostDep.concat(has('db') ? ['db'] : [], has('auth') ? ['auth'] : []),
+  if (e.payments && e.payments !== 'none' && host) add({id:'payments', cat:'integ', q:'payments', tech:e.payments, area:'Payments', label:tl(e.payments), sub:'idempotent webhooks', deps:hostDep.concat(has('db') ? ['db'] : [], has('auth') ? ['auth'] : []),
     act:[`Add the ${tl(e.payments)}${customNote(e.payments)} SDK and one webhook route that verifies signatures on the raw body and stores processed event ids for idempotency.`, 'Do not create products, prices or checkout flows.'],
     val:['Webhook signature verification is unit tested; unsigned requests are rejected.']});
 
@@ -265,7 +265,7 @@ function buildUnits(e){
           rubocop:'Add `.rubocop.yml` (with rubocop-rails for Rails apps).', 'dart-analyze':'Use `flutter_lints` in `analysis_options.yaml`.'}[lint],
         'Fix only formatting in files created by this bootstrap.'],
       val:['The linter reports zero errors.']});
-    if (test && test !== 'none') add({id:'test:'+eco, cat:'qual', q:`test.${eco}`, tech:test, eco, area:`Unit testing (${ecoName(e, eco)})`, label:tl(test), sub:`testes · ${ecoName(e, eco)}`, en:`${ecoName(e, eco)} tests (${tl(test)})`, deps:appIds,
+    if (test && test !== 'none') add({id:'test:'+eco, cat:'qual', q:`test.${eco}`, tech:test, eco, area:`Unit testing (${ecoName(e, eco)})`, label:tl(test), sub:`tests · ${ecoName(e, eco)}`, en:`${ecoName(e, eco)} tests (${tl(test)})`, deps:appIds,
       act:[`Configure ${tl(test)}${customNote(test)} for every ${ecoName(e, eco)} app.`, 'Add one meaningful test per application; no snapshot padding.'],
       val:['The test suite passes.']});
   }
@@ -278,7 +278,7 @@ function buildUnits(e){
   if (e.ci && e.ci !== 'none'){
     const deps = lintIds.concat(U.filter(u => u.id.startsWith('test:')).map(u => u.id), has('ts') ? ['ts'] : [], has('e2e') ? ['e2e'] : []);
     const file = T(e.ci).file;
-    add({id:'ci', cat:'deliv', q:'ci', tech:e.ci, area:'Continuous integration', label:tl(e.ci), sub: e.ciMode === 'parallel' ? 'jobs paralelos' : 'job único', deps: deps.length ? deps : e.ecos.map(x => 'tool:'+x),
+    add({id:'ci', cat:'deliv', q:'ci', tech:e.ci, area:'Continuous integration', label:tl(e.ci), sub: e.ciMode === 'parallel' ? 'parallel jobs' : 'single job', deps: deps.length ? deps : e.ecos.map(x => 'tool:'+x),
       act:[ file ? `Add ${C(file)} triggered on pull/merge requests and pushes to the default branch.` : `Configure ${tl(e.ci)} (user-specified) on pull/merge requests and pushes to the default branch.`,
         e.ciMode === 'parallel' ? 'Run install, lint, type checks, unit tests, e2e and build as separate parallel jobs per ecosystem.' : 'Run install, lint, type checks, tests and build sequentially in one job.',
         `Set up each toolchain with dependency caching: ${e.ecos.map(x => ecoName(e, x)).join(', ')}.`,

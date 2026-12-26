@@ -1,22 +1,21 @@
 import { NW, NH, RW, RH } from './layout.js';
 import { pieceLabel, decisionsFor } from '../model/engine.ts';
 import { techSpec } from '../model/catalog.ts';
-import { REQUIREMENTS } from '../catalog/requirements.js';
 /* =========================================================================
    system lens — the architecture document as a map (pure: no DOM)
    Requirements on top, then applications, one band per platform (Supabase…),
    data and real time, identity and integrations; delivery and tooling on the side.
    ========================================================================= */
-const KIND_PT = {app:'Aplicação', platform:'Plataforma', database:'Banco de dados', 'analytics-db':'Banco analítico', cache:'Cache', queue:'Fila', realtime:'Tempo real',
-  auth:'Identidade', storage:'Armazenamento', search:'Busca', email:'E-mail', payments:'Pagamentos', external:'Serviço externo', observability:'Observabilidade',
-  ci:'CI', hosting:'Hospedagem', tooling:'Ferramenta'};
+const KIND_LABEL = {app:'Application', platform:'Platform', database:'Database', 'analytics-db':'Analytics database', cache:'Cache', queue:'Queue', realtime:'Real time',
+  auth:'Identity', storage:'Storage', search:'Search', email:'Email', payments:'Payments', external:'External service', observability:'Observability',
+  ci:'CI', hosting:'Hosting', tooling:'Tooling'};
 /** Accent color family (CATEGORIES) per kind. */
 const KIND_CAT = {app:'app', platform:'found', database:'data', 'analytics-db':'data', cache:'data', storage:'data', search:'data', auth:'data',
   realtime:'runtime', observability:'runtime', queue:'integ', email:'integ', payments:'integ', external:'integ', ci:'deliv', hosting:'deliv', tooling:'qual'};
 const KIND_BAND = {app:'app', database:'data', 'analytics-db':'data', cache:'data', queue:'data', realtime:'data', search:'data', storage:'data',
   auth:'integ', email:'integ', payments:'integ', external:'integ', observability:'integ', platform:'integ', ci:'side', hosting:'side', tooling:'side'};
-const ROLE_PT = {web:'Web', site:'Site público', api:'API', worker:'Worker', mobile:'Mobile'};
-const STATE_PT = {existing:'existente', decided:'decidida', adopted:'adotada', deferred:'adiada', rejected:'recusada', pending:'em decisão', undecided:'sem decisão', removing:'a remover'};
+const ROLE_LABEL = {web:'Web', site:'Public site', api:'API', worker:'Worker', mobile:'Mobile'};
+const STATE_LABEL = {existing:'existing', decided:'decided', adopted:'adopted', deferred:'deferred', rejected:'rejected', pending:'being decided', undecided:'no decision', removing:'being removed'};
 const LEVEL_RANK = {block:3, warn:2, info:1};
 
 /** Where a piece stands in the decision cycle. */
@@ -27,9 +26,9 @@ function pieceState(doc, p){
   return d ? {adopt:'adopted', defer:'deferred', reject:'rejected', pending:'pending'}[d.outcome] : 'undecided';
 }
 function techLine(p){
-  if (p.tech === 'custom') return (p.custom && p.custom.name) ? 'solução própria' : 'sem nome';
+  if (p.tech === 'custom') return (p.custom && p.custom.name) ? 'custom solution' : 'unnamed';
   const s = techSpec(p.tech);
-  return p.app ? `${ROLE_PT[p.app.role]} · ${p.app.eco === 'other' ? (p.settings && p.settings.language) || 'outra' : p.app.eco}` : (s ? s.label : p.tech);
+  return p.app ? `${ROLE_LABEL[p.app.role]} · ${p.app.eco === 'other' ? (p.settings && p.settings.language) || 'other' : p.app.eco}` : (s ? s.label : p.tech);
 }
 
 function systemGraph(doc, analysis){
@@ -40,15 +39,14 @@ function systemGraph(doc, analysis){
   const nodes = [], edges = [];
 
   for (const r of doc.requirements){
-    const pt = r.source === 'catalog' && REQUIREMENTS.find(x => x.id === r.catalogId);
-    nodes.push({id:'req:' + r.id, kind:'req', cat:'req', band:'req', label:pt && pt.en === r.text ? pt.label : r.text, r, priority:r.priority, met:ev.requirements[r.id].met, issue:worst.get(r.id) || null, w:RW, h:RH});
+    nodes.push({id:'req:' + r.id, kind:'req', cat:'req', band:'req', label:r.text, r, priority:r.priority, met:ev.requirements[r.id].met, issue:worst.get(r.id) || null, w:RW, h:RH});
   }
   for (const p of doc.pieces){
     if (containers.has(p.id)) continue;
     const state = pieceState(doc, p);
     nodes.push({
       id:p.id, kind:'piece', p, band: p.partOf && containers.has(p.partOf) ? 'platform:' + p.partOf : KIND_BAND[p.kind],
-      label:pieceLabel(p), sub:techLine(p), kicker: state === 'existing' || state === 'decided' ? KIND_PT[p.kind] : `${KIND_PT[p.kind]} · ${STATE_PT[state]}`, kindLabel:KIND_PT[p.kind], state, stateLabel:STATE_PT[state],
+      label:pieceLabel(p), sub:techLine(p), kicker: state === 'existing' || state === 'decided' ? KIND_LABEL[p.kind] : `${KIND_LABEL[p.kind]} · ${STATE_LABEL[state]}`, kindLabel:KIND_LABEL[p.kind], state, stateLabel:STATE_LABEL[state],
       cat:KIND_CAT[p.kind], active:ev.pieces[p.id].active, issue:worst.get(p.id) || null, custom:p.tech === 'custom', w:NW, h:NH,
     });
   }
@@ -61,9 +59,9 @@ function systemGraph(doc, analysis){
 
   const platformBands = [...containers].sort().map(id => {
     const p = doc.pieces.find(x => x.id === id);
-    return {id:'platform:' + id, label:`${pieceLabel(p)} · plataforma`, platform:id, state:pieceState(doc, p)};
+    return {id:'platform:' + id, label:`${pieceLabel(p)} · platform`, platform:id, state:pieceState(doc, p)};
   });
-  const bands = [{id:'req', label:'Requisitos'}, {id:'app', label:'Aplicações'}, ...platformBands, {id:'data', label:'Dados, filas & tempo real'}, {id:'integ', label:'Identidade & integrações'}];
+  const bands = [{id:'req', label:'Requirements'}, {id:'app', label:'Applications'}, ...platformBands, {id:'data', label:'Data, queues & real time'}, {id:'integ', label:'Identity & integrations'}];
   return {nodes, edges, ...systemLayout(nodes, bands)};
 }
 
@@ -93,4 +91,4 @@ function systemLayout(nodes, bands){
   return {pos, guides:{bands:out, left:-maxW / 2, right:maxW / 2, side:sx, sideTop:sideTop - NH / 2 - 16, sideBottom:sideTop + Math.min(side.length, perCol) * (NH + 12), sideCount:side.length}};
 }
 
-export { KIND_PT, KIND_CAT, STATE_PT, pieceState, systemGraph, systemLayout };
+export { KIND_LABEL, KIND_CAT, STATE_LABEL, pieceState, systemGraph, systemLayout };

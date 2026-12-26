@@ -13,19 +13,19 @@ const met = (r, id) => !!r.an.reqs.find((x) => x.r.id === id)?.sat;
 describe('rules that already work', () => {
   test('payments without a database block the prompt', () => {
     const r = runScenario('blocked-payments-without-db');
-    assert.deepEqual(r.errs.map((e) => e.msg), ['Pagamentos precisam de banco para registrar eventos de webhook.']);
+    assert.deepEqual(r.errs.map((e) => e.msg), ['Payments need a database to record webhook events.']);
     assert.equal(r.prompt, null);
   });
 
   test('tenant isolation requires organization-based authorization', () => {
     const r = runScenario('blocked-tenancy-without-org');
-    assert.deepEqual(r.errs.map((e) => e.msg), ['Isolamento multi-tenant precisa de autorização por organização.']);
+    assert.deepEqual(r.errs.map((e) => e.msg), ['Multi-tenant isolation needs authorization by organization.']);
     assert.equal(r.prompt, null);
   });
 
   test('River requires a worker in the main server language', () => {
     const r = runScenario('blocked-river-without-worker');
-    assert.deepEqual(r.errs.map((e) => e.msg), ['River precisa de uma aplicação Worker em Go para consumir a fila.']);
+    assert.deepEqual(r.errs.map((e) => e.msg), ['River needs a Go Worker application to consume the queue.']);
     const ok = runScenario('queue-without-requirement');
     assert.deepEqual(ok.errs, []);
   });
@@ -39,14 +39,14 @@ describe('rules that already work', () => {
 
   test('a custom solution without a name blocks the prompt', () => {
     const r = runScenario('blocked-custom-without-name');
-    assert.deepEqual(r.errs.map((e) => e.msg), ['Dê um nome à solução personalizada em “Cache no servidor”.']);
+    assert.deepEqual(r.errs.map((e) => e.msg), ['Name the custom solution in “Server cache”.']);
   });
 
   test('magic link needs an email provider when auth is self-hosted', () => {
     const c = defaults(); c.auth = 'better-auth'; c.authMethods = ['magic']; c.email = 'none';
-    assert.ok(run(c).errs.some((e) => e.msg === 'Magic link precisa de um provedor de e-mail.'));
+    assert.ok(run(c).errs.some((e) => e.msg === 'Magic link needs an email provider.'));
     c.auth = 'clerk';
-    assert.ok(!run(c).errs.some((e) => e.msg === 'Magic link precisa de um provedor de e-mail.'));
+    assert.ok(!run(c).errs.some((e) => e.msg === 'Magic link needs an email provider.'));
   });
 });
 

@@ -153,7 +153,7 @@ describe('requirements: priority, criterion and links (stage 3)', () => {
     assert.equal(must.blocks, null);
     const issue = must.blockers.find((i) => i.code === 'requirement.unmet')!;
     assert.deepEqual(issue.refs, ['free-r1', 'database']);
-    assert.match(describeIssue(issue, must.doc), /Depende de database, que não está no sistema\./);
+    assert.match(describeIssue(issue, must.doc), /It depends on database, which is not in the system\./);
     const should = form((c) => { c.db = 'none'; c.payments = 'none'; c.customRequirements = [{ id: 'r1', text: 'Export a project as PDF', pieces: ['database'] }]; });
     assert.ok(should.blocks);
     assert.match(text(should), /- \[ \] \*\*\[SHOULD\]\*\* Export a project as PDF → \*\*unresolved\*\*: depends on database, which is not in this architecture/);
@@ -205,7 +205,7 @@ describe('decisions: proposing, comparing and deciding (stage 4)', () => {
     const doc = turistar();
     proposePiece(doc, { kind: 'auth', tech: 'clerk', from: 'web' });
     assert.deepEqual(codes(doc, 'clerk'), ['block decision.pending bring-clerk', 'warn decision.already-solved supabase-auth']);
-    assert.match(describeIssue(analyze(doc).issues.find((i) => i.code === 'decision.already-solved')!, doc), /Clerk: Supabase Auth já oferece o que ela traria/);
+    assert.match(describeIssue(analyze(doc).issues.find((i) => i.code === 'decision.already-solved')!, doc), /Clerk: Supabase Auth already provides what it would bring/);
   });
 
   test('a requirement linked to the proposal: the comparison shows what it gains, the warning goes away', () => {

@@ -7193,7 +7193,7 @@
   },
   "blocked-payments-without-db": {
     "errors": [
-      "Pagamentos precisam de banco para registrar eventos de webhook."
+      "Payments need a database to record webhook events."
     ],
     "units": [
       "tool:ts",
@@ -7489,7 +7489,7 @@
   },
   "blocked-tenancy-without-org": {
     "errors": [
-      "Isolamento multi-tenant precisa de autorização por organização."
+      "Multi-tenant isolation needs authorization by organization."
     ],
     "units": [
       "tool:ts",
@@ -7795,7 +7795,7 @@
   },
   "blocked-river-without-worker": {
     "errors": [
-      "River precisa de uma aplicação Worker em Go para consumir a fila."
+      "River needs a Go Worker application to consume the queue."
     ],
     "units": [
       "tool:ts",
@@ -8110,7 +8110,7 @@
   },
   "blocked-custom-without-name": {
     "errors": [
-      "Dê um nome à solução personalizada em “Cache no servidor”."
+      "Name the custom solution in “Server cache”."
     ],
     "units": [
       "tool:ts",
