@@ -39,8 +39,9 @@ When a proposal misses something to work, the fix is offered where the gap is sh
 
 Each decision has:
 
-- an outcome: **bring** (adopt), **defer** (with the condition to reopen it) or **do not bring** (reject), each with a required reason; alternatives, who decided and when are optional;
+- an outcome: **bring** (adopt), **defer** (with the condition to reopen it) or **do not bring** (reject), each with a required reason; alternatives, who decided and when, and a **cost estimated by the team** (free text, saved in the document and written into the prompt) are optional;
 - a comparison **with and without** the piece: requirements it starts to meet, what already provides the same capabilities, what it still lacks to work, what it depends on, the connections and languages it brings, what breaks without it.
+- **what it costs to keep**, for all the decision's pieces together: the new environment variables (names only, as the prompt writes them into `.env.example`), who runs each piece (the vendor, the team, either, or inside an application) and what it adds to maintain, such as Stripe's webhook endpoint or a queue's worker. What the catalog does not know says *not in the catalog*, never zero. No price, hours or complexity score is shown.
 
 Before deciding, the rules warn when a proposal gains no requirement, or when an existing piece already provides what it would bring. Deferred and rejected decisions go to the prompt so the agent does not introduce them; an adopted one becomes a PR. A proposal can be dropped, which removes its piece, connections and links.
 

@@ -12,7 +12,7 @@ const KEY_ORDER = [
   'kind', 'tech', 'custom', 'label', 'status', 'partOf', 'app', 'role', 'eco', 'path',
   'from', 'to', 'via', 'side',
   'text', 'source', 'catalogId', 'priority', 'acceptance', 'needs',
-  'subject', 'question', 'reason', 'outcome', 'condition', 'requirements', 'alternatives', 'decidedBy', 'decidedOn',
+  'subject', 'question', 'reason', 'outcome', 'condition', 'requirements', 'alternatives', 'decidedBy', 'decidedOn', 'cost',
   'title', 'steps', 'piece', 'checks',
   'settings', 'provides', 'pieces', 'notes', 'docs',
 ];

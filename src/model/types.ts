@@ -86,6 +86,8 @@ export interface Decision {
   decidedBy?: string;
   /** Typed by a person (YYYY-MM-DD), never generated. */
   decidedOn?: string;
+  /** What the team estimates it costs, in its own words. Goes into the prompt. */
+  cost?: string;
 }
 
 export interface FlowStep { piece: string; side?: 'client' | 'server'; via?: string; checks?: string[] }

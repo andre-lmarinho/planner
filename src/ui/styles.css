@@ -472,3 +472,6 @@ svg.focus .n.sys.hl{opacity:1}
 .todoc p{margin:6px 0 8px}
 .todoc .warnline{color:#ffcf7a}
 .readonly .todoc{display:none}
+/* item 6: what a decision costs to keep */
+.cost{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line2)}
+.cost code{font-size:11px}

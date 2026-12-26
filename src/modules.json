@@ -22,6 +22,7 @@
   "model/types.ts",
   "model/catalog.ts",
   "model/engine.ts",
+  "model/cost.ts",
   "model/messages.ts",
   "model/schema.ts",
   "model/serialize.ts",

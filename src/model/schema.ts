@@ -133,6 +133,7 @@ export function checkDocument(d: unknown): void {
     c.texts(`${w}.alternatives`, x.alternatives);
     c.text(`${w}.decidedBy`, x.decidedBy);
     c.text(`${w}.decidedOn`, x.decidedOn);
+    c.text(`${w}.cost`, x.cost);
   });
   each(c, d, 'flows', (w, f) => {
     c.text(`${w}.title`, f.title, { required: true, nonEmpty: true });

@@ -134,6 +134,7 @@ type Decision = {
   alternatives?: string[];         // ids of pieces or technologies considered
   decidedBy?: string;
   decidedOn?: string;              // date entered by the person (YYYY-MM-DD), never generated
+  cost?: string;                   // what the team estimates it costs, in its own words; goes into the prompt
 };
 ```
 

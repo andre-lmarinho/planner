@@ -132,12 +132,13 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
   if (!doc.requirements.length) push('No requirements are declared.');
 
   /* decisions */
+  const costOf = (d: { cost?: string }) => d.cost?.trim() ? ` Estimated cost (team): ${d.cost.trim()}` : '';
   const decided = (o: string) => doc.decisions.filter((d) => d.outcome === o).sort((a, b) => a.id.localeCompare(b.id));
   const adopted = decided('adopt'), deferred = decided('defer'), rejected = decided('reject');
   push('## 3. Decisions');
   if (!doc.decisions.length) push('No decisions are recorded.');
-  if (adopted.length) push(['### Adopted', ...adopted.map((d) => `- **${d.question}** ${d.subject.pieces.map(label).join(', ')}. ${d.reason}${d.alternatives?.length ? ` Alternatives considered: ${d.alternatives.join(', ')}.` : ''}`)].join('\n'), adopted.flatMap((d) => d.subject.pieces));
-  if (deferred.length) push(['### Deferred — do not implement', ...deferred.map((d) => `- **${d.question}** ${d.subject.pieces.map(label).join(', ')}. ${d.reason} **Reopen when:** ${d.condition}`)].join('\n'), deferred.flatMap((d) => d.subject.pieces));
+  if (adopted.length) push(['### Adopted', ...adopted.map((d) => `- **${d.question}** ${d.subject.pieces.map(label).join(', ')}. ${d.reason}${d.alternatives?.length ? ` Alternatives considered: ${d.alternatives.join(', ')}.` : ''}${costOf(d)}`)].join('\n'), adopted.flatMap((d) => d.subject.pieces));
+  if (deferred.length) push(['### Deferred — do not implement', ...deferred.map((d) => `- **${d.question}** ${d.subject.pieces.map(label).join(', ')}. ${d.reason} **Reopen when:** ${d.condition}${costOf(d)}`)].join('\n'), deferred.flatMap((d) => d.subject.pieces));
   if (rejected.length) push(['### Rejected — do not introduce', ...rejected.map((d) => `- **${d.question}** ${d.subject.pieces.map(label).join(', ')}. ${d.reason}`)].join('\n'), rejected.flatMap((d) => d.subject.pieces));
 
   /* changes */

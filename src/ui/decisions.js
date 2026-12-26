@@ -1,6 +1,7 @@
 import { esc } from '../shared/util.js';
 import { compare, describeCondition, pieceLabel } from '../model/engine.ts';
 import { needText } from '../model/messages.ts';
+import { decisionCost } from '../model/cost.ts';
 import { techsForKind } from '../model/catalog.ts';
 import { isProposal, DEFAULT_CONNECTION, fixesFor } from '../model/edit.ts';
 import { KIND_LABEL, ROLE_LABEL } from './system.js';
@@ -66,6 +67,23 @@ function comparisonHTML(doc, pieceIds){
     ${row('Connections it adds', conn)}
     ${row('New language to maintain', cmp.toolchains.map(e => ECO_LABEL[e] || e), 'warn')}
     ${row('Breaks without it', cmp.piecesBroken.map(L), 'bad')}
+    ${costHTML(doc, pieceIds, id => cmp.without.pieces[id] && cmp.without.pieces[id].active)}
+  </div>`;
+}
+
+const RUN_LABEL = {managed:'managed by the vendor', 'self-hosted':'run by the team', either:'managed by a vendor or run by the team, to choose', 'in-app':'runs inside an application, no service of its own'};
+/** What the decision's pieces cost to keep, together: variables, who runs them, what to maintain. Unknown is said, never zero. */
+function costHTML(doc, pieceIds, active){
+  const L = labelOf(doc), c = decisionCost(doc, pieceIds, active);
+  const row = (title, items, cls = '') => `<div class="cr ${cls}"><span class="rql">${title}</span><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+  const unknown = names => names.length ? [`<i>not in the catalog: ${esc(names.join(', '))}</i>`] : [];
+  const env = [...c.newEnv.map(v => `<code>${esc(v)}</code>`), ...unknown(c.unknown.env)];
+  const run = [...c.pieces.filter(x => x.run).map(x => `${esc(L(x.piece))}: ${RUN_LABEL[x.run]}`), ...unknown(c.unknown.run)];
+  const upkeep = [...c.pieces.filter(x => x.upkeep && x.upkeep.length).flatMap(x => x.upkeep.map(u => `${esc(L(x.piece))}: ${esc(u)}`)), ...unknown(c.unknown.upkeep)];
+  return `<div class="cost"><span class="rql">What it costs to keep</span>
+    ${row('New environment variables', env.length ? env : ['none'])}
+    ${row('Who runs it', run)}
+    ${row('To maintain', upkeep.length ? upkeep : ['nothing listed'])}
   </div>`;
 }
 
@@ -118,6 +136,7 @@ function decisionEditor(d, doc, conn = {}){
     ${d.outcome === 'defer' ? `<label class="rqrow"><span class="rql">Reopen when (required)</span><textarea class="field sm" rows="2" ${f('condition')} placeholder="What has to be true to reopen it: a number, an event, a decision.">${esc(d.condition || '')}</textarea></label>` : ''}
     <label class="rqrow"><span class="rql">Alternatives considered</span><input class="field sm" ${f('alternatives')} value="${esc((d.alternatives || []).join(', '))}" placeholder="comma separated"></label>
     <div class="rqrow two"><label><span class="rql">Decided by</span><input class="field sm" ${f('decidedBy')} value="${esc(d.decidedBy || '')}"></label><label><span class="rql">On</span><input class="field sm" type="date" ${f('decidedOn')} value="${esc(d.decidedOn || '')}"></label></div>
+    <label class="rqrow"><span class="rql">Cost estimated by the team</span><input class="field sm" ${f('cost')} value="${esc(d.cost || '')}" placeholder="optional, in your words: what it takes to run and keep"></label>
     ${isProposal(doc, d.id) ? connectionsHTML(doc, d, conn) : ''}
     ${comparisonHTML(doc, d.subject.pieces)}
     ${isProposal(doc, d.id) ? `<button class="btn ghost danger" data-decdrop="${esc(d.id)}">Drop the proposal</button>` : ''}
