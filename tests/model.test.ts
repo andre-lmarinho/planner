@@ -10,7 +10,7 @@ import { SCENARIOS, buildScenario } from './scenarios.mjs';
 // @ts-ignore JS test helpers
 import { catalog, run } from './helpers.mjs';
 
-const TURISTAR = new URL('../docs/examples/turistar.architecture.json', import.meta.url);
+const TURISTAR = new URL('./fixtures/turistar.architecture.json', import.meta.url);
 const turistar = () => parseDocument(fs.readFileSync(TURISTAR, 'utf8'));
 
 const piece = (id: string, kind: Piece['kind'], tech: string, extra: Partial<Piece> = {}): Piece => ({ id, kind, tech, status: 'existing', ...extra });

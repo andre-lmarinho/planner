@@ -21,6 +21,6 @@ for (const name of Object.keys(SCENARIOS)) {
 }
 fs.writeFileSync(`${dir}/summaries.json`, JSON.stringify(summaries, null, 2) + '\n');
 
-const turistar = planFromDocument(parseDocument(fs.readFileSync(`${root}docs/examples/turistar.architecture.json`, 'utf8')));
+const turistar = planFromDocument(parseDocument(fs.readFileSync(`${root}tests/fixtures/turistar.architecture.json`, 'utf8')));
 fs.writeFileSync(`${dir}/turistar.md`, promptText(turistar.blocks));
 console.log(`captured ${Object.keys(SCENARIOS).length} scenarios and the Turistar`);

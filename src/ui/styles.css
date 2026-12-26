@@ -444,7 +444,7 @@ svg.focus .n.sys.hl{opacity:1}
 .share .muted{font-size:11.5px;line-height:1.45;margin:0}
 .readbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border:1px solid #7aa7ff55;border-radius:10px;background:#101826;color:#cfe0ff;font-family:var(--sans);font-size:12.5px;box-shadow:0 12px 30px #0008}
 .readbar[hidden]{display:none}
-.readonly #btnReset,.readonly #btnTuristar,.readonly #btnImport,
+.readonly #btnReset,.readonly #btnImport,
 .readonly [data-propopen],.readonly [data-remopen],.readonly .addreq,.readonly [data-decdrop],.readonly [data-unremove],
 .readonly [data-rm],.readonly [data-add],.readonly [data-rmreq],.readonly [data-rmdocreq],.readonly [data-rqunlink],.readonly [data-rqlink],
 .readonly [data-presentall],.readonly [data-justify],.readonly [data-unjustify],.readonly [data-undefer],.readonly .deferform,

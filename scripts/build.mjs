@@ -38,11 +38,7 @@ function wrap(file) {
   return `/* ---- ${file} ---- */\nconst ${varOf.get(file)} = (() => {\n${head.join('\n')}${head.length ? '\n' : ''}${body}\nreturn { ${exported.join(', ')} };\n})();`;
 }
 
-/** JSON files inlined as data, available to the app as EXAMPLES[name]. */
-const examples = Object.fromEntries(fs.readdirSync(path.join(root, 'docs/examples')).filter((f) => f.endsWith('.architecture.json'))
-  .map((f) => [f.replace('.architecture.json', ''), JSON.parse(read(`docs/examples/${f}`))]));
-
-const script = [`const EXAMPLES = ${JSON.stringify(examples)};`, ...modules.map(wrap)].join('\n');
+const script = modules.map(wrap).join('\n');
 const html = read('src/index.html')
   .replace('/*@STYLES*/', () => read('src/ui/styles.css').replace(/\n$/, ''))
   .replace('/*@SCRIPT*/', () => `<script>\n'use strict';\n${script}`);

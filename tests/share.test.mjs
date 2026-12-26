@@ -10,7 +10,7 @@ import { promptMarkdown } from '../src/pipeline.js';
 import { defaults } from './helpers.mjs';
 import { normalize } from '../src/configuration/normalize.js';
 
-const turistarText = fs.readFileSync(new URL('../docs/examples/turistar.architecture.json', import.meta.url), 'utf8');
+const turistarText = fs.readFileSync(new URL('./fixtures/turistar.architecture.json', import.meta.url), 'utf8');
 
 test('a document survives the link and gives the same prompt', async () => {
   const doc = parseDocument(turistarText), text = serialize(doc);

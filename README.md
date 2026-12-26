@@ -14,12 +14,12 @@ npm test        # golden, determinism, rule and model tests
 npm run check   # build + typecheck + tests
 ```
 
-Open `dist/index.html` in a browser. `#example=turistar` opens the Turistar architecture; `#system` opens the system view.
+Open `dist/index.html` in a browser. `#system` opens the system view.
 
 ### Two sources, one prompt
 
 - **The form** (left rail): answers become an architecture document (`fromLegacyConfig`). The prompt is the legacy one, except that each requirement carries its priority and acceptance criterion, and the architecture rules can block it (a queue nobody consumes) and their warnings show above the prompt.
-- **An `architecture.json`** (Import, or Example: Turistar): the document is the source. Existing pieces are context and the prompt covers only what changes: adopted pieces, pieces being removed and new connections, one PR each in dependency order. The rail shows the decisions, requirements and flows; requirements and decisions are edited there and saved in the browser, and new pieces are proposed there; existing pieces and connections are still edited in the file.
+- **An `architecture.json`** (Import, or a shared link): the document is the source. Existing pieces are context and the prompt covers only what changes: adopted pieces, pieces being removed and new connections, one PR each in dependency order. The rail shows the decisions, requirements and flows; requirements and decisions are edited there and saved in the browser, and new pieces are proposed there; existing pieces and connections are still edited in the file.
 
 ### Requirements
 
@@ -131,7 +131,7 @@ The architecture travels compressed in the part of the link after `#`, which bro
 
 ## Internal structure (mirrors spec §8)
 
-Everything is in English: code, interface copy, messages and the generated prompt. The source lives in `src/` as ES modules (JavaScript and TypeScript). `scripts/build.mjs` strips the types with Node's own stripper, wraps each module in its own scope, wires imports to exports in the order of `src/modules.json`, and inlines `docs/examples/*.architecture.json` as examples, all into `dist/index.html`.
+Everything is in English: code, interface copy, messages and the generated prompt. The source lives in `src/` as ES modules (JavaScript and TypeScript). `scripts/build.mjs` strips the types with Node's own stripper, wraps each module in its own scope, wires imports to exports in the order of `src/modules.json` and writes it all into `dist/index.html`.
 
 - `catalog/`: `ICONS`, `ECOSYSTEMS`, `TECH`, `QUESTIONS`, `APP_KINDS`, `REQUIREMENTS`, `STRATEGIES`
 - `configuration/`: `normalize`, `effective` (conditional questions, custom solutions), `validate`
@@ -155,4 +155,4 @@ Everything is in English: code, interface copy, messages and the generated promp
 - **Model** (`tests/model.test.ts`): the expected behavior of the architecture document: Turistar holds together, decisions, requirement priorities, what each piece brings with it, the map rules, and the conversion of all 28 scenarios with the same requirements met as today (except the Kafka queue nobody consumes, which no longer counts).
 
 
-The data model is described in [`docs/model-proposal.md`](docs/model-proposal.md), with the Turistar as the first architecture file ([`docs/examples/turistar.architecture.json`](docs/examples/turistar.architecture.json)).
+The data model is described in [`docs/model-proposal.md`](docs/model-proposal.md), with the Turistar as the first architecture file ([`tests/fixtures/turistar.architecture.json`](tests/fixtures/turistar.architecture.json)), the reference the tests use.

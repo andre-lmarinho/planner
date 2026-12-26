@@ -36,12 +36,10 @@ if (STRATEGIES[HASH.get('strategy')]) config.strategy = HASH.get('strategy');
 let ui = {proposal:null, removal:null, defer:null, decEdit:null, reqEdit:null, justify:null, open:'product', lens: HASH.has('plan') ? 'plan' : HASH.has('flow') ? 'flow' : HASH.has('system') ? 'system' : 'arch', flow: HASH.get('flow') || 'request', issuesOpen:false};
 /* Source of the architecture: the form (config) or an opened architecture.json (doc). */
 const DOC_KEY = 'bootstrap-planner.document.v1';
-const EXAMPLE_DOCS = typeof EXAMPLES === 'undefined' ? {} : EXAMPLES;
 let source = 'form', doc = null, plan = null;
 /* A read-only view of a shared link (stage 6): nothing is edited and nothing is saved in this browser. */
 let readOnly = false;
 try { const saved = localStorage.getItem(DOC_KEY); if (saved){ doc = parseDocument(saved); source = 'document'; } } catch(_){ doc = null; }
-if (EXAMPLE_DOCS[HASH.get('example')]){ doc = parseDocument(JSON.stringify(EXAMPLE_DOCS[HASH.get('example')])); source = 'document'; }
 if (source === 'document') ui.lens = 'system';
 if (HASH.get('open')) ui.open = HASH.get('open');
 let model = null;
@@ -1057,7 +1055,6 @@ document.getElementById('btnCopy').addEventListener('click', async () => {
 document.getElementById('btnMarkdown').addEventListener('click', () => { if (!plan.blocks) return toast('Resolve the errors before downloading'); download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); });
 function exportDocument(){ download('architecture.json', serialize(plan.doc), 'application/json'); toast('architecture.json downloaded'); }
 document.getElementById('btnDoc').addEventListener('click', exportDocument);
-document.getElementById('btnTuristar').addEventListener('click', () => EXAMPLE_DOCS.turistar && openDocument(parseDocument(JSON.stringify(EXAMPLE_DOCS.turistar)), 'Example opened: Turistar'));
 document.getElementById('btnExport').addEventListener('click', () => source === 'document' ? exportDocument() : download(`${slug()}.bootstrap.json`, JSON.stringify({tool:'bootstrap-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
 document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());
 /** A configuration from a file or a link, checked against the catalog. Throws when it is not one. */

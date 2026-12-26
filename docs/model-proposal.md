@@ -1,7 +1,7 @@
 # Proposal: the stage 2 data model
 
 Status: **approved and implemented** (stage 2). The core lives in `src/model/`. The interface has the System view, opens and downloads `architecture.json`, and the prompt comes from the document when the document is the source. Requirements have a priority, a verifiable criterion and links to pieces, all editable on screen (stage 3). Decisions are recorded on screen with a reason, a comparison with and without the piece, and a warning when something that already exists solves it; new pieces are proposed on screen (stage 4). An existing system gets PRs only for what changes, from the form (marking what the repository already has) or from the document (adopted pieces, new connections, removals with a reason); an undecided deployment target blocks unless it is deferred (stage 5). Any architecture opens from a link, editable or read-only, with no server involved (stage 6).
-Full example: [`examples/turistar.architecture.json`](examples/turistar.architecture.json).
+Reference architecture: [`tests/fixtures/turistar.architecture.json`](../tests/fixtures/turistar.architecture.json), used by the tests.
 
 ## The problem with the current model
 
@@ -185,9 +185,9 @@ When a piece's decision is opened, the model is evaluated twice and shows the di
 - Today's form stays the way in: answering "database = Postgres" creates the piece and the connection.
 - The document is serialized with lists sorted by `id` and no generated dates. The same document always produces the same file and the same prompt.
 
-## The Turistar example
+## The Turistar reference
 
-[`examples/turistar.architecture.json`](examples/turistar.architecture.json) was written from Turistar's `ARCHITECTURE.md`, `INFRASTRUCTURE.md`, `PRODUCT.md`, the events README and `package.json`.
+[`tests/fixtures/turistar.architecture.json`](../tests/fixtures/turistar.architecture.json) was written from Turistar's `ARCHITECTURE.md`, `INFRASTRUCTURE.md`, `PRODUCT.md`, the events README and `package.json`.
 
 - **Pieces and connections:** 19 pieces and 12 connections. They are Next.js (`web`), Supabase as a platform (Postgres, Auth and Realtime), four external services (Geoapify, CARTO, Wikidata, PostHog), hosting on Vercel, CI on GitHub Actions and the quality tooling.
 - **Real time on the map:** `supabase-realtime` is a piece. It has two connections: Postgres publishes `plan_events` and the browser subscribes to the channel. There is also the explicit `itinerary-sync` flow, which follows the diagram in `ARCHITECTURE.md`.

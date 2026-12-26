@@ -20,7 +20,7 @@ import { catalog, run } from './helpers.mjs';
 // @ts-ignore JS module without types
 import { systemGraph } from '../src/ui/system.js';
 
-const TURISTAR = new URL('../docs/examples/turistar.architecture.json', import.meta.url);
+const TURISTAR = new URL('./fixtures/turistar.architecture.json', import.meta.url);
 const turistar = (): ArchitectureDocument => parseDocument(fs.readFileSync(TURISTAR, 'utf8'));
 const prompt = (doc: ArchitectureDocument) => { const p = planFromDocument(doc); return p.blocks ? promptText(p.blocks) : null; };
 const prTitles = (text: string) => [...text.matchAll(/^### PR \d+: (.+)$/gm)].map((m) => m[1]);
