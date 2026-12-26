@@ -467,3 +467,8 @@ svg.focus .n.sys.hl{opacity:1}
 .connadd [data-connf="from"]{grid-column:1 / -1}
 .connadd [data-conngo]{grid-column:2;justify-self:end}
 .readonly .fixes,.readonly .connadd,.readonly [data-conndrop]{display:none !important}
+/* item 5: from the form to the decisions */
+.todoc{margin:14px 12px 18px;padding:12px;border:1px solid var(--line2);border-radius:10px;font-family:var(--sans);font-size:12.5px;line-height:1.45}
+.todoc p{margin:6px 0 8px}
+.todoc .warnline{color:#ffcf7a}
+.readonly .todoc{display:none}

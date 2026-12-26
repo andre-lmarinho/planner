@@ -10,6 +10,7 @@ export const TURISTAR = fs.readFileSync(new URL('../tests/fixtures/turistar.arch
 export async function openPage(page, { hash = '', storage = null } = {}) {
   await page.goto(PAGE);
   await page.evaluate((s) => { localStorage.clear(); if (s) for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, storage);
+  await page.goto('about:blank'); // a real load, so the page reads the hash at start
   await page.goto(PAGE + (hash ? '#' + hash : ''));
   await page.waitForFunction(() => window.__planner && window.__planner.state.plan);
 }

@@ -122,7 +122,7 @@ function previousWork(){ try { const w = JSON.parse(localStorage.getItem(PREVIOU
  * Saved work that would be lost is confirmed first (`what` names the action; `ask` false skips the question)
  * and kept as the previous copy.
  */
-function replaceWork(next, message, what = 'This', ask = true){
+function replaceWork(next, message, what = 'This', ask = true, keep = true){
   if (!next.config && next.source === 'form') next = {...next, config};
   let lost = null;
   if (!readOnly){
@@ -145,7 +145,7 @@ function replaceWork(next, message, what = 'This', ask = true){
     toast(`Could not open it: ${e.message}`);
     return false;
   }
-  if (lost) keepPrevious(lost);
+  if (lost && keep) keepPrevious(lost);
   if (message) toast(message);
   return true;
 }
@@ -249,6 +249,18 @@ function presentHTML(){
     ${groups.map(([cat, us]) => `<div class="pgroup"><span class="rql" style="color:${CATEGORIES[cat].color}">${CATEGORIES[cat].label}</span><div class="opts">${us.map(u => `<button class="opt sm ${model.present.has(u.id) ? 'on' : ''}" style="--c:${CATEGORIES[cat].color}" data-present="${esc(u.id)}" aria-pressed="${model.present.has(u.id)}">${iconHTML(u.icon || u.tech)}<span><b>${esc(u.label)}</b></span></button>`).join('')}</div></div>`).join('')}
   </div>`;
 }
+/** The way from the form to the decisions: the same configuration as an architecture document, with what changes on the way. */
+function toDocumentHTML(){
+  const unplanned = plan.unplanned || [];
+  const formPrs = model.plan.prs.length;
+  const docPlan = plan.blocks ? planFromDocument(plan.doc) : null;
+  const docPrs = docPlan && docPlan.blocks ? docPlan.blocks.filter(b => b.text.startsWith('### PR ')).length : null;
+  return `<div class="todoc"><b>Decide on the architecture</b>
+    <p>Open this configuration as an architecture document, to propose, defer or reject pieces and compare them. The form stays saved: <i>Back to the form</i> returns to it.</p>
+    ${docPrs !== null && docPrs !== formPrs ? `<p class="muted">The form groups the work into ${formPrs} PR${formPrs === 1 ? '' : 's'}; the document plans one PR per change, so it has ${docPrs}.</p>` : ''}
+    ${unplanned.length ? `<p class="warnline">Not carried to the document: ${esc(unplanned.map(u => u.label).join(', '))}. They are no piece of it, so the document cannot plan them: mark them as already in the repository, or build them with the form's prompt.</p>` : ''}
+    <button class="btn" data-todoc="1">Open the decisions</button></div>`;
+}
 function renderRail(){
   const done = SECTIONS.filter(s => sectionStatus(s.id) === 'ok').length;
   document.getElementById('dockRailCount').textContent = `${done}/${SECTIONS.length}`;
@@ -260,6 +272,7 @@ function renderRail(){
       <button class="sec-h" data-toggle="${s.id}"><span class="sec-n">${i+1}</span><span style="min-width:0"><span class="sec-t">${s.label}</span><span class="sec-s">${esc(sectionSummary(s.id))}</span></span><span class="dot ${sectionStatus(s.id)}"></span></button>
       <div class="sec-b">${ui.open === s.id ? sectionBody(s.id) : ''}</div></div>`;
   });
+  html += toDocumentHTML();
   const top = rail.scrollTop;
   rail.innerHTML = html;
   rail.scrollTop = top;
@@ -349,6 +362,10 @@ rail.addEventListener('click', ev => {
   if (t.dataset.rqpri){ editRequirement(source, source === 'document' ? doc : config, t.dataset.rqpri, {priority:t.dataset.v}); return update(); }
   if (t.dataset.rqunlink){ const id = t.dataset.rqunlink, r = plan.doc.requirements.find(x => x.id === id); editRequirement(source, source === 'document' ? doc : config, id, {pieces:(r.pieces || []).filter(x => x !== t.dataset.v)}); return update(); }
   if (t.dataset.addreq) return addCustomRequirement();
+  if (t.dataset.todoc){
+    // The form stays saved under its own key, so opening the document loses nothing: no question, no kept copy.
+    return replaceWork({source:'document', doc:parseDocument(serialize(plan.doc))}, 'Opened as an architecture document', '', false, false);
+  }
   if (t.dataset.rmdocreq){ doc.requirements = doc.requirements.filter(r => r.id !== t.dataset.rmdocreq); for (const x of doc.decisions) if (x.requirements) x.requirements = x.requirements.filter(id => id !== t.dataset.rmdocreq); return update(); }
   if (source === 'document') return;
   if (t.dataset.toggle){ ui.open = ui.open === t.dataset.toggle ? null : t.dataset.toggle; renderRail(); return; }
@@ -1162,7 +1179,11 @@ document.getElementById('btnCopy').addEventListener('click', async () => {
   catch { download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); toast('No clipboard access: downloaded as .md'); }
 });
 document.getElementById('btnMarkdown').addEventListener('click', () => { if (!plan.blocks) return toast('Resolve the errors before downloading'); download(`${slug()}-bootstrap-prompt.md`, promptText(), 'text/markdown'); });
-function exportDocument(){ download('architecture.json', serialize(plan.doc), 'application/json'); toast('architecture.json downloaded'); }
+function exportDocument(){
+  download('architecture.json', serialize(plan.doc), 'application/json');
+  const unplanned = source === 'form' ? plan.unplanned || [] : [];
+  toast(unplanned.length ? `architecture.json downloaded. Not in it: ${unplanned.map(u => u.label).join(', ')}` : 'architecture.json downloaded');
+}
 document.getElementById('btnDoc').addEventListener('click', exportDocument);
 document.getElementById('btnExport').addEventListener('click', () => source === 'document' ? exportDocument() : download(`${slug()}.bootstrap.json`, JSON.stringify({tool:'bootstrap-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
 document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());

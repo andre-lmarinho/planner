@@ -183,7 +183,7 @@ When a piece's decision is opened, the model is evaluated twice and shows the di
 
 ## Compatibility
 
-- The current format (`config.v3`) is converted to the document by `fromLegacyConfig`. It creates an `existing` piece for each unit, in `new` mode.
+- The current format (`config.v3`) is converted to the document by `fromLegacyConfig`. A new repository gives a `new` document with an `existing` piece for each unit. An existing repository gives an `existing` document: the units marked as present stay `existing`, the others become `proposed` pieces with an adopted decision, and connections to them are `proposed`. A deferred deployment target becomes a `Deployment target` piece with a `defer` decision (`pending` while undecided). Units that are no piece (authorization, logging…) are listed by `planFromConfig` as `unplanned`.
 - The stage 1 tests freeze the current prompt. After the conversion, a new project's prompt must come out the same, except for the new sections (decisions, context).
 - Today's form stays the way in: answering "database = Postgres" creates the piece and the connection.
 - The document is serialized with lists sorted by `id` and no generated dates. The same document always produces the same file and the same prompt.

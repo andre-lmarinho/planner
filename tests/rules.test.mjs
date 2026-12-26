@@ -101,7 +101,7 @@ describe('caught since stage 2 (were gaps in stage 1)', () => {
     c.decisions = { jobs: 'Nightly imports run in the background from day one.' };
     const p = planFromConfig(c);
     assert.ok(!issues(p).includes('warn piece.unjustified jobs'));
-    assert.deepEqual(p.doc.decisions.map((d) => [d.id, d.outcome]), [['keep-jobs', 'adopt']]);
+    assert.deepEqual(p.doc.decisions.map((d) => [d.id, d.outcome]), [['choose-hosting', 'defer'], ['keep-jobs', 'adopt']]);
     assert.match(p.blocks.map((b) => b.text).join('\n'), /### Recorded decisions\n\n- Keep \*\*River\*\*: Nightly imports run in the background from day one\./);
   });
 
