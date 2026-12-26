@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "0.4.0",
+  "project": {
+    "id": "turistar",
+    "name": "Turistar",
+    "description": "Open-source collaborative travel planner: itineraries, places, maps, expenses and real-time collaboration.",
+    "mode": "existing",
+    "repository": "turistar"
+  },
+  "strategies": {
+    "auth": { "session": "managed", "boundary": "server", "authz": "plan-membership", "enforcement": "services + database RPCs + row-level security" },
+    "tenancy": "rls",
+    "contract": "trpc",
+    "clientCache": "tanstack-query",
+    "validation": "zod"
+  },
+  "pieces": [
+    { "id": "biome", "kind": "tooling", "tech": "biome", "status": "existing", "notes": "Also enforces the features → modules import direction." },
+    { "id": "carto", "kind": "external", "tech": "custom", "custom": { "name": "CARTO basemap tiles", "docs": "https://carto.com/basemaps" }, "status": "existing", "provides": ["map.tiles"], "notes": "Key stays on the server; tiles go through /api/tiles/*." },
+    { "id": "geoapify", "kind": "external", "tech": "custom", "custom": { "name": "Geoapify", "docs": "https://apidocs.geoapify.com" }, "status": "existing", "provides": ["places.search", "geocoding"] },
+    { "id": "github-actions", "kind": "ci", "tech": "github-actions", "status": "existing", "settings": { "workflows": "ci, database-integration, release, codeql, dependency-review, lighthouse" } },
+    { "id": "husky", "kind": "tooling", "tech": "husky", "status": "existing", "settings": { "staged": "lint-staged" } },
+    { "id": "lighthouse", "kind": "tooling", "tech": "custom", "custom": { "name": "Lighthouse CI", "docs": "https://github.com/GoogleChrome/lighthouse-ci" }, "status": "existing", "provides": ["quality.performance-budget"] },
+    { "id": "offline-store", "kind": "storage", "tech": "custom", "custom": { "name": "IndexedDB (browser)", "docs": "https://developer.mozilla.org/docs/Web/API/IndexedDB_API" }, "status": "proposed", "provides": ["offline.persistence"], "notes": "Would keep pending itinerary edits across reloads." },
+    { "id": "playwright", "kind": "tooling", "tech": "playwright", "status": "existing", "notes": "Browser tests run against mocked Supabase data." },
+    { "id": "pnpm", "kind": "tooling", "tech": "pnpm", "status": "existing" },
+    { "id": "posthog", "kind": "external", "tech": "custom", "custom": { "name": "PostHog", "docs": "https://posthog.com/docs" }, "status": "existing", "provides": ["analytics.product"], "notes": "Optional: disabled without a project token." },
+    { "id": "supabase", "kind": "platform", "tech": "supabase", "status": "existing", "notes": "Local stack: API 54321, DB 54322, Studio 54323. Storage is enabled in config.toml but unused, so it is not a piece." },
+    { "id": "supabase-auth", "kind": "auth", "tech": "supabase-auth", "partOf": "supabase", "status": "existing", "provides": ["auth.sessions"] },
+    { "id": "supabase-db", "kind": "database", "tech": "postgres", "partOf": "supabase", "status": "existing", "provides": ["persistence", "authz.row-level"], "settings": { "version": "17", "migrations": "supabase/migrations", "access": "supabase-js with the viewer session; RLS" } },
+    { "id": "supabase-realtime", "kind": "realtime", "tech": "supabase-realtime", "partOf": "supabase", "status": "existing", "provides": ["realtime.db-changes"] },
+    { "id": "typescript", "kind": "tooling", "tech": "typescript", "status": "existing" },
+    { "id": "vercel", "kind": "hosting", "tech": "vercel", "status": "existing", "notes": "Which hosted project and domains are in use is not established by the repository." },
+    { "id": "vitest", "kind": "tooling", "tech": "vitest", "status": "existing" },
+    { "id": "web", "kind": "app", "tech": "nextjs", "status": "existing",
+      "app": { "role": "web", "eco": "ts", "path": "." },
+      "settings": { "router": "app", "contract": "trpc", "validation": "zod", "clientCache": "tanstack-query", "i18n": "next-intl", "maps": "leaflet", "dnd": "dnd-kit" } },
+    { "id": "wikidata", "kind": "external", "tech": "custom", "custom": { "name": "Wikidata", "docs": "https://www.wikidata.org/wiki/Wikidata:Data_access" }, "status": "existing", "provides": ["images.lookup"], "notes": "Optional cover image during plan creation." }
+  ],
+  "connections": [
+    { "id": "carto-tiles", "from": "web", "to": "carto", "kind": "proxies", "via": "http", "side": "server", "status": "existing", "label": "/api/tiles/*" },
+    { "id": "db-publishes-events", "from": "supabase-db", "to": "supabase-realtime", "kind": "publishes", "status": "existing", "label": "plan_events inserts" },
+    { "id": "geoapify-search", "from": "web", "to": "geoapify", "kind": "calls", "via": "http", "side": "server", "status": "existing", "label": "/api/places/*" },
+    { "id": "offline-queue", "from": "web", "to": "offline-store", "kind": "reads-writes", "side": "client", "status": "proposed", "label": "pending itinerary edits" },
+    { "id": "posthog-events", "from": "web", "to": "posthog", "kind": "publishes", "via": "http", "side": "client", "status": "existing", "label": "page views, duration, account id" },
+    { "id": "vercel-deploys-web", "from": "vercel", "to": "web", "kind": "deploys", "status": "existing" },
+    { "id": "web-auth-client", "from": "web", "to": "supabase-auth", "kind": "authenticates", "side": "client", "status": "existing", "label": "sign-in through the Supabase Auth client" },
+    { "id": "web-auth-server", "from": "web", "to": "supabase-auth", "kind": "authenticates", "side": "server", "status": "existing", "label": "proxy.ts refreshes session cookies" },
+    { "id": "web-db", "from": "web", "to": "supabase-db", "kind": "reads-writes", "via": "sql", "side": "server", "status": "existing", "label": "repositories and RPCs (append_plan_events) with the viewer session" },
+    { "id": "web-db-privileged", "from": "web", "to": "supabase-db", "kind": "reads", "via": "sql", "side": "server", "status": "existing", "label": "service role, username availability only" },
+    { "id": "web-realtime", "from": "web", "to": "supabase-realtime", "kind": "subscribes", "via": "websocket", "side": "client", "status": "existing", "label": "plan events channel" },
+    { "id": "wikidata-images", "from": "web", "to": "wikidata", "kind": "calls", "via": "http", "side": "server", "status": "existing", "label": "cover image lookup" }
+  ],
+  "requirements": [
+    { "id": "access", "text": "Only the owner and members can see or edit a plan", "source": "catalog", "catalogId": "roles", "priority": "must",
+      "acceptance": "A signed-in non-member gets no plan data from the planner page, a tRPC procedure or a direct database query.", "needs": ["auth.sessions", "authz.row-level"] },
+    { "id": "analytics", "text": "Know how the product is used", "source": "free", "priority": "could",
+      "acceptance": "Page views are recorded when a PostHog token is configured and nothing is sent without it.", "needs": ["analytics.product"] },
+    { "id": "auth", "text": "Travelers sign up and sign in", "source": "catalog", "catalogId": "auth", "priority": "must",
+      "acceptance": "Sign-up, sign-in and sign-out work, and an anonymous planner visit redirects to login.", "needs": ["auth.sessions"] },
+    { "id": "collaboration", "text": "Several people edit the same itinerary in real time", "source": "free", "priority": "must",
+      "acceptance": "Two members editing one plan see each other's activity changes without reloading; a version conflict reloads and retries instead of overwriting.", "needs": ["realtime.db-changes", "persistence"], "pieces": ["supabase-realtime"] },
+    { "id": "delivery", "text": "Frequent, safe releases", "source": "catalog", "catalogId": "delivery", "priority": "should",
+      "acceptance": "Every pull request runs lint, type checks, unit tests, a build and browser tests before merge." },
+    { "id": "maps", "text": "See the trip on a map", "source": "free", "priority": "should",
+      "acceptance": "Activities with coordinates appear on the map without exposing the tile key to the browser.", "needs": ["map.tiles"] },
+    { "id": "offline", "text": "Keep editing offline without losing changes", "source": "free", "priority": "could",
+      "acceptance": "Edits made offline survive a reload and sync when the connection returns.", "needs": ["offline.persistence"] },
+    { "id": "persist", "text": "Itineraries and expenses persist", "source": "catalog", "catalogId": "persist", "priority": "must",
+      "acceptance": "A plan, its days, activities and expenses are the same after a reload and on another device.", "needs": ["persistence"] },
+    { "id": "search", "text": "Find places and destinations", "source": "free", "priority": "should",
+      "acceptance": "Typing a place name returns suggestions with coordinates through a server endpoint.", "needs": ["places.search"] }
+  ],
+  "decisions": [
+    { "id": "offline-editing", "subject": { "pieces": ["offline-store"] },
+      "question": "Persist pending edits in the browser to support offline editing?",
+      "reason": "Pending edits live only in memory today, so a reload can lose them. Persisting them is not enough: offline editing also needs rules for resolving conflicts against the versioned event log.",
+      "outcome": "defer",
+      "condition": "Rules for resolving offline conflicts against plan_events versions are defined.",
+      "requirements": ["offline"] },
+    { "id": "realtime-transport", "subject": { "pieces": ["supabase-realtime"] },
+      "question": "How do connected editors receive each other's itinerary events?",
+      "reason": "INFERRED, confirm: Supabase already provides the database and auth, and Realtime delivers plan_events inserts to subscribed editors without running a separate WebSocket server. HTTP responses and Realtime messages confirm events through the same ordered path.",
+      "outcome": "adopt",
+      "alternatives": ["dedicated WebSocket server", "polling"],
+      "requirements": ["collaboration"] }
+  ],
+  "flows": [
+    { "id": "itinerary-sync", "title": "Editing an itinerary",
+      "steps": [
+        { "piece": "web", "side": "client", "checks": ["usePlannerDocument turns the edit into an operation such as activity.updated", "usePlanCollaboration queues it and renders confirmed state plus pending edits"] },
+        { "piece": "web", "side": "server", "via": "trpc", "checks": ["viewer.events.append validates the batch with the shared schema", "EventsService builds the next snapshot"] },
+        { "piece": "supabase-db", "via": "rpc", "checks": ["append_plan_events checks membership and base_version", "Events and snapshot are stored in one transaction", "A version mismatch returns the current version and no events"] },
+        { "piece": "supabase-realtime", "checks": ["New plan_events reach every subscribed editor"] },
+        { "piece": "web", "side": "client", "checks": ["HTTP and Realtime confirmations follow the same version order", "Gaps trigger a fetch; conflicts reload before retrying"] }
+      ] }
+  ]
+}

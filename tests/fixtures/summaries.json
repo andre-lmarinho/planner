@@ -1,0 +1,8410 @@
+{
+  "default-grouped": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "default-single": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Bootstrap",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env",
+          "app:a1",
+          "app:a2",
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer",
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit",
+          "email",
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e",
+          "ci"
+        ],
+        "direct": []
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "default-per-tech": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "TypeScript toolchain (pnpm)",
+        "level": 0,
+        "units": [
+          "tool:ts"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Go toolchain (Go modules)",
+        "level": 0,
+        "units": [
+          "tool:go"
+        ],
+        "direct": []
+      },
+      {
+        "n": 3,
+        "title": "Task / just",
+        "level": 1,
+        "units": [
+          "mono"
+        ],
+        "direct": [
+          "pr:tool:ts",
+          "pr:tool:go"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "TypeScript",
+        "level": 1,
+        "units": [
+          "ts"
+        ],
+        "direct": [
+          "pr:tool:ts"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Typed environment",
+        "level": 2,
+        "units": [
+          "env"
+        ],
+        "direct": [
+          "pr:tool:go",
+          "pr:ts"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "web (Next.js)",
+        "level": 3,
+        "units": [
+          "app:a1"
+        ],
+        "direct": [
+          "pr:mono",
+          "pr:env"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "api (Gin)",
+        "level": 3,
+        "units": [
+          "app:a2"
+        ],
+        "direct": [
+          "pr:mono",
+          "pr:env"
+        ]
+      },
+      {
+        "n": 8,
+        "title": "PostgreSQL",
+        "level": 3,
+        "units": [
+          "db"
+        ],
+        "direct": [
+          "pr:mono",
+          "pr:env"
+        ]
+      },
+      {
+        "n": 9,
+        "title": "Redis",
+        "level": 2,
+        "units": [
+          "redis"
+        ],
+        "direct": [
+          "pr:mono"
+        ]
+      },
+      {
+        "n": 10,
+        "title": "Clerk",
+        "level": 4,
+        "units": [
+          "auth"
+        ],
+        "direct": [
+          "pr:app:a2"
+        ]
+      },
+      {
+        "n": 11,
+        "title": "Authorization",
+        "level": 5,
+        "units": [
+          "authz"
+        ],
+        "direct": [
+          "pr:auth",
+          "pr:db"
+        ]
+      },
+      {
+        "n": 12,
+        "title": "REST + OpenAPI",
+        "level": 4,
+        "units": [
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app:a1",
+          "pr:app:a2"
+        ]
+      },
+      {
+        "n": 13,
+        "title": "Rendering & HTTP caching",
+        "level": 4,
+        "units": [
+          "cdn"
+        ],
+        "direct": [
+          "pr:app:a1"
+        ]
+      },
+      {
+        "n": 14,
+        "title": "Server cache",
+        "level": 4,
+        "units": [
+          "cache"
+        ],
+        "direct": [
+          "pr:app:a2",
+          "pr:redis"
+        ]
+      },
+      {
+        "n": 15,
+        "title": "Client data cache",
+        "level": 5,
+        "units": [
+          "clientCache"
+        ],
+        "direct": [
+          "pr:apiLayer"
+        ]
+      },
+      {
+        "n": 16,
+        "title": "Errors & input validation",
+        "level": 5,
+        "units": [
+          "errors"
+        ],
+        "direct": [
+          "pr:apiLayer"
+        ]
+      },
+      {
+        "n": 17,
+        "title": "Structured logging",
+        "level": 4,
+        "units": [
+          "logging"
+        ],
+        "direct": [
+          "pr:app:a1",
+          "pr:app:a2"
+        ]
+      },
+      {
+        "n": 18,
+        "title": "Observability",
+        "level": 5,
+        "units": [
+          "observability"
+        ],
+        "direct": [
+          "pr:logging"
+        ]
+      },
+      {
+        "n": 19,
+        "title": "Rate limiting",
+        "level": 4,
+        "units": [
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:app:a2",
+          "pr:redis"
+        ]
+      },
+      {
+        "n": 20,
+        "title": "Resend",
+        "level": 4,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app:a2"
+        ]
+      },
+      {
+        "n": 21,
+        "title": "TypeScript lint & format (Biome)",
+        "level": 4,
+        "units": [
+          "lint:ts"
+        ],
+        "direct": [
+          "pr:app:a1"
+        ]
+      },
+      {
+        "n": 22,
+        "title": "TypeScript tests (Vitest)",
+        "level": 4,
+        "units": [
+          "test:ts"
+        ],
+        "direct": [
+          "pr:app:a1"
+        ]
+      },
+      {
+        "n": 23,
+        "title": "Go lint & format (golangci-lint)",
+        "level": 4,
+        "units": [
+          "lint:go"
+        ],
+        "direct": [
+          "pr:app:a2"
+        ]
+      },
+      {
+        "n": 24,
+        "title": "Go tests (go test)",
+        "level": 4,
+        "units": [
+          "test:go"
+        ],
+        "direct": [
+          "pr:app:a2"
+        ]
+      },
+      {
+        "n": 25,
+        "title": "Lefthook",
+        "level": 5,
+        "units": [
+          "hooks"
+        ],
+        "direct": [
+          "pr:lint:ts",
+          "pr:lint:go"
+        ]
+      },
+      {
+        "n": 26,
+        "title": "Playwright",
+        "level": 4,
+        "units": [
+          "e2e"
+        ],
+        "direct": [
+          "pr:app:a1"
+        ]
+      },
+      {
+        "n": 27,
+        "title": "GitHub Actions",
+        "level": 5,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:lint:ts",
+          "pr:lint:go",
+          "pr:test:ts",
+          "pr:test:go",
+          "pr:e2e"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "all-requirements": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "no-requirements": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:deploy"
+    ],
+    "met": [],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "existing-repo": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-ts": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "mono": [
+        "tool:ts"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:ts",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:ts",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1",
+        "app:a2"
+      ],
+      "test:ts": [
+        "app:a1",
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "test:ts",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-python": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:python",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:python",
+      "test:python",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:python": [],
+      "mono": [
+        "tool:ts",
+        "tool:python"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:python",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:python",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:python",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:python",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:python": [
+        "app:a2"
+      ],
+      "test:python": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:python"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:python",
+        "test:ts",
+        "test:python",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:python",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:python",
+          "test:python",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-go": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-rust": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:rust",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:rust",
+      "test:rust",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:rust": [],
+      "mono": [
+        "tool:ts",
+        "tool:rust"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:rust",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:rust",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:rust",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:rust",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:rust": [
+        "app:a2"
+      ],
+      "test:rust": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:rust"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:rust",
+        "test:ts",
+        "test:rust",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:rust",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:rust",
+          "test:rust",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-php": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:php",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:php",
+      "test:php",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:php": [],
+      "mono": [
+        "tool:ts",
+        "tool:php"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:php",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:php",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:php",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:php",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:php": [
+        "app:a2"
+      ],
+      "test:php": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:php"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:php",
+        "test:ts",
+        "test:php",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:php",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:php",
+          "test:php",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-jvm": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:jvm",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:jvm",
+      "test:jvm",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:jvm": [],
+      "mono": [
+        "tool:ts",
+        "tool:jvm"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:jvm",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:jvm",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:jvm",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:jvm",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:jvm": [
+        "app:a2"
+      ],
+      "test:jvm": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:jvm"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:jvm",
+        "test:ts",
+        "test:jvm",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:jvm",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:jvm",
+          "test:jvm",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-dotnet": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:dotnet",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:dotnet",
+      "test:dotnet",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:dotnet": [],
+      "mono": [
+        "tool:ts",
+        "tool:dotnet"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:dotnet",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:dotnet",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:dotnet",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:dotnet",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:dotnet": [
+        "app:a2"
+      ],
+      "test:dotnet": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:dotnet"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:dotnet",
+        "test:ts",
+        "test:dotnet",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:dotnet",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:dotnet",
+          "test:dotnet",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-ruby": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:ruby",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:ruby",
+      "test:ruby",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:ruby": [],
+      "mono": [
+        "tool:ts",
+        "tool:ruby"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:ruby",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:ruby",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:ruby",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:ruby",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:ruby": [
+        "app:a2"
+      ],
+      "test:ruby": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:ruby"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:ruby",
+        "test:ts",
+        "test:ruby",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:ruby",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:ruby",
+          "test:ruby",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-other-language": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:other",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:other": [],
+      "mono": [
+        "tool:ts",
+        "tool:other"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:other",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:other",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:other",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:other",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "hooks": [
+        "lint:ts"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "test:ts",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:other",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:roles",
+      "gap:teams",
+      "gap:uploads",
+      "gap:background",
+      "gap:payments",
+      "gap:marketing",
+      "gap:mobile",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "email",
+      "partners",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "web-only": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "ts",
+      "env",
+      "app:a1",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "env"
+      ],
+      "db": [
+        "tool:ts",
+        "env"
+      ],
+      "redis": [
+        "tool:ts"
+      ],
+      "auth": [
+        "app:a1"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a1",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1"
+      ],
+      "observability": [
+        "app:a1",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a1",
+        "redis"
+      ],
+      "email": [
+        "app:a1"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "hooks": [
+        "lint:ts"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "test:ts",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "spa-only": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "ts",
+      "env",
+      "app:a1",
+      "cdn",
+      "clientCache",
+      "observability",
+      "lint:ts",
+      "test:ts",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "env"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "clientCache": [
+        "app:a1"
+      ],
+      "observability": [
+        "app:a1"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "hooks": [
+        "lint:ts"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "test:ts",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Cross-cutting Runtime",
+        "level": 2,
+        "units": [
+          "cdn",
+          "clientCache",
+          "observability"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:auth",
+      "gap:social",
+      "gap:persist",
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "api-only": {
+    "errors": [],
+    "units": [
+      "tool:go",
+      "env",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "cache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "ci"
+    ],
+    "deps": {
+      "tool:go": [],
+      "env": [
+        "tool:go"
+      ],
+      "app:a2": [
+        "tool:go",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "env"
+      ],
+      "redis": [
+        "tool:go"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "errors": [
+        "app:a2"
+      ],
+      "logging": [
+        "app:a2"
+      ],
+      "observability": [
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:go"
+      ],
+      "ci": [
+        "lint:go",
+        "test:go"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:go",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:go",
+          "test:go",
+          "hooks"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "custom-cache-and-free-requirement": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "python-celery-stripe": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:python",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "app:a3",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "jobs",
+      "email",
+      "payments",
+      "lint:ts",
+      "test:ts",
+      "lint:python",
+      "test:python",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:python": [],
+      "mono": [
+        "tool:ts",
+        "tool:python"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:python",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:python",
+        "mono",
+        "env"
+      ],
+      "app:a3": [
+        "tool:python",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:python",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:python",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2",
+        "app:a3"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "app:a3",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "jobs": [
+        "app:a2",
+        "app:a3",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "payments": [
+        "app:a2",
+        "db",
+        "auth"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:python": [
+        "app:a2",
+        "app:a3"
+      ],
+      "test:python": [
+        "app:a2",
+        "app:a3"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:python"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:python",
+        "test:ts",
+        "test:python",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:python",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2",
+          "app:a3"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 3,
+        "units": [
+          "jobs",
+          "email",
+          "payments"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:python",
+          "test:python",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "background",
+      "payments",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No file storage.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "async",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "jobs",
+        "stations": [
+          "server",
+          "queue",
+          "worker",
+          "effects"
+        ]
+      },
+      {
+        "id": "webhook",
+        "stations": [
+          "provider",
+          "server",
+          "idempotency",
+          "process"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "queue-without-requirement": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "app:a3",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "jobs",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "app:a3": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2",
+        "app:a3"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "app:a3",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "jobs": [
+        "app:a2",
+        "app:a3",
+        "db"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2",
+        "app:a3"
+      ],
+      "test:go": [
+        "app:a2",
+        "app:a3"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2",
+          "app:a3"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 3,
+        "units": [
+          "jobs",
+          "email"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "async",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "jobs",
+        "stations": [
+          "server",
+          "queue",
+          "worker",
+          "effects"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "second-python-api": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:python",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "app:a4",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:python",
+      "test:python",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:python": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:python",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:python",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "app:a4": [
+        "tool:python",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "app:a4",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2",
+        "app:a4"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "app:a4",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:python": [
+        "app:a4"
+      ],
+      "test:python": [
+        "app:a4"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:python",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:python",
+        "lint:go",
+        "test:ts",
+        "test:python",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:python",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2",
+          "app:a4"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:python",
+          "test:python",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "no-redis": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No server-side cache.",
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing.",
+      "No rate limiting."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "kafka-custom-without-consumer": {
+    "errors": [],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "jobs",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "jobs": [
+        "app:a2"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "jobs",
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "background",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "async",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "jobs",
+        "stations": [
+          "server",
+          "queue",
+          "worker",
+          "effects"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "blocked-payments-without-db": {
+    "errors": [
+      "Pagamentos precisam de banco para registrar eventos de webhook."
+    ],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "payments",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "payments": [
+        "app:a2",
+        "auth"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 3,
+        "units": [
+          "email",
+          "payments"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:persist",
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No database or data access layer.",
+      "No background job system.",
+      "No file storage.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "webhook",
+        "stations": [
+          "provider",
+          "server",
+          "idempotency",
+          "process"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "blocked-tenancy-without-org": {
+    "errors": [
+      "Isolamento multi-tenant precisa de autorização por organização."
+    ],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "tenancy",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "tenancy": [
+        "db",
+        "authz"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "tenancy",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "blocked-river-without-worker": {
+    "errors": [
+      "River precisa de uma aplicação Worker em Go para consumir a fila."
+    ],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "jobs",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2",
+        "redis"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "jobs": [
+        "app:a2",
+        "db"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 3,
+        "units": [
+          "jobs",
+          "email"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "async",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "jobs",
+        "stations": [
+          "server",
+          "queue",
+          "worker",
+          "effects"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  },
+  "blocked-custom-without-name": {
+    "errors": [
+      "Dê um nome à solução personalizada em “Cache no servidor”."
+    ],
+    "units": [
+      "tool:ts",
+      "tool:go",
+      "mono",
+      "ts",
+      "env",
+      "app:a1",
+      "app:a2",
+      "db",
+      "redis",
+      "auth",
+      "authz",
+      "apiLayer",
+      "cdn",
+      "cache",
+      "clientCache",
+      "errors",
+      "logging",
+      "observability",
+      "ratelimit",
+      "email",
+      "lint:ts",
+      "test:ts",
+      "lint:go",
+      "test:go",
+      "hooks",
+      "e2e",
+      "ci"
+    ],
+    "deps": {
+      "tool:ts": [],
+      "tool:go": [],
+      "mono": [
+        "tool:ts",
+        "tool:go"
+      ],
+      "ts": [
+        "tool:ts"
+      ],
+      "env": [
+        "tool:ts",
+        "tool:go",
+        "ts"
+      ],
+      "app:a1": [
+        "tool:ts",
+        "ts",
+        "mono",
+        "env"
+      ],
+      "app:a2": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "db": [
+        "tool:go",
+        "mono",
+        "env"
+      ],
+      "redis": [
+        "tool:go",
+        "mono"
+      ],
+      "auth": [
+        "app:a2"
+      ],
+      "authz": [
+        "auth",
+        "db"
+      ],
+      "apiLayer": [
+        "app:a1",
+        "app:a2"
+      ],
+      "cdn": [
+        "app:a1"
+      ],
+      "cache": [
+        "app:a2"
+      ],
+      "clientCache": [
+        "app:a1",
+        "apiLayer"
+      ],
+      "errors": [
+        "app:a1",
+        "app:a2",
+        "apiLayer"
+      ],
+      "logging": [
+        "app:a1",
+        "app:a2"
+      ],
+      "observability": [
+        "app:a1",
+        "app:a2",
+        "logging"
+      ],
+      "ratelimit": [
+        "app:a2",
+        "redis"
+      ],
+      "email": [
+        "app:a2"
+      ],
+      "lint:ts": [
+        "app:a1"
+      ],
+      "test:ts": [
+        "app:a1"
+      ],
+      "lint:go": [
+        "app:a2"
+      ],
+      "test:go": [
+        "app:a2"
+      ],
+      "hooks": [
+        "lint:ts",
+        "lint:go"
+      ],
+      "e2e": [
+        "app:a1"
+      ],
+      "ci": [
+        "lint:ts",
+        "lint:go",
+        "test:ts",
+        "test:go",
+        "ts",
+        "e2e"
+      ]
+    },
+    "prs": [
+      {
+        "n": 1,
+        "title": "Repository Foundation",
+        "level": 0,
+        "units": [
+          "tool:ts",
+          "tool:go",
+          "mono",
+          "ts",
+          "env"
+        ],
+        "direct": []
+      },
+      {
+        "n": 2,
+        "title": "Applications",
+        "level": 1,
+        "units": [
+          "app:a1",
+          "app:a2"
+        ],
+        "direct": [
+          "pr:found"
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Data, Identity & Access",
+        "level": 2,
+        "units": [
+          "db",
+          "redis",
+          "auth",
+          "authz",
+          "apiLayer"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Cross-cutting Runtime",
+        "level": 3,
+        "units": [
+          "cdn",
+          "cache",
+          "clientCache",
+          "errors",
+          "logging",
+          "observability",
+          "ratelimit"
+        ],
+        "direct": [
+          "pr:data"
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Integrations",
+        "level": 2,
+        "units": [
+          "email"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Quality & Testing",
+        "level": 2,
+        "units": [
+          "lint:ts",
+          "test:ts",
+          "lint:go",
+          "test:go",
+          "hooks",
+          "e2e"
+        ],
+        "direct": [
+          "pr:app"
+        ]
+      },
+      {
+        "n": 7,
+        "title": "CI & Delivery",
+        "level": 3,
+        "units": [
+          "ci"
+        ],
+        "direct": [
+          "pr:qual"
+        ]
+      }
+    ],
+    "gaps": [
+      "gap:marketing",
+      "gap:deploy"
+    ],
+    "met": [
+      "auth",
+      "social",
+      "persist",
+      "performance",
+      "observability",
+      "delivery"
+    ],
+    "exclusions": [
+      "No background job system.",
+      "No file storage.",
+      "No payments.",
+      "No distributed tracing."
+    ],
+    "flows": [
+      {
+        "id": "request",
+        "stations": [
+          "client",
+          "edge",
+          "web",
+          "contract",
+          "server",
+          "data",
+          "ext"
+        ]
+      },
+      {
+        "id": "write",
+        "stations": [
+          "client",
+          "contract",
+          "server",
+          "data",
+          "invalidate",
+          "effects"
+        ]
+      },
+      {
+        "id": "auth",
+        "stations": [
+          "client",
+          "provider",
+          "session",
+          "server",
+          "signout"
+        ]
+      },
+      {
+        "id": "delivery",
+        "stations": [
+          "commit",
+          "review",
+          "ci",
+          "merge",
+          "deploy"
+        ]
+      }
+    ]
+  }
+}

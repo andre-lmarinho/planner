@@ -1,0 +1,107 @@
+# Bootstrap Planner
+
+Visual planner for architecture and simple business requirements. Every decision shows up as a node on a map, and **one configuration always produces one implementation prompt** (Spec Amendment 001).
+
+The create-app-mvp shipped a ready-made infrastructure. This tool doesn't. It walks you through each decision and shows its consequences while you make it.
+
+## Running it
+
+Requires Node 22 or newer. There are no dependencies to install.
+
+```bash
+npm run build   # writes dist/index.html, a single file that opens from file://
+npm test        # golden, determinism and rule tests
+```
+
+Open `dist/index.html` in a browser.
+
+- `#plan` opens the execution plan view; `#flow` opens the flows (`#flow=write`, `auth`, `jobs`, `webhook`, `delivery`).
+- `&open=auth` opens a section of the decision rail.
+- `#plan&strategy=per-tech|single|grouped` picks a strategy.
+
+## The idea: one graph, several readings
+
+| Reading | Shows | Answers |
+|---|---|---|
+| **Architecture** | Business requirements → apps → the glue → data/identity → integrations → foundation, with quality & delivery as a side rail | "What am I building and why?" |
+| **Flows** | How the system behaves at run time, one flow per concern (below). Each step shows its checks: cache, identity, protection, errors. Green arcs answer early (cache HIT, duplicate webhook), red arcs are rejections | "Where does each concern live, and who answers first?" |
+| **Execution plan** | The same nodes moved into PRs, with stages running top to bottom and arrows between them | "In what order, and what can run in parallel?" |
+| **Prompt** | The single Markdown prompt, where each block traces back to nodes | "What exactly will the agent receive?" |
+
+### Flows
+
+A flow only appears when the architecture has what it needs. Flows that don't apply are disabled in the selector.
+
+| Flow | Path |
+|---|---|
+| **Read** | client → CDN → web → contract → server (rate limit, validation, session, authorization, cache) → data |
+| **Write** | form → contract → server checks → transaction (409 conflict) → invalidation (cache tags, CDN, client queries) → side effects |
+| **Sign-in & session** | methods → provider (rate limit, hashing, OAuth + PKCE, magic link, WebAuthn) → session → next requests (401/403) → sign-out |
+| **Jobs** | producer (ids only, after commit) → queue backend → worker (idempotent, backoff, dead-letter) → effects |
+| **Webhooks** | provider → endpoint (raw body, signature 400) → idempotency (duplicate → 200) → processing |
+| **Delivery** | commit + hooks → PR → CI checks per ecosystem → merge → deploy (or pending decision) |
+
+Observability and configuration appear as rails that cross every flow. The prompt gets a *System flows* section with one subsection per flow.
+
+## Every major ecosystem
+
+Each application picks a **language** and then a **framework** from that ecosystem: TypeScript, Python, Go, Rust, PHP, JVM (Java/Kotlin), .NET, Ruby and Dart/Flutter. A polyglot repo is fine. The default example is Next.js + a Go API (Gin).
+
+- Toolchain, lint and test questions are generated **per ecosystem in the repo** (for example, `pnpm` + Biome + Vitest for TS and Go modules + golangci-lint + go test for Go).
+- Server-side options (ORM, auth, jobs, validation) are filtered by the **main server's** ecosystem and framework: sqlc/GORM/ent for Go, SQLx/Diesel/SeaORM for Rust, Eloquent/Doctrine for PHP, EF Core/Dapper for .NET, and so on. Framework-specific options (Django ORM, Devise, Laravel Queues) only show up for that framework.
+- The prompt adapts per ecosystem: version pinning, module paths, the logger and Redis client, and the exact check commands (`cargo clippy`, `vendor/bin/phpstan`, `./gradlew test`, `dotnet format`…).
+
+## Solutions not in the catalog
+
+Most questions offer **"Outro…"**. Give it a name and, optionally, a docs URL. The same goes for frameworks ("Outro" in the framework row) and languages ("Outra", e.g. Elixir).
+
+- On the map, custom choices get a dashed border and a monogram icon.
+- In the prompt they're treated as confirmed choices under *User-specified solutions*, with an instruction to verify them and to stop and report instead of substituting.
+- A custom choice without a name blocks the prompt.
+
+**Business requirements** can also be written as free text. They show up as blue nodes and go into the prompt as context the architecture must stay compatible with.
+
+## The glue: cross-cutting strategies
+
+The decisions that connect apps, data and infrastructure have their own group in the rail and their own band on the map:
+
+- **Authentication & access**: identity provider, sign-in methods (multiple choice), session model (database, JWT, managed), where the request is blocked (route, middleware + recheck, API guard), authorization (ownership, RBAC, organizations) and tenant isolation (tenantId, RLS, schema).
+- **Rendering & cache**: rendering (hybrid, SSR, SPA), CDN/HTTP cache, server cache (Redis, memory, framework cache), client cache and **invalidation** (TTL, tags, events).
+- **Integrations & async**: jobs, files, email, payments.
+- **Operations & resilience**: typed env, validation, typed errors at the boundary, structured logs, Sentry, OpenTelemetry, rate limiting.
+
+Infrastructure that several features share shows up once. For example, a single **Redis** node lists everyone who uses it (cache, rate limit, queues). Inconsistent combinations block the prompt and offer a fix: magic link without email (self-hosted auth), a queue library without a worker in the right language, Postgres-backed queues without Postgres, multi-tenant without organizations, payments without a database.
+
+## Interface
+
+- **Side panels**: drag the edge of either panel to resize it. Dragging it far enough, double-clicking the edge, the header button or the `[` / `]` keys collapse it into a thin strip. The layout persists between visits.
+- **Icons**: every technology has its official icon ([Simple Icons](https://simpleicons.org), CC0), embedded in the file. Technologies without one get a monogram.
+- **Canvas**: zoom with the wheel or + and −, pan by dragging, double-click to reframe. The keys A / F / P switch views.
+- **Requirement chips**: green when a selected technology covers the requirement, amber when it doesn't. An unmet requirement creates a dashed **pending** node, which goes into *Unresolved decisions* in the prompt.
+- **Explicit exclusions** (anything set to "None") appear struck through in a corner and are listed in the prompt.
+- **Cross-highlighting**: hovering a node highlights the prompt lines it generated. Hovering a prompt block highlights its nodes. Clicking a node or a flow check opens the decision behind it.
+- **Pipeline strip**: Configuration → Validation → Dependencies → Glue → Requirements → Plan → Prompt, showing where it's blocked. An invalid configuration does **not** produce a prompt; the panel lists the fixes instead.
+
+## Internal structure (mirrors spec §8)
+
+All code is in English; the UI copy is in Portuguese and the generated prompt is in English. The source lives in `src/` as ES modules, and `scripts/build.mjs` joins them, in the order of `src/modules.json`, into one classic script inside `dist/index.html`.
+
+- `catalog/`: `ICONS`, `ECOSYSTEMS`, `TECH`, `QUESTIONS`, `APP_KINDS`, `REQUIREMENTS`, `STRATEGIES`
+- `configuration/`: `normalize`, `effective` (conditional questions, custom solutions), `validate`
+- `planner/`: `buildUnits`, `topo` (Kahn with deterministic tie-breaking and cycle detection), `reduce` (transitive reduction), `buildPlan` (the 3 strategies), `analyze`
+- `flows/`: `buildRequestFlow`, `buildWriteFlow`, `buildAuthFlow`, `buildJobsFlow`, `buildWebhookFlow`, `buildDeliveryFlow`
+- `generator/`: `generatePrompt` → traceable blocks `{text, refs}` → one Markdown file, deterministic (fingerprint = FNV of the catalog version and the configuration serialized with sorted keys)
+- `pipeline.js`: `runPipeline(config)`, the single entry point used by the UI and the tests
+- `ui/`: layout, icon rendering, the app (rail, canvas, prompt panel, export) and the styles
+
+`ICONS` is filled from the `simple-icons` package by `scripts/inject-icons.mjs`, which collects every `icon:` slug in `src/catalog/` and embeds the matching SVG path and brand color into `src/catalog/icons.js`.
+
+## Tests
+
+- **Golden** (`tests/golden.test.mjs`): 28 scenarios in `tests/scenarios.mjs` must reproduce the units, dependencies, PRs, gaps, flows and prompt captured from the original single-file prototype (`tests/fixtures/`, written by `scripts/capture-legacy-fixtures.mjs`).
+- **Determinism** (`tests/determinism.test.mjs`): same configuration, same prompt, whatever the key order; exactly one H1 per prompt.
+- **Rules** (`tests/rules.test.mjs`): the validations that already work, plus the gaps the analysis found, pinned as current behavior and tagged with the stage expected to change them.
+
+`prototype/index.html` is the original single file, kept as the reference the fixtures were captured from. The build output is byte-identical to it apart from the stage 1 changes (canonical fingerprint, `runPipeline`).
+
+The data model for the next stage is proposed in [`docs/model-proposal.md`](docs/model-proposal.md), with the Turistar as the example.

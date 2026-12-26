@@ -1,0 +1,36 @@
+const ECO_ORDER = ['ts','python','go','rust','php','jvm','dotnet','ruby','dart','other'];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const ECOSYSTEMS = {
+  ts:     {label:'TypeScript', icon:'typescript', manifest:()=>'package.json', mod:n=>`src/${n}.ts`,
+           tools:{pm:['pnpm','npm','yarn','bun'], lint:['biome','eslint','oxlint'], test:['vitest','jest','node-test']},
+           logger:'pino', redis:'ioredis', memory:'lru-cache', env:'a schema in the selected validation library', build:x=>`${x.run} build`},
+  python: {label:'Python', icon:'python', manifest:()=>'pyproject.toml', mod:n=>`app/${n}.py`,
+           tools:{pm:['uv','poetry'], lint:['ruff'], test:['pytest']},
+           logger:'structlog', redis:'redis-py', memory:'cachetools', env:'pydantic-settings', build:null},
+  go:     {label:'Go', icon:'go', manifest:()=>'go.mod', mod:n=>`internal/${n}/${n}.go`,
+           tools:{pm:['go-modules'], lint:['golangci-lint'], test:['go-test']},
+           logger:'slog', redis:'go-redis', memory:'ristretto', env:'caarlos0/env', build:()=>'go build ./...'},
+  rust:   {label:'Rust', icon:'rust', manifest:()=>'Cargo.toml', mod:n=>`src/${n}.rs`,
+           tools:{pm:['cargo'], lint:['clippy'], test:['cargo-test','nextest']},
+           logger:'tracing-rs', redis:'redis-rs', memory:'moka', env:'envy + serde', build:()=>'cargo build --release'},
+  php:    {label:'PHP', icon:'php', manifest:()=>'composer.json', mod:(n,fw)=>`${fw==='laravel'?'app':'src'}/Support/${cap(n)}.php`,
+           tools:{pm:['composer'], lint:['phpstan','psalm'], test:['pest','phpunit']},
+           logger:'monolog', redis:'phpredis', memory:'apcu', env:'the framework configuration with required keys', build:null},
+  jvm:    {label:'JVM', hint:'Java · Kotlin', icon:'openjdk', manifest:pm=>pm==='maven'?'pom.xml':'build.gradle.kts',
+           mod:(n,fw)=> fw==='ktor' ? `src/main/kotlin/app/${n}/${cap(n)}.kt` : `src/main/java/app/${n}/${cap(n)}.java`,
+           tools:{pm:['gradle','maven'], lint:['spotless'], test:['junit']},
+           logger:'logback', redis:'lettuce', memory:'caffeine', env:'@ConfigurationProperties with @Validated', build:x=>x.pm==='maven'?'./mvnw package':'./gradlew build'},
+  dotnet: {label:'.NET', hint:'C#', icon:'dotnet', manifest:(pm,a)=>`${cap(a.name)}.csproj`, mod:n=>`Infrastructure/${cap(n)}.cs`,
+           tools:{pm:['dotnet-cli'], lint:['dotnet-format'], test:['xunit','nunit']},
+           logger:'serilog', redis:'stackexchange-redis', memory:'imemorycache', env:'the Options pattern with ValidateOnStart', build:()=>'dotnet build'},
+  ruby:   {label:'Ruby', icon:'ruby', manifest:()=>'Gemfile', mod:n=>`lib/${n}.rb`,
+           tools:{pm:['bundler'], lint:['rubocop'], test:['rspec','minitest']},
+           logger:'semantic-logger', redis:'redis-rb', memory:'memory-store', env:'an initializer that reads required keys with ENV.fetch', build:null},
+  dart:   {label:'Dart', hint:'Flutter', icon:'dart', manifest:()=>'pubspec.yaml', mod:n=>`lib/${n}.dart`,
+           tools:{pm:['pub'], lint:['dart-analyze'], test:['flutter-test']},
+           logger:null, redis:null, memory:null, env:'--dart-define values read in a single config file', build:null},
+  other:  {label:'Outra', icon:null, custom:true, manifest:()=>null, mod:n=>n, tools:null, logger:null, redis:null, memory:null,
+           env:'the standard configuration approach of the language', build:null},
+};
+
+export { ECO_ORDER, cap, ECOSYSTEMS };

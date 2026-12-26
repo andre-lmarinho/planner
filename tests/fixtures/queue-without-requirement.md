@@ -1,0 +1,646 @@
+# Bootstrap Implementation — acme
+
+> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration 220a993e). Every PR described below is part of this one prompt.
+
+## Objective
+
+Bootstrap the new repository for **acme** according to the architecture decisions, the cross-cutting strategies and the PRs grouped by responsibility and dependencies strategy below. Deliver infrastructure and wiring only: no product features, sample domains, or placeholder business logic.
+
+## 1. Project Context
+
+- **Project:** acme
+- **Description:** Plataforma SaaS onde equipes gerenciam projetos e clientes.
+- **Repository:** New monorepo · **Task orchestrator:** Task / just
+- **Ecosystems:** TypeScript, Go
+
+### Applications
+
+| App | Kind | Language | Framework | Path | Dev port |
+|---|---|---|---|---|---|
+| `web` | Web application | TypeScript | Next.js | `apps/web` | 3000 |
+| `api` | API service | Go | Gin | `apps/api` | 8080 |
+| `worker` | Background worker | Go | Worker Go | `apps/worker` | — |
+
+### Toolchains
+
+- **TypeScript:** pnpm · Biome · Vitest
+- **Go:** Go modules · golangci-lint · go test
+
+### Business requirements
+
+- [x] Users can sign up and sign in → addressed by `Clerk`
+- [x] Sign in with Google or GitHub → addressed by `Clerk`
+- [x] Data persists between sessions → addressed by `PostgreSQL`
+- [x] Fast reads under load → addressed by `Server cache`, `Rendering & HTTP caching`
+- [ ] Public marketing site with SEO → **unresolved**, see Architecture Decisions
+- [x] Know when something breaks in production → addressed by `Observability`
+- [x] Frequent, safe releases → addressed by `GitHub Actions`, `TypeScript tests (Vitest)`, `Go tests (go test)`
+
+### Constraints
+
+- TypeScript with strict settings plus `noUncheckedIndexedAccess` in every TypeScript package.
+- Follow each ecosystem's idiomatic project layout and tooling; do not force one language's conventions onto another.
+- Only the technologies listed under Confirmed selections may be added.
+
+## 2. Architecture Decisions
+
+### Confirmed selections
+
+- **TypeScript toolchain:** pnpm
+- **Go toolchain:** Go modules
+- **Task orchestration:** Task / just
+- **TypeScript configuration:** TypeScript
+- **Configuration:** —
+- **Web application (web):** Next.js
+- **API service (api):** Gin
+- **Background worker (worker):** Worker Go
+- **Database:** PostgreSQL via sqlc
+- **Shared in-memory store:** Redis
+- **Authentication:** Clerk
+- **Authorization:** Ownership checks
+- **Web ↔ server contract:** REST + OpenAPI
+- **Rendering & HTTP caching:** Rendering & HTTP cache
+- **Server cache:** Redis
+- **Client data cache:** TanStack Query
+- **Errors & input validation:** validator
+- **Structured logging:** slog
+- **Observability:** Sentry
+- **Rate limiting:** Redis rate limiter
+- **Background jobs:** River
+- **Transactional email:** Resend
+- **Lint & format (TypeScript):** Biome
+- **Unit testing (TypeScript):** Vitest
+- **Lint & format (Go):** golangci-lint
+- **Unit testing (Go):** go test
+- **Git hooks:** Lefthook
+- **End-to-end testing:** Playwright
+- **Continuous integration:** GitHub Actions
+
+### Cross-cutting strategies
+
+These decisions connect the applications, data and infrastructure. Implement each one once, as a shared module, and make features use it instead of re-implementing it.
+
+- **Authentication:** Clerk with email and password, OAuth (Google and GitHub). Sessions: managed by the provider. Enforced by an API guard in `api`.
+- **Authorization:** Ownership checks; failures map to 403.
+- **Rendering & HTTP caching:** hybrid static + revalidation; the CDN caches public responses with stale-while-revalidate; personalized responses are private, no-store.
+- **Server cache:** Redis, invalidated by tags in the mutating module.
+- **Client cache:** TanStack Query; mutations invalidate affected queries.
+- **Shared Redis:** one client shared by server cache, rate limiting.
+- **Errors & validation:** validator at every boundary; semantic application errors converted once at the edge.
+- **Configuration:** environment validated at startup in every app.
+- **Observability:** structured logs (pino · slog · request id), Sentry error tracking.
+- **Rate limiting:** Redis sliding window shared by all instances on auth and public write endpoints.
+- **Background work:** River; jobs are idempotent, carry ids only and are enqueued after commit.
+
+### System flows
+
+Use these flows as the reference for where each concern lives. Steps run top to bottom; any step may answer early.
+
+#### Request lifecycle (read)
+
+1. **Cliente: Navegador** (web · Next.js)
+   - TanStack Query serves cached data, dedupes in-flight requests and invalidates queries after mutations.
+2. **Borda: CDN** (stale-while-revalidate)
+   - The CDN serves public, non-personalized responses from cache with stale-while-revalidate; personalized responses bypass it.
+3. **Aplicação web: web** (Next.js)
+   - Public pages render statically and revalidate; authenticated pages render dynamically.
+   - The web app forwards the session cookie/token to the API and never trusts client-side checks.
+4. **Contrato: REST + OpenAPI** (web → api)
+   - Requests and responses are typed end to end through REST + OpenAPI.
+5. **API: api** (Gin)
+   - Rate limiting runs first on auth and public write endpoints and answers 429 with Retry-After.
+   - Every external input is validated with validator; invalid input gets 400.
+   - The session is verified on the server before any data is read or written; callers are never trusted.
+   - Authorization (ownership checks) is checked before any data access.
+   - Reads go through the server cache (Redis); a hit returns without touching the database.
+   - Slow or retryable work is enqueued instead of running inside the request.
+   - Application errors are converted to HTTP/RPC errors exactly once at the boundary; internals never leak.
+6. **Dados: PostgreSQL** (via sqlc)
+   - Server modules read and write PostgreSQL through sqlc with explicit selects.
+   - One shared Redis client backs server cache, rate limiting.
+
+Outside the request:
+- **Assíncrono: River**
+  - Jobs carry ids only, are idempotent and safe to retry.
+- **Serviços externos: Integrações**
+  - Transactional email is sent through Resend from one module.
+
+#### Write path & invalidation
+
+1. **Cliente: Formulário / ação** (web · Next.js)
+   - The UI may apply an optimistic update and roll it back if the mutation fails.
+2. **Contrato: REST + OpenAPI** (mutação tipada)
+   - The mutation input is typed end to end.
+3. **API: api** (Gin)
+   - Rate limiting runs first on auth and public write endpoints and answers 429 with Retry-After.
+   - Every external input is validated with validator; invalid input gets 400.
+   - The session is verified on the server before any data is read or written; callers are never trusted.
+   - Authorization (ownership checks) is checked before any data access.
+   - Slow or retryable work is enqueued instead of running inside the request.
+   - Application errors are converted to HTTP/RPC errors exactly once at the boundary; internals never leak.
+4. **Dados: PostgreSQL** (via sqlc)
+   - Writes that change several rows run inside one transaction.
+   - Unique-constraint violations become a CONFLICT application error (409).
+5. **Invalidação: Caches** (por tags)
+   - The mutating module invalidates the cache tags it affected, right after commit.
+   - Public pages that show the changed data are revalidated or purged at the CDN.
+   - The client invalidates the queries affected by the mutation.
+
+Outside the request:
+- **Depois do commit: Efeitos colaterais**
+  - Side effects are enqueued after commit.
+  - Confirmation emails go through Resend.
+
+#### Sign-in & session
+
+1. **Usuário: Tela de login** (web · Next.js)
+   - Users can sign in with email and password.
+   - Users can sign in with OAuth (Google and GitHub).
+2. **Provedor gerenciado: Clerk** (fora do app)
+   - Sign-in and sign-up endpoints are rate limited.
+   - OAuth uses the authorization code flow with state and PKCE.
+   - Invalid credentials return 401 without revealing which part was wrong.
+3. **Sessão: Sessão do provedor** (criada no login)
+   - The provider issues and rotates the session.
+   - The server only verifies the session token.
+4. **Próximas requisições: api** (guard na API)
+   - Every protected request verifies the session on the server.
+   - Authorization (ownership checks) is checked before data access.
+5. **Saída: Logout** (revogação)
+   - Sign-out and revocation happen at the provider.
+
+#### Background jobs
+
+1. **Produtor: api** (Gin)
+   - Producers enqueue ids, never full records.
+   - Jobs are enqueued after the database transaction commits, never before.
+2. **Fila: PostgreSQL** (River)
+   - Queued jobs survive restarts and deploys.
+3. **Execução: worker** (Worker Go)
+   - Each job can run more than once without duplicating effects.
+   - Failures retry with exponential backoff and jitter.
+   - Jobs that exhaust retries move to a visible, replayable dead-letter state.
+
+Outside the request:
+- **Efeitos: Resultado**
+  - Jobs write results to the database.
+  - Jobs send transactional email.
+
+#### Delivery pipeline
+
+1. **Local: Commit** (Lefthook)
+   - Pre-commit hooks lint staged files.
+2. **Revisão: Pull request** (GitHub Actions)
+   - Passes through.
+3. **CI: GitHub Actions** (jobs paralelos)
+   - TypeScript lint and format checks run.
+   - TypeScript typecheck runs.
+   - TypeScript tests run.
+   - Go lint and format checks run.
+   - Go tests run.
+   - End-to-end smoke tests run headless.
+   - A failing job blocks the merge.
+4. **Branch principal: Merge** (main)
+   - Passes through.
+5. **Deploy: A decidir** (decisão pendente)
+   - The deployment target is unresolved; no hosting is configured.
+
+- **Across every flow:** Every step emits logs, Sentry signals correlated by request id.
+- **Across every flow:** Configuration is validated at startup; apps fail fast on missing variables.
+
+### Explicit exclusions
+
+- No file storage.
+- No payments.
+- No distributed tracing.
+
+### Unresolved decisions
+
+- **Public marketing site:** required by “Public marketing site with SEO”, but nothing was selected. Do not pick a technology on your own; document the gap and report it.
+- **Deployment target:** not decided. Do not configure any hosting or deployment. Mention it in the completion report.
+
+## 3. Implementation Strategy
+
+- **Strategy:** PRs grouped by responsibility and dependencies, 7 PRs in total.
+- **Sequence:** PR 1 → PR 2 → {PR 3, PR 6} → {PR 4, PR 5, PR 7}
+- **Dependencies:**
+  - PR 1 — Repository Foundation: no prerequisites
+  - PR 2 — Applications: depends on PR 1
+  - PR 3 — Data, Identity & Access: depends on PR 2
+  - PR 4 — Cross-cutting Runtime: depends on PR 3
+  - PR 5 — Integrations: depends on PR 3
+  - PR 6 — Quality & Testing: depends on PR 2
+  - PR 7 — CI & Delivery: depends on PR 6
+- **Parallelization:** PR 3, PR 6 share their prerequisites and may be developed in parallel on separate branches. Merge them in numeric order and rebase the later ones before merging.
+- **Parallelization:** PR 4, PR 5, PR 7 share their prerequisites and may be developed in parallel on separate branches. Merge them in numeric order and rebase the later ones before merging.
+- **Boundaries:** each PR contains only its listed scope. Work that belongs to another PR stays out, even if it is small.
+
+## 4. Implementation Instructions
+
+### Before you start
+
+- Inspect the repository before changing anything: `git status`, existing manifests, configs, CI files and README.
+- Consult the official documentation linked in each scope for current commands and options. Prefer official generators and CLIs over hand-written boilerplate, and use current stable versions.
+- Optional skill references: `vercel-react-best-practices`. Consult them if they are available in your environment; do not assume they are installed.
+- Make the smallest change that satisfies each scope. Do not refactor, rename or reformat unrelated files.
+
+### PR 1 — Repository Foundation
+
+**Depends on:** nothing, start here
+**Scope:** TypeScript toolchain (pnpm), Go toolchain (Go modules), Task / just, TypeScript, Typed environment
+**Out of scope:** everything assigned to other PRs.
+
+#### TypeScript toolchain (pnpm)
+
+- Configure pnpm workspaces for `apps/*` and `packages/*`.
+- Pin the Node.js version (`.nvmrc` and the `engines` field) and set the `packageManager` field.
+- Commit the lockfile.
+- Docs: https://pnpm.io/workspaces
+
+#### Go toolchain (Go modules)
+
+- Initialize one Go module per Go app (`apps/api`, `apps/worker`) with a meaningful module path.
+- Add a root `go.work` that includes every Go module.
+- Pin the Go version with the `go` and `toolchain` directives.
+- Docs: https://go.dev/ref/mod
+
+#### Task / just
+
+- Configure Task / just tasks for `dev`, `build`, `lint`, `test` across every app, with correct dependency ordering.
+- Expose those tasks from the repository root so every app runs through the orchestrator, whatever its language.
+- Leave remote caching disconnected unless credentials are provided; do not invent tokens.
+- Docs: https://taskfile.dev
+
+#### TypeScript
+
+- Create a shared `packages/tsconfig` package with base, library and app presets.
+- Enable `strict`, `noUncheckedIndexedAccess` and `noImplicitOverride`.
+- Add a `typecheck` script to every TypeScript app.
+- Docs: https://www.typescriptlang.org/tsconfig/
+
+#### Typed environment
+
+- TypeScript apps parse their environment at startup with a schema in the selected validation library and fail fast with a readable message.
+- Go apps parse their environment at startup with caarlos0/env and fail fast with a readable message.
+- Separate server-only variables from public ones; public variables never include secrets.
+- Every other scope registers its variables in the matching `.env.example` (names only).
+
+**Validation:**
+- `pnpm install --frozen-lockfile` succeeds on a clean checkout.
+- `go mod download` succeeds on a clean checkout.
+- Running the root build task builds every app.
+- Typecheck passes in every TypeScript app.
+- Starting an app with a missing required variable fails with a clear message.
+
+### PR 2 — Applications
+
+**Depends on:** PR 1 (must be merged first)
+**Scope:** web, api, worker
+**Out of scope:** everything assigned to other PRs.
+
+#### web — Next.js
+
+- Scaffold `apps/web` as a Next.js web application using its official generator (`npx create-next-app@latest`), then remove generated sample content.
+- Keep a minimal home screen; no product features.
+- Extend the shared TypeScript preset and register `dev`, `build`, `typecheck` scripts in the task graph.
+- Use dev port `3000`.
+- Docs: https://nextjs.org/docs
+
+#### api — Gin
+
+- Scaffold `apps/api` as a Gin api service using its official generator, then remove generated sample content.
+- Expose a single `GET /health` endpoint; no domain endpoints.
+- Expose `dev`, `build`, `lint` and `test` tasks for `api` through Task / just.
+- Use dev port `8080`.
+- Docs: https://gin-gonic.com/docs/
+
+#### worker — Worker Go
+
+- Create `apps/worker` as a Worker Go process.
+- Log a ready message on start and shut down gracefully on SIGTERM; no jobs yet.
+- Expose `dev`, `build`, `lint` and `test` tasks for `worker` through Task / just.
+- Docs: https://go.dev/doc/
+
+**Validation:**
+- `web` builds.
+- `web` starts on port 3000.
+- `api` builds.
+- `api` starts on port 8080 and `/health` returns 200.
+- `worker` starts and stops cleanly.
+
+### PR 3 — Data, Identity & Access
+
+**Depends on:** PR 2 (must be merged first)
+**Scope:** PostgreSQL, Redis, Clerk, Authorization, REST + OpenAPI
+**Out of scope:** everything assigned to other PRs.
+
+#### PostgreSQL
+
+- Set up sqlc for PostgreSQL (`apps/api/sqlc.yaml`) with one shared client/connection pool.
+- Manage schema changes with goose; add an empty initial migration and do not invent domain tables.
+- Read `DATABASE_URL` from the environment; document it in `.env.example` without a value.
+- Do not provision a hosted database. A local instance (e.g. Docker Compose) may be documented, not required.
+- Docs: https://www.postgresql.org/docs/current/
+
+#### Redis
+
+- Create `apps/api/internal/redis/redis.go` with one shared Redis client (go-redis) that reads `REDIS_URL` and closes cleanly on shutdown.
+- This single client is shared by: server cache, rate limiting. Do not open separate connections per feature.
+- Document a local Redis service for development; do not provision hosted Redis.
+- Docs: https://redis.io/docs/latest/
+
+#### Clerk
+
+- Integrate Clerk in `apps/api` following its official setup guide (https://clerk.com/docs).
+- Enable only these sign-in methods: email and password, OAuth (Google and GitHub). Sign-up, sign-in and sign-out only; no profile pages.
+- Session lifecycle is handled by the provider; only verify it on the server.
+- Protect `api` routes with an auth guard/middleware; the web app forwards the session cookie or token and never trusts client-side checks.
+- This is a managed service: never create accounts or keys; leave dashboard configuration to the user.
+- Document `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` in `.env.example` without values.
+- Docs: https://clerk.com/docs
+
+#### Authorization
+
+- Add one ownership helper used by server modules; every query on user-owned data filters by owner id.
+- Authorization failures raise a FORBIDDEN application error, mapped to 403 at the boundary.
+
+#### REST + OpenAPI
+
+- Maintain an OpenAPI document for `/health` next to `apps/api` (generated from code or written spec-first, whichever is idiomatic for Gin).
+- Generate a typed client consumed by `apps/web`; generation must be reproducible via a script.
+- Docs: https://spec.openapis.org/oas/latest.html
+
+**Validation:**
+- The data layer connects to a local database when one is available; otherwise report the check as skipped.
+- The client connects to a local Redis when available; otherwise report the check as skipped.
+- A local sign-up → sign-in → sign-out round trip works when credentials are present.
+- An anonymous request to a protected route is rejected with 401 or a redirect.
+- A unit test proves a user cannot read a resource they do not own or are not allowed to access.
+- `web` calls the `health` contract with full type checking.
+
+### PR 4 — Cross-cutting Runtime
+
+**Depends on:** PR 3 (must be merged first)
+**Scope:** Rendering & HTTP caching, Server cache, Client data cache, Errors & input validation, Structured logging, Observability, Rate limiting
+**Out of scope:** everything assigned to other PRs.
+
+#### Rendering & HTTP caching
+
+- Render public pages statically with time-based revalidation; render authenticated pages dynamically.
+- Set `Cache-Control: public, s-maxage=…, stale-while-revalidate=…` only on public, non-personalized responses; personalized responses are `private, no-store`.
+- Centralize these headers in one helper per app so the policy is visible in one place.
+
+#### Server cache
+
+- Create `apps/api/internal/cache/cache.go` with a cache-aside helper (get-or-set with a TTL and a loader) backed by Redis and namespaced keys.
+- Never cache per-user data under shared keys; include the user or tenant in the key when data is scoped.
+- Tag cached entries and invalidate those tags in the same server module that performs the mutation.
+- Docs: https://redis.io/docs/latest/
+
+#### Client data cache
+
+- Configure one TanStack Query client per app with explicit stale times and retries only for network errors.
+- Add one global handler that surfaces failed mutations to the user.
+- After every mutation, invalidate the affected queries; never patch unrelated cache entries.
+- Docs: https://tanstack.com/query/latest
+
+#### Errors & input validation
+
+- Validate every external input (body, params, query, webhooks) with validator at the boundary and reject invalid input with 400.
+- Create an application error type with semantic codes (NOT_FOUND, CONFLICT, FORBIDDEN, …) raised by server modules without transport dependencies.
+- Convert application errors to HTTP/RPC errors exactly once at the boundary; never leak stack traces or internal messages.
+- Docs: https://github.com/go-playground/validator
+
+#### Structured logging
+
+- Use one structured logger per server app: pino in TypeScript, slog in Go; JSON in production, human-readable in development.
+- Attach a request id to every log line of a request and propagate it to downstream calls.
+- Never log secrets, tokens, cookies or full request bodies.
+- Docs: https://pkg.go.dev/log/slog
+
+#### Observability
+
+- Initialize Sentry in every app with its official SDK for that language; read `SENTRY_DSN` and stay disabled when it is unset.
+- Include the trace/request id in logs so errors, traces and logs can be correlated.
+- Docs: https://docs.sentry.io
+
+#### Rate limiting
+
+- Add a sliding-window rate limiter backed by the shared Redis client.
+- Apply it to authentication endpoints and public write endpoints; respond 429 with `Retry-After`.
+
+**Validation:**
+- Response headers match the policy for one public and one authenticated route.
+- A unit test covers hit, miss and invalidation.
+- The provider is mounted at the app root and the app checks pass.
+- Invalid input returns 400 with field errors; an unexpected error returns a generic 500 without internals.
+- Each server app logs one structured line per request with a request id.
+- Apps start normally with observability variables unset.
+- A test proves the limiter returns 429 after the limit is exceeded.
+
+### PR 5 — Integrations
+
+**Depends on:** PR 3 (must be merged first)
+**Scope:** River, Resend
+**Out of scope:** everything assigned to other PRs.
+
+#### River
+
+- Define jobs in `apps/api/internal/jobs/jobs.go`; producers enqueue from server modules only and `worker` runs River to consume them.
+- Jobs carry ids, not full records, are enqueued after the database transaction commits, and must be idempotent and safe to retry.
+- Docs: https://riverqueue.com/docs
+
+#### Resend
+
+- Create `apps/api/internal/email/email.go` with one send function using Resend; templates live in one folder.
+- When the provider is unconfigured (development), log the email instead of sending it.
+- Docs: https://resend.com/docs
+
+**Validation:**
+- The job runtime starts and connects to its backend; one no-op job runs once.
+- A unit test asserts the development fallback logs instead of sending.
+
+### PR 6 — Quality & Testing
+
+**Depends on:** PR 2 (must be merged first)
+**Scope:** TypeScript lint & format (Biome), TypeScript tests (Vitest), Go lint & format (golangci-lint), Go tests (go test), Lefthook, Playwright
+**Out of scope:** everything assigned to other PRs.
+
+#### TypeScript lint & format (Biome)
+
+- Add a root `biome.json` covering every TypeScript workspace.
+- Fix only formatting in files created by this bootstrap.
+- Docs: https://biomejs.dev/guides/getting-started/
+
+#### TypeScript tests (Vitest)
+
+- Configure Vitest for every TypeScript app.
+- Add one meaningful test per application; no snapshot padding.
+- Docs: https://vitest.dev/guide/
+
+#### Go lint & format (golangci-lint)
+
+- Add `.golangci.yml` with a curated linter set and gofmt/goimports formatting.
+- Fix only formatting in files created by this bootstrap.
+- Docs: https://golangci-lint.run/
+
+#### Go tests (go test)
+
+- Configure go test for every Go app.
+- Add one meaningful test per application; no snapshot padding.
+- Docs: https://pkg.go.dev/testing
+
+#### Lefthook
+
+- Install Lefthook and run each ecosystem's linter on staged files at pre-commit.
+- Docs: https://lefthook.dev
+
+#### Playwright
+
+- Configure Playwright to start each UI application before the run.
+- Add one smoke test per UI application that loads its home page.
+- Add a `test:e2e` entry point.
+- Docs: https://playwright.dev/docs/intro
+
+**Validation:**
+- The linter reports zero errors.
+- The test suite passes.
+- The linter reports zero errors.
+- The test suite passes.
+- A commit with a lint error is blocked locally.
+- End-to-end tests pass in headless mode.
+
+### PR 7 — CI & Delivery
+
+**Depends on:** PR 6 (must be merged first)
+**Scope:** GitHub Actions
+**Out of scope:** everything assigned to other PRs.
+
+- Add `.github/workflows/ci.yml` triggered on pull/merge requests and pushes to the default branch.
+- Run install, lint, type checks, unit tests, e2e and build as separate parallel jobs per ecosystem.
+- Set up each toolchain with dependency caching: TypeScript, Go.
+- Start service containers (database/Redis) only for jobs that need them.
+- Reference secrets by name only and list every required secret in the completion report.
+- Docs: https://docs.github.com/actions
+
+**Validation:**
+- The pipeline definition is valid.
+- All jobs pass on the PR that introduces them.
+
+## 5. Validation
+
+### Required checks
+
+- **TypeScript** (`apps/web`): `pnpm install --frozen-lockfile` · `pnpm run lint` · `pnpm run typecheck` · `pnpm run test` · `pnpm run build`
+- **Go** (`apps/api`, `apps/worker`): `go mod download` · `golangci-lint run ./...` · `go test ./...` · `go build ./...`
+- **End-to-end:** Playwright headless run.
+- **Root:** Task / just runs every app's lint, test and build tasks from the repository root.
+
+### Testing expectations
+
+- At least one meaningful test per application (Vitest, go test), plus the tests listed in each scope (cache, authorization, rate limit, webhooks…).
+- One Playwright smoke test per UI application, passing headless.
+
+### CI requirements
+
+- GitHub Actions runs lint, type checks, tests and build as parallel jobs per ecosystem on every PR.
+- CI must be green on the PR that introduces it before the bootstrap is considered done.
+
+### After each PR
+
+- Run that PR's validation list plus every check introduced by earlier PRs. Do not start a dependent PR while its prerequisites are failing.
+
+## 6. Execution Rules
+
+- Respect the PR strategy: one PR per section above, in dependency order.
+- Complete prerequisites before dependent work.
+- Do not combine independent PRs; the separation was requested.
+- Do not introduce technologies that are not in Confirmed selections.
+- Implement cross-cutting strategies once, as shared modules; features must use them instead of re-implementing auth checks, caching, errors or logging.
+- Do not invent configuration values, credentials, tokens or URLs. Use `.env.example` with names only.
+- Respect existing repository conventions when they conflict with defaults.
+- Report blockers and unresolved decisions instead of guessing.
+- Do not claim a PR was created or merged unless you actually performed that action.
+- Do not assume repository write access or hosting permissions. If you cannot push or open PRs, prepare branches and describe them.
+
+## 7. Definition of Done
+
+### Expected final infrastructure
+
+```text
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── apps/
+│   ├── api/
+│   │   ├── internal/
+│   │   │   ├── cache/
+│   │   │   │   └── cache.go
+│   │   │   ├── email/
+│   │   │   │   └── email.go
+│   │   │   ├── env/
+│   │   │   │   └── env.go
+│   │   │   ├── jobs/
+│   │   │   │   └── jobs.go
+│   │   │   ├── logger/
+│   │   │   │   └── logger.go
+│   │   │   └── redis/
+│   │   │       └── redis.go
+│   │   ├── .env.example
+│   │   ├── go.mod
+│   │   └── sqlc.yaml
+│   ├── web/
+│   │   ├── .env.example
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   └── worker/
+│       ├── .env.example
+│       └── go.mod
+├── packages/
+│   └── tsconfig/
+│       └── base.json
+├── .gitignore
+├── .golangci.yml
+├── .nvmrc
+├── biome.json
+├── go.work
+├── lefthook.yml
+├── package.json
+├── playwright.config.ts
+├── pnpm-workspace.yaml
+├── README.md
+├── Taskfile.yml
+└── vitest.config.ts
+```
+
+### Environment variables (names only)
+
+- `DATABASE_URL`
+- `REDIS_URL`
+- `CLERK_SECRET_KEY`
+- `CLERK_PUBLISHABLE_KEY`
+- `RESEND_API_KEY`
+- `EMAIL_FROM`
+- `SENTRY_DSN`
+
+### Required results
+
+- Every required check in section 5 passes locally and in CI.
+- `web` starts on port 3000.
+- `api` starts on port 8080.
+- `worker` starts and stops cleanly.
+
+### Documentation
+
+- README: setup steps per ecosystem, application list with ports, available tasks, the system flows above, and every environment variable by name.
+- One `.env.example` per application listing required variables without values.
+- README section “Open decisions” listing every unresolved decision above.
+
+### Completion report
+
+Finish with a report that covers:
+- Implemented infrastructure, grouped by PR or stage.
+- PRs created or prepared, with links only if they exist.
+- Validation results for every required check.
+- Required secrets and environment variables.
+- Unresolved decisions, blockers and any deviation from this prompt, with the reason.
