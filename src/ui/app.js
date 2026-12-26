@@ -442,13 +442,15 @@ const main = document.getElementById('main');
 let layout = {railW:340, promptW:460, railOpen:true, promptOpen:true};
 try { Object.assign(layout, JSON.parse(localStorage.getItem(LAYOUT_KEY)) || {}); } catch(_){}
 if (innerWidth < 1240 && !localStorage.getItem(LAYOUT_KEY)) layout.promptOpen = false;
+let presenting = false, ownLayout = null;
 const DOCK = 44, LIMITS = {rail:[260, 600], prompt:[340, 900]};
 function applyLayout(){
   main.style.setProperty('--railW', (layout.railOpen ? layout.railW : DOCK) + 'px');
   main.style.setProperty('--promptW', (layout.promptOpen ? layout.promptW : DOCK) + 'px');
   main.classList.toggle('rail-collapsed', !layout.railOpen);
   main.classList.toggle('prompt-collapsed', !layout.promptOpen);
-  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)); } catch(_){}
+  // The presentation layout is the page's, not the person's preference: it is never saved.
+  if (!presenting) try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)); } catch(_){}
 }
 function togglePanel(which, open){
   const k = which + 'Open'; layout[k] = open === undefined ? !layout[k] : open;
@@ -579,10 +581,12 @@ document.querySelector('.zoom').addEventListener('click', ev => {
 let lastBounds = null, lastLens = null, lastFlow = null;
 function fit(bounds){
   const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H || !bounds) return;
-  const padX = 56, top = lastLens === 'flow' ? 100 : 64, bottom = 64;
+  const padX = 56, top = presenting ? 40 : lastLens === 'flow' ? 100 : 64, bottom = presenting ? 72 : 64;
+  // In the presentation the card on the right takes its width out of the map's room, on screens wide enough for both.
+  const card = presenting && !aboutEl.hidden && !aboutEl.classList.contains('shut') && W > 760 ? aboutEl.offsetWidth + 16 : 0;
   const bw = Math.max(1, bounds.maxX - bounds.minX), bh = Math.max(1, bounds.maxY - bounds.minY);
-  const s = Math.min((W - padX*2)/bw, (H - top - bottom)/bh, 1.15);
-  const tx = W/2 - s*(bounds.minX + bw/2), ty = top + (H - top - bottom)/2 - s*(bounds.minY + bh/2);
+  const s = Math.min((W - card - padX*2)/bw, (H - top - bottom)/bh, presenting ? 1.6 : 1.15);
+  const tx = (W - card)/2 - s*(bounds.minX + bw/2), ty = top + (H - top - bottom)/2 - s*(bounds.minY + bh/2);
   scene.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
 }
 const refit = () => fit(lastBounds);
@@ -698,7 +702,8 @@ function sysTip(id){
     ? (cmp.requirementsGained.length ? `<p><b>Without it, these fall:</b> ${cmp.requirementsGained.map(r => esc(d.requirements.find(x => x.id === r).text)).join('; ')}</p>` : '<p><b>Without it:</b> no requirement falls.</p>')
     : (cmp.requirementsGained.length ? `<p><b>With it, these become met:</b> ${cmp.requirementsGained.map(r => esc(d.requirements.find(x => x.id === r).text)).join('; ')}</p>` : '');
   const along = cmp.bringsAlong.length ? `<dt>depends on</dt><dd>${cmp.bringsAlong.map(x => esc(name(x))).join(', ')}</dd>` : '';
-  return `<div class="k" style="color:${CATEGORIES[n.cat].color}">${esc(n.kindLabel)} · ${esc(n.stateLabel)}</div><h5>${p.tech === 'custom' ? '' : iconHTML(p.tech)}${esc(n.label)}</h5><dl>
+  const desc = p.tech === 'custom' ? '' : (T(p.tech) || {}).desc || '';
+  return `<div class="k" style="color:${CATEGORIES[n.cat].color}">${esc(n.kindLabel)} · ${esc(n.stateLabel)}</div><h5>${p.tech === 'custom' ? '' : iconHTML(p.tech)}${esc(n.label)}</h5>${desc ? `<p class="tdesc">${esc(desc)}</p>` : ''}<dl>
       <dt>technology</dt><dd>${esc(p.tech === 'custom' ? (p.custom && p.custom.name ? p.custom.name + ' (custom)' : 'unnamed') : n.sub)}</dd>
       ${caps ? `<dt>provides</dt><dd>${caps}</dd>` : ''}${along}
       ${dec ? `<dt>decision</dt><dd>${OUTCOME_LABEL[dec.outcome]}${dec.reason ? ' · ' + esc(dec.reason) : ''}${dec.condition ? ` · <i>reopen when:</i> ${esc(dec.condition)}` : ''}</dd>` : ''}
@@ -708,13 +713,19 @@ function bindSystemEvents(){
   gS.addEventListener('mouseover', ev => {
     const g = ev.target.closest('.n'); if (!g) return;
     const id = g.dataset.id;
-    setFocus(sysNeighbors(id)); tip.innerHTML = sysTip(id); tip.classList.add('on');
+    setFocus(sysNeighbors(id));
+    if (!(presenting && NO_HOVER.matches)){ tip.innerHTML = sysTip(id); tip.classList.add('on'); }
     if (source === 'document') highlightPrompt(id);
+  });
+  // A click or a tap opens what the piece does: no hover needed.
+  gS.addEventListener('click', ev => {
+    const g = ev.target.closest('.n'); if (!g || !presenting) return;
+    tip.classList.remove('on'); openDetail(g.dataset.id);
   });
   gS.addEventListener('mousemove', moveTip);
   gS.addEventListener('mouseout', ev => {
     if (ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.n') === ev.target.closest('.n')) return;
-    setFocus(null); tip.classList.remove('on'); highlightPrompt(null);
+    setFocus(presenting && !detailEl.hidden ? sysNeighbors(detailEl.dataset.id) : null); tip.classList.remove('on'); highlightPrompt(null);
   });
 }
 function renderCanvas(){
@@ -1146,9 +1157,59 @@ function update(opts = {}){
   else if (source === 'document') renderDocRail();
   else if (!opts.keepRail) renderRail();
   else rail.querySelectorAll('.sec').forEach(sec => { const id = sec.dataset.sec; sec.querySelector('.sec-s').textContent = sectionSummary(id); sec.querySelector('.dot').className = 'dot ' + sectionStatus(id); });
-  renderCanvas(); renderPrompt(); renderPipeline(); renderIssues();
+  syncPresenting();
+  renderCanvas(); renderPrompt(); renderPipeline(); renderIssues(); renderAbout();
   save();
 }
+
+/* ---------- presentation: a shared or published architecture, read-only ---------- */
+/* The map takes the screen, the panels fold away (still a click away), and the project leads:
+   name, description, requirements and decisions. Clicking a piece says what it does. */
+const NO_HOVER = matchMedia('(hover: none)');
+const aboutEl = document.getElementById('about'), detailEl = document.getElementById('detail');
+function syncPresenting(){
+  const on = readOnly && source === 'document';
+  if (on === presenting) return;
+  presenting = on;
+  document.body.classList.toggle('present', on);
+  if (on){ ownLayout = {...layout}; layout.railOpen = false; layout.promptOpen = false; aboutEl.classList.toggle('shut', innerWidth < 760); }
+  else { if (ownLayout) layout = ownLayout; ownLayout = null; closeDetail(); }
+  aboutEl.hidden = !on;
+  applyLayout(); setTimeout(refit, 380);
+}
+const changeCount = () => plan.blocks ? plan.blocks.filter(b => b.text.startsWith('### PR ')).length : 0;
+function renderAbout(){
+  if (!presenting) return;
+  const d = plan.doc, ev = plan.analysis.evaluation;
+  const met = d.requirements.filter(r => ev.requirements[r.id].met).length, changes = changeCount();
+  const decided = d.decisions.filter(x => !isRemoval(d, x));
+  const name = id => { const p = d.pieces.find(x => x.id === id); return p ? pieceLabel(p) : id; };
+  const order = {must:0, should:1, could:2};
+  const reqs = [...d.requirements].sort((a, b) => order[a.priority] - order[b.priority]).map(r => `<li class="${ev.requirements[r.id].met ? 'met' : 'unmet'}"><span class="chip p-${r.priority}">${PRIORITY_LABEL[r.priority]}</span><span><b>${esc(r.text)}</b>${r.acceptance ? `<small>${esc(r.acceptance)}</small>` : ''}<small class="st">${ev.requirements[r.id].met ? `met by ${esc(ev.requirements[r.id].by.map(name).join(', '))}` : 'not met yet'}</small></span></li>`).join('');
+  const decs = decided.map(x => `<li><span class="chip o-${x.outcome}">${OUTCOME_LABEL[x.outcome]}</span><span><b>${esc(x.question || x.subject.pieces.map(name).join(', '))}</b><small>${esc(x.subject.pieces.map(name).join(', '))}${x.reason ? ` — ${esc(x.reason)}` : ''}</small>${x.condition ? `<small><i>Reopen when:</i> ${esc(x.condition)}</small>` : ''}</span></li>`).join('');
+  aboutEl.innerHTML = `<button class="abouthead" data-abouttoggle="1" aria-expanded="${!aboutEl.classList.contains('shut')}"><span><b>${esc(d.project.name)}</b><small>${d.pieces.length} pieces · ${met} of ${d.requirements.length} requirements met · ${decided.length} decision${decided.length === 1 ? '' : 's'}</small></span><span class="car" aria-hidden="true">▾</span></button>
+    <div class="aboutbody">
+      ${d.project.description ? `<p class="adesc">${esc(d.project.description)}</p>` : ''}
+      ${!plan.blocks ? '<p class="anote warn">This architecture does not hold yet: open the prompt panel to see what blocks it.</p>'
+        : changes ? `<p class="anote">${changes} change${changes === 1 ? '' : 's'} planned. <button class="linkbtn" data-aboutprompt="1">See the prompt</button></p>` : ''}
+      ${reqs ? `<h3>Requirements</h3><ul class="alist">${reqs}</ul>` : ''}
+      ${decs ? `<h3>Decisions</h3><ul class="alist">${decs}</ul>` : ''}
+      <p class="ahint">Click a piece on the map to see what it does.</p>
+    </div>`;
+}
+aboutEl.addEventListener('click', ev => {
+  if (ev.target.closest('[data-abouttoggle]')){ aboutEl.classList.toggle('shut'); renderAbout(); refit(); }
+  if (ev.target.closest('[data-aboutprompt]')) togglePanel('prompt', true);
+});
+function openDetail(id){
+  const html = sysTip(id); if (!html) return;
+  detailEl.innerHTML = `<button class="x" data-detailclose="1" aria-label="Close details">✕</button><div class="dbody">${html}</div>`;
+  detailEl.hidden = false; detailEl.dataset.id = id; aboutEl.classList.add('under');
+  setFocus(sysNeighbors(id));
+}
+function closeDetail(){ aboutEl.classList.remove('under'); detailEl.hidden = true; detailEl.innerHTML = ''; delete detailEl.dataset.id; if (typeof setFocus === 'function') setFocus(null); }
+detailEl.addEventListener('click', ev => { if (ev.target.closest('[data-detailclose]')) closeDetail(); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && !detailEl.hidden) closeDetail(); });
 const setLens = l => { ui.lens = l; setFocus(null); tip.classList.remove('on'); renderCanvas(); };
 document.getElementById('lens').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && !b.disabled) setLens(b.dataset.lens); });
 addEventListener('keydown', ev => {

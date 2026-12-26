@@ -145,6 +145,10 @@ Keep `architecture.json` at the root of a public repository and put this link in
 
 The link always opens the file as it is on the repository's default branch, read-only. `&ref=` picks a branch, tag or commit and `&path=` another file in the repository, for example `#gh=owner/repo&ref=v2.0&path=docs/architecture.json`. The page reads the file straight from `raw.githubusercontent.com`, the only other host its security policy lets it connect to; there is still no server of its own. Every value is checked before the address of the file is built, the file goes through the same validation and 2 MB limit as a link, and nothing is saved in the browser: work already there stays as it was. While the file is on its way, the page shows that it is loading; a missing file (or a private repository), an invalid file (with the field at fault) and a network failure each say so, the last with **Try again**. The bar at the bottom names the repository and links to it, and **Share** offers the `#gh=` link and a Markdown line for the README.
 
+### Presentation
+
+A `#gh=` link and a read-only link to a document open as a presentation. The map takes the screen and both side panels fold away; they are still a click away, and opening them is not saved as your own layout. A card leads with the project: its name, description, requirements (and what meets them) and decisions (with their reasons and, when deferred, the condition to reopen them). When the document plans no change, nothing points at the prompt; when it does, the card says how many changes and opens the prompt. The read-only bar sits above the map, never on it or on the legend. Clicking or tapping a piece (or a requirement) opens what it does, what it provides, its connections and the reason of its decision, without needing to hover. **Make an editable copy** ends the presentation and gives you your own layout back.
+
 ## Interface
 
 - **Side panels**: drag the edge of either panel to resize it. Dragging it far enough, double-clicking the edge, the header button or the `[` / `]` keys collapse it into a thin strip. The layout persists between visits.
