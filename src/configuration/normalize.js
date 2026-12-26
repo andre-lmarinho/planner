@@ -28,7 +28,7 @@ function availableOpts(q, c){
 /** Points every applicable answer at an available option. Deterministic. */
 function normalize(c){
   c.custom = c.custom && typeof c.custom === 'object' ? c.custom : {};
-  c.customRequirements = Array.isArray(c.customRequirements) ? c.customRequirements.filter(r => r && typeof r.text === 'string' && r.text.trim()) : [];
+  c.customRequirements = Array.isArray(c.customRequirements) ? c.customRequirements.filter(r => r && typeof r.text === 'string' && r.text.trim()).map(cleanRequirement) : [];
   c.apps = Array.isArray(c.apps) ? c.apps : [];
   for (const a of c.apps){
     if (!ECOSYSTEMS[a.eco]) a.eco = T(a.framework).eco || 'ts';
@@ -44,7 +44,28 @@ function normalize(c){
   }
   if (!STRATEGIES[c.strategy]) c.strategy = 'grouped';
   c.requirements = REQUIREMENTS.map(r => r.id).filter(id => (c.requirements || []).includes(id));
+  // Priority and acceptance per catalog requirement: kept only for selected ones and only when they
+  // differ from the default, so a configuration that never set them keeps its fingerprint.
+  const details = {};
+  for (const id of c.requirements){
+    const d = cleanRequirement({...(c.requirementDetails || {})[id]});
+    delete d.pieces; delete d.text;
+    if (Object.keys(d).length) details[id] = d;
+  }
+  if (Object.keys(details).length) c.requirementDetails = details; else delete c.requirementDetails;
   return c;
+}
+
+const PRIORITIES = ['must', 'should', 'could'];
+/** Drops empty and default fields of a requirement: priority "should", no acceptance, no linked pieces. */
+function cleanRequirement(r){
+  const out = {};
+  if (r.id !== undefined) out.id = r.id;
+  if (typeof r.text === 'string') out.text = r.text;
+  if (PRIORITIES.includes(r.priority) && r.priority !== 'should') out.priority = r.priority;
+  if (typeof r.acceptance === 'string' && r.acceptance.trim()) out.acceptance = r.acceptance;
+  if (Array.isArray(r.pieces)){ const ps = [...new Set(r.pieces.filter(x => typeof x === 'string' && x))].sort(); if (ps.length) out.pieces = ps; }
+  return out;
 }
 
 const ecoName = (e, eco) => eco === 'other'

@@ -4,7 +4,10 @@
    (already decided) in a `new` project; connections follow the legacy rule that
    one main server (the host app) talks to the data and the integrations.
    ========================================================================= */
-import type { AppRole, ArchitectureDocument, Capability, Connection, ConnectionKind, Eco, Piece, PieceKind, Requirement } from './types.ts';
+import type { AppRole, ArchitectureDocument, Capability, Connection, ConnectionKind, Eco, Piece, PieceKind, Priority, Requirement } from './types.ts';
+
+/** A free-text requirement as the form stores it. `pieces` are piece ids of the converted document. */
+interface FormRequirement { id: string; text: string; priority?: Priority; acceptance?: string; pieces?: string[] }
 import { APP_ROLE_PROVIDES, CATALOG_REQUIREMENTS, MODEL_CATALOG_VERSION, techSpec } from './catalog.ts';
 // @ts-ignore legacy JS modules without types
 import { normalize, effective } from '../configuration/normalize.js';
@@ -156,10 +159,13 @@ export function fromLegacyConfig(input: unknown): ArchitectureDocument {
 
   /* requirements */
   const requirements: Requirement[] = [
-    ...(c.requirements as string[]).filter((id) => CATALOG_REQUIREMENTS[id]).map((id): Requirement => ({
-      id, text: CATALOG_REQUIREMENTS[id]!.text, source: 'catalog', catalogId: id, priority: 'should', acceptance: CATALOG_REQUIREMENTS[id]!.acceptance,
+    ...(c.requirements as string[]).filter((id) => CATALOG_REQUIREMENTS[id]).map((id): Requirement => {
+      const d = (c.requirementDetails || {})[id] || {};
+      return { id, text: CATALOG_REQUIREMENTS[id]!.text, source: 'catalog', catalogId: id, priority: d.priority || 'should', acceptance: d.acceptance ?? CATALOG_REQUIREMENTS[id]!.acceptance };
+    }),
+    ...(c.customRequirements as FormRequirement[]).map((r): Requirement => ({
+      id: `free-${r.id}`, text: r.text.trim(), source: 'free', priority: r.priority || 'should', acceptance: r.acceptance || '', ...(r.pieces?.length ? { pieces: r.pieces } : {}),
     })),
-    ...(c.customRequirements as { id: string; text: string }[]).map((r): Requirement => ({ id: `free-${r.id}`, text: r.text.trim(), source: 'free', priority: 'should', acceptance: '' })),
   ];
 
   const strategies: Record<string, string> = {};

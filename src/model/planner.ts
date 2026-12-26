@@ -4,10 +4,10 @@
          adds its rules (a configuration the model blocks gets no prompt).
    document: an architecture.json; the model writes the prompt.
    ========================================================================= */
-import type { ArchitectureDocument, Issue } from './types.ts';
+import type { ArchitectureDocument, Issue, Priority } from './types.ts';
 import type { Analysis } from './engine.ts';
 import type { PromptBlock } from './prompt.ts';
-import { analyze } from './engine.ts';
+import { analyze, pieceLabel, requirementNeeds } from './engine.ts';
 import { fromLegacyConfig } from './legacy.ts';
 import { generateDocumentPrompt } from './prompt.ts';
 // @ts-ignore legacy JS module without types
@@ -26,10 +26,27 @@ export interface FormPlan {
 export interface DocumentPlan { source: 'document'; doc: ArchitectureDocument; analysis: Analysis; blocks: PromptBlock[] | null; blockers: Issue[] }
 export type Plan = FormPlan | DocumentPlan;
 
+/** What the form's prompt says about each requirement: priority, criterion and the pieces that meet it. */
+export interface RequirementLine { id: string; catalogId?: string; formId?: string; text: string; priority: Priority; acceptance: string; met: boolean; linked: boolean; by: string[]; missingPieces: string[] }
+
+const PRIORITY_ORDER: Record<Priority, number> = { must: 0, should: 1, could: 2 };
+
+export function requirementLines(doc: ArchitectureDocument, analysis: Analysis): RequirementLine[] {
+  const label = (id: string) => { const p = doc.pieces.find((x) => x.id === id); return p ? pieceLabel(p) : id; };
+  // Catalog requirements keep the order of the catalog, then free ones in the order they were added; must first.
+  return doc.requirements.map((r, i) => ({ r, i })).sort((a, b) => PRIORITY_ORDER[a.r.priority] - PRIORITY_ORDER[b.r.priority] || a.i - b.i).map(({ r }) => {
+    const st = analysis.evaluation.requirements[r.id]!;
+    return {
+      id: r.id, ...(r.catalogId ? { catalogId: r.catalogId } : { formId: r.id.replace(/^free-/, '') }), text: r.text, priority: r.priority, acceptance: r.acceptance,
+      met: st.met, linked: !!(requirementNeeds(r).length || r.pieces?.length), by: st.by.map(label), missingPieces: st.missingPieces.map(label),
+    };
+  });
+}
+
 export function planFromConfig(config: unknown): FormPlan {
-  const legacy = runPipeline(config);
   const doc = fromLegacyConfig(config);
   const analysis = analyze(doc);
+  const legacy = runPipeline(config, requirementLines(doc, analysis));
   const blockers = legacy.errs.length ? [] : analysis.issues.filter((i) => i.level === 'block');
   return { source: 'form', doc, analysis, legacy, blocks: legacy.errs.length || blockers.length ? null : legacy.blocks, blockers };
 }

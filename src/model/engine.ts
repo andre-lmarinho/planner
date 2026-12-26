@@ -229,7 +229,6 @@ export function validateStructure(doc: ArchitectureDocument): Issue[] {
     if (c.from === c.to) block('connection.self', [c.id]);
   }
   for (const r of doc.requirements) {
-    for (const id of r.pieces || []) ref(r.id, id, 'pieces');
     if (r.priority === 'must' && !r.acceptance.trim()) block('requirement.acceptance-missing', [r.id]);
   }
   const decided = new Map<string, string>();

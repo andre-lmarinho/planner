@@ -21,6 +21,7 @@ import { describeIssue } from '../model/messages.ts';
 import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
 import { promptText as documentPromptText, documentFingerprint } from '../model/prompt.ts';
 import { systemGraph, KIND_PT, STATE_PT } from './system.js';
+import { PRIORITY_PT, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId } from './requirements.js';
 /* =========================================================================
    state + render
    ========================================================================= */
@@ -110,11 +111,15 @@ function sectionBody(sid){
     h += `<div class="q"><div class="q-l"><span>Descrição</span></div><textarea class="field" rows="2" data-text="description">${esc(c.description)}</textarea></div>`;
     h += `<div class="q" data-qq="reqs"><div class="q-l"><span>Requisitos de negócio</span><span>→ moldam o mapa</span></div><div class="reqs">`;
     for (const r of REQUIREMENTS){
-      const on = c.requirements.includes(r.id), st = on ? model.an.reqs.find(x => x.r.id === r.id) : null;
-      const tag = !on ? '' : st && st.sat ? '<small class="ok">atendido</small>' : '<small class="gap">lacuna</small>';
-      h += `<button class="req ${on ? 'on' : ''}" data-req="${r.id}"><span class="box"></span><span>${r.label}</span>${tag}</button>`;
+      const mr = plan.doc.requirements.find(x => x.id === r.id);
+      const tag = mr ? (st => `<small class="${st.cls}">${st.text}</small>`)(requirementStatus(mr, plan.analysis.evaluation.requirements[mr.id])) : '';
+      h += `<div class="rq"><button class="req ${mr ? 'on' : ''}" data-req="${r.id}"><span class="box"></span><span>${r.label}</span>${tag}</button>${mr ? requirementBlock(mr) : ''}</div>`;
     }
-    for (const r of c.customRequirements) h += `<div class="req on free"><span class="box"></span><span>${esc(r.text)}</span><button class="x" data-rmreq="${r.id}" title="Remover">✕</button></div>`;
+    for (const r of c.customRequirements){
+      const mr = plan.doc.requirements.find(x => x.id === 'free-' + r.id); if (!mr) continue;
+      const st = requirementStatus(mr, plan.analysis.evaluation.requirements[mr.id]);
+      h += `<div class="rq"><div class="req on free"><span class="box"></span><span>${esc(r.text)}</span><small class="${st.cls}">${st.text}</small><button class="x" data-rmreq="${r.id}" title="Remover">✕</button></div>${requirementBlock(mr)}</div>`;
+    }
     h += `</div><div class="addreq"><input class="field sm" data-newreq placeholder="Requisito próprio (ex.: exportar relatórios em PDF)"><button class="btn" data-addreq="1">Adicionar</button></div></div>`;
   } else if (sid === 'apps'){
     h += `<div class="appl q" data-qq="apps">`;
@@ -160,7 +165,12 @@ function renderRail(){
   rail.scrollTop = top;
 }
 const OUTCOME_PT = {adopt:'adotada', defer:'adiada', reject:'recusada', pending:'pendente'};
-const PRIORITY_PT = {must:'obrigatório', should:'importante', could:'desejável'};
+/** Priority and criterion line of a requirement, with the editor when it is open. */
+function requirementBlock(r){
+  const open = ui.reqEdit === r.id, ev = plan.analysis.evaluation;
+  const linkable = plan.doc.pieces.filter(p => ev.pieces[p.id] && ev.pieces[p.id].active && p.kind !== 'platform').sort((a, b) => pieceLabel(a).localeCompare(pieceLabel(b)));
+  return requirementMeta(r, open) + (open ? requirementEditor(r, ev.requirements[r.id], plan.doc, linkable) : '');
+}
 function renderDocRail(){
   const d = plan.doc, ev = plan.analysis.evaluation;
   document.getElementById('dockRailCount').textContent = String(d.decisions.length);
@@ -172,8 +182,7 @@ function renderDocRail(){
   const order = {must:0, should:1, could:2};
   const reqs = [...d.requirements].sort((a, b) => order[a.priority] - order[b.priority] || a.id.localeCompare(b.id)).map(r => {
     const st = ev.requirements[r.id];
-    return `<button class="ditem" ${focusAttr(['req:' + r.id, ...st.by])}><span class="chip p-${r.priority}">${PRIORITY_PT[r.priority]}</span><span class="dot ${st.met ? 'ok' : r.priority === 'must' ? 'bad' : 'warn'}"></span><b>${esc(r.text)}</b>
-      ${r.acceptance ? `<span class="dtext">${esc(r.acceptance)}</span>` : ''}</button>`;
+    return `<div class="rq doc"><button class="ditem" ${focusAttr(['req:' + r.id, ...st.by])}><span class="dot ${st.met ? 'ok' : r.priority === 'must' ? 'bad' : 'warn'}"></span><b>${esc(r.text)}</b>${r.source === 'free' ? '' : ' <i class="muted">catálogo</i>'}</button>${r.source === 'free' ? `<button class="x" data-rmdocreq="${esc(r.id)}" title="Remover requisito" aria-label="Remover requisito">✕</button>` : ''}${requirementBlock(r)}</div>`;
   }).join('');
   const flows = [...d.flows].sort((a, b) => a.id.localeCompare(b.id)).map(f => `<button class="ditem" ${focusAttr([...new Set(f.steps.map(x => x.piece))])}><b>${esc(f.title)}</b>
       <ol>${f.steps.map(x => { const p = d.pieces.find(q => q.id === x.piece); return `<li>${esc(p ? pieceLabel(p) : x.piece)}${x.side ? ` <i>(${x.side === 'client' ? 'navegador' : 'servidor'})</i>` : ''}</li>`; }).join('')}</ol></button>`).join('');
@@ -184,13 +193,16 @@ function renderDocRail(){
         <div class="dact"><button class="btn" data-act="to-form">Voltar ao formulário</button><button class="btn ghost" data-act="export-doc">Baixar architecture.json</button></div></div>
       <h4>Decisões <span>${d.decisions.length}</span></h4>${dec || '<p class="muted">Nenhuma decisão registrada.</p>'}
       <h4>Requisitos <span>${d.requirements.filter(r => ev.requirements[r.id].met).length}/${d.requirements.length} atendidos</span></h4>${reqs || '<p class="muted">Nenhum requisito declarado.</p>'}
+      <div class="addreq"><input class="field sm" data-newreq placeholder="Novo requisito (ex.: exportar o roteiro em PDF)"><button class="btn" data-addreq="1">Adicionar</button></div>
       ${flows ? `<h4>Fluxos <span>${d.flows.length}</span></h4>${flows}` : ''}
-      <p class="note">Por enquanto o documento é só leitura aqui: edite o architecture.json e abra de novo. Editar requisitos e decisões na tela chega nas etapas 3 e 4.</p>
+      <p class="note">Requisitos se editam aqui e ficam salvos neste navegador; baixe o architecture.json para levar ao repositório. Peças e decisões ainda se editam no arquivo (etapa 4).</p>
     </div>`;
 }
 function addCustomRequirement(){
   const input = rail.querySelector('[data-newreq]'); const text = input && input.value.trim(); if (!text) return;
-  config.customRequirements.push({id:'r'+(reqSeq++), text}); update();
+  if (source === 'document'){ const id = newRequirementId(doc, text); doc.requirements.push({id, text, source:'free', priority:'should', acceptance:''}); ui.reqEdit = id; }
+  else { const id = 'r'+(reqSeq++); config.customRequirements.push({id, text}); ui.reqEdit = 'free-' + id; }
+  update();
   requestAnimationFrame(() => { const i = rail.querySelector('[data-newreq]'); if (i) i.focus(); });
 }
 rail.addEventListener('click', ev => {
@@ -199,13 +211,17 @@ rail.addEventListener('click', ev => {
   if (t.dataset.act === 'to-form') return backToForm();
   if (t.dataset.act === 'export-doc') return exportDocument();
   if (t.dataset.focus){ if (ui.lens !== 'system') setLens('system'); return setFocus(t.dataset.focus.split(' ')); }
+  if (t.dataset.rqedit){ ui.reqEdit = ui.reqEdit === t.dataset.rqedit ? null : t.dataset.rqedit; return source === 'document' ? renderDocRail() : renderRail(); }
+  if (t.dataset.rqpri){ editRequirement(source, source === 'document' ? doc : config, t.dataset.rqpri, {priority:t.dataset.v}); return update(); }
+  if (t.dataset.rqunlink){ const id = t.dataset.rqunlink, r = plan.doc.requirements.find(x => x.id === id); editRequirement(source, source === 'document' ? doc : config, id, {pieces:(r.pieces || []).filter(x => x !== t.dataset.v)}); return update(); }
+  if (t.dataset.addreq) return addCustomRequirement();
+  if (t.dataset.rmdocreq){ doc.requirements = doc.requirements.filter(r => r.id !== t.dataset.rmdocreq); for (const x of doc.decisions) if (x.requirements) x.requirements = x.requirements.filter(id => id !== t.dataset.rmdocreq); return update(); }
   if (source === 'document') return;
   if (t.dataset.toggle){ ui.open = ui.open === t.dataset.toggle ? null : t.dataset.toggle; renderRail(); return; }
   if (t.dataset.go) return focusQuestion(t.dataset.go, t.dataset.gk || null);
   if (t.dataset.q){ config[t.dataset.q] = t.dataset.v; return update(); }
   if (t.dataset.mq){ const k = t.dataset.mq, v = t.dataset.v; config[k] = config[k].includes(v) ? config[k].filter(x => x !== v) : config[k].concat(v); return update(); }
   if (t.dataset.req){ const r = t.dataset.req; config.requirements = config.requirements.includes(r) ? config.requirements.filter(x => x !== r) : config.requirements.concat(r); return update(); }
-  if (t.dataset.addreq) return addCustomRequirement();
   if (t.dataset.rmreq){ config.customRequirements = config.customRequirements.filter(r => r.id !== t.dataset.rmreq); return update(); }
   if (t.dataset.eco){ const a = config.apps.find(x => x.id === t.dataset.eco); a.eco = t.dataset.v; a.framework = frameworksFor(a.kind, a.eco)[0] || 'custom'; return update(); }
   if (t.dataset.fw){ config.apps.find(a => a.id === t.dataset.fw).framework = t.dataset.v; return update(); }
@@ -221,13 +237,20 @@ rail.addEventListener('click', ev => {
 });
 rail.addEventListener('input', ev => {
   const t = ev.target, d = t.dataset;
+  if (d.rqacc){ editRequirement(source, source === 'document' ? doc : config, d.rqacc, {acceptance:t.value}); return update({keepRail:true}); }
+  if (source === 'document') return;
   if (d.text){ config[d.text] = t.value; update({keepRail:true}); }
   else if (d.appname){ config.apps.find(a => a.id === d.appname).name = t.value.trim().toLowerCase(); update({keepRail:true}); }
   else if (d.appeco){ config.apps.find(a => a.id === d.appeco).customEco = t.value; update({keepRail:true}); }
   else if (d.custom){ config.custom[d.custom] = {...(config.custom[d.custom] || {}), [d.cf]: t.value}; update({keepRail:true}); }
   else if (d.appcustom){ const a = config.apps.find(x => x.id === d.appcustom); a.custom = {...(a.custom || {}), [d.cf]: t.value}; update({keepRail:true}); }
 });
-rail.addEventListener('change', ev => { const d = ev.target.dataset; if (d.appname || d.text || d.custom || d.appcustom || d.appeco) renderRail(); });
+rail.addEventListener('change', ev => {
+  const t = ev.target, d = t.dataset;
+  if (d.rqlink){ if (!t.value) return; const r = plan.doc.requirements.find(x => x.id === d.rqlink); editRequirement(source, source === 'document' ? doc : config, d.rqlink, {pieces:[...(r.pieces || []), t.value]}); return update(); }
+  if (d.rqacc) return update();
+  if (d.appname || d.text || d.custom || d.appcustom || d.appeco) renderRail();
+});
 rail.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset.newreq !== undefined){ ev.preventDefault(); addCustomRequirement(); } });
 
 function focusQuestion(sid, key){
@@ -909,7 +932,8 @@ function renderDocPipeline(){
 /* ---------- update cycle ---------- */
 function update(opts = {}){
   compute();
-  if (source === 'document') renderDocRail();
+  if (opts.keepRail && source === 'document') { /* keep the field being typed in */ }
+  else if (source === 'document') renderDocRail();
   else if (!opts.keepRail) renderRail();
   else rail.querySelectorAll('.sec').forEach(sec => { const id = sec.dataset.sec; sec.querySelector('.sec-s').textContent = sectionSummary(id); sec.querySelector('.dot').className = 'dot ' + sectionStatus(id); });
   renderCanvas(); renderPrompt(); renderPipeline(); renderIssues();

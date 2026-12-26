@@ -88,16 +88,27 @@ describe('caught since stage 2 (were gaps in stage 1)', () => {
   test('a free-text requirement linked to nothing is pointed out', () => {
     assert.ok(issues(plan('custom-cache-and-free-requirement')).includes('warn requirement.unlinked free-r1'));
   });
+
+  test('a free-text requirement can be linked to a piece, and is then addressed by it (stage 3)', () => {
+    const c = buildScenario('custom-cache-and-free-requirement', catalog);
+    c.customRequirements[0].pieces = ['cache'];
+    const p = planFromConfig(c);
+    assert.ok(p.analysis.evaluation.requirements['free-r1'].met);
+    assert.match(p.blocks.map((b) => b.text).join('\n'), /Export heavy PDFs without freezing the screen → addressed by Valkey/);
+  });
+
+  test('marking unmet requirements as must-have blocks the prompt (stage 3)', () => {
+    const c = buildScenario('all-requirements', catalog);
+    c.requirementDetails = Object.fromEntries(c.requirements.map((id) => [id, { priority: 'must' }]));
+    const p = planFromConfig(c);
+    assert.equal(p.blocks, null);
+    assert.deepEqual(p.blockers.filter((i) => i.code === 'requirement.unmet').map((i) => i.refs[0]).sort(),
+      ['background', 'marketing', 'mobile', 'payments', 'roles', 'teams', 'uploads']);
+  });
 });
 
 describe('current behavior: still not caught (expected to change)', () => {
-  test('a free-text requirement cannot be linked to a piece from the form yet [stage 3]', () => {
-    const r = runScenario('custom-cache-and-free-requirement');
-    assert.match(r.prompt, /Export heavy PDFs without freezing the screen \*\(free-text requirement/);
-    assert.ok(!r.units.some((u) => JSON.stringify(u).includes('Export heavy PDFs')));
-  });
-
-  test('requirements from the form are "should": the prompt is generated with 8 unresolved decisions [stages 3 and 5]', () => {
+  test('requirements from the form start as should-have: 7 unmet ones and an undecided deploy still give a prompt [stage 5]', () => {
     const r = runScenario('all-requirements');
     assert.equal(r.an.gaps.length, 8);
     assert.ok(plan('all-requirements').blocks);

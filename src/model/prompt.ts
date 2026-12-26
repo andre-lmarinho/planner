@@ -127,7 +127,7 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
   for (const r of [...doc.requirements].sort((a, b) => ['must', 'should', 'could'].indexOf(a.priority) - ['must', 'should', 'could'].indexOf(b.priority) || a.id.localeCompare(b.id))) {
     const st = ev.requirements[r.id]!;
     const by = st.by.map(label).join(', ');
-    push(`- **[${priorityTag[r.priority]}] ${r.text}**${r.acceptance ? ` — ${r.acceptance}` : ''}${st.met ? (by ? ` *(met by ${by})*` : '') : ` *(not met${requirementNeeds(r).length ? `: needs ${st.missing.map(C).join(', ') || 'linked pieces'}` : ''}; out of scope for this prompt)*`}`, [...st.by]);
+    push(`- **[${priorityTag[r.priority]}] ${r.text}**${r.acceptance ? ` — ${r.acceptance}` : ''}${st.met ? (by ? ` *(met by ${by})*` : '') : ` *(not met${st.missingPieces.length ? `: depends on ${st.missingPieces.map(C).join(', ')}, which is not in this architecture` : requirementNeeds(r).length ? `: needs ${st.missing.map(C).join(', ') || 'linked pieces'}` : ''}; out of scope for this prompt)*`}`, [...st.by]);
   }
   if (!doc.requirements.length) push('No requirements are declared.');
 

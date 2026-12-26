@@ -7,7 +7,7 @@ import { pieceLabel } from './engine.ts';
 
 export type Locale = 'pt' | 'en';
 
-type Ctx = { name: (i: number) => string; p: Record<string, string>; need: string };
+type Ctx = { name: (i: number) => string; p: Record<string, string>; need: string; rest: string };
 type Templates = Record<IssueCode, (c: Ctx) => string>;
 
 const PRIORITY = { pt: { must: 'obrigatório', should: 'importante', could: 'desejável' }, en: { must: 'must-have', should: 'should-have', could: 'nice-to-have' } };
@@ -32,7 +32,7 @@ const pt: Templates = {
   'decision.condition-missing': (c) => `A decisão “${c.name(0)}” adia sem dizer quando voltar a ela.`,
   'requirement.acceptance-missing': (c) => `O requisito obrigatório “${c.name(0)}” não tem critério verificável.`,
   'requirement.unlinked': (c) => `O requisito “${c.name(0)}” não está ligado a nenhuma peça ou capacidade.`,
-  'requirement.unmet': (c) => `Requisito ${PRIORITY.pt[c.p.priority as 'must']} não atendido: “${c.name(0)}”.`,
+  'requirement.unmet': (c) => `Requisito ${PRIORITY.pt[c.p.priority as 'must']} não atendido: “${c.name(0)}”.${c.rest ? ` Depende de ${c.rest}, que não está no sistema.` : ''}`,
   'project.no-requirements': () => 'Nenhum requisito declarado: nada justifica as peças do mapa.',
 };
 
@@ -56,7 +56,7 @@ const en: Templates = {
   'decision.condition-missing': (c) => `Decision “${c.name(0)}” is deferred without a condition to reopen it.`,
   'requirement.acceptance-missing': (c) => `Must-have requirement “${c.name(0)}” has no verifiable acceptance criterion.`,
   'requirement.unlinked': (c) => `Requirement “${c.name(0)}” is not linked to any piece or capability.`,
-  'requirement.unmet': (c) => `Unmet ${PRIORITY.en[c.p.priority as 'must']} requirement: “${c.name(0)}”.`,
+  'requirement.unmet': (c) => `Unmet ${PRIORITY.en[c.p.priority as 'must']} requirement: “${c.name(0)}”.${c.rest ? ` It depends on ${c.rest}, which is not in the system.` : ''}`,
   'project.no-requirements': () => 'No requirements declared: nothing justifies the pieces on the map.',
 };
 
@@ -85,6 +85,7 @@ export function refName(doc: ArchitectureDocument, id: string): string {
 export function describeIssue(issue: Issue, doc: ArchitectureDocument, locale: Locale = 'pt'): string {
   const refs = issue.refs;
   const name = (i: number) => (i === 1 && issue.code === 'piece.redundant' ? refs.slice(1).map((r) => refName(doc, r)).join(', ') : refName(doc, refs[i] || ''));
-  return TEMPLATES[locale][issue.code]({ name, p: issue.params || {}, need: needText(issue.params?.condition, locale) });
+  const rest = issue.code === 'requirement.unmet' ? refs.slice(1).map((r) => refName(doc, r)).join(', ') : '';
+  return TEMPLATES[locale][issue.code]({ name, p: issue.params || {}, need: needText(issue.params?.condition, locale), rest });
 }
 

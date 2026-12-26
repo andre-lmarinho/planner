@@ -17,7 +17,7 @@ function canonicalJson(v){
   if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}';
   return JSON.stringify(v);
 }
-function fingerprint(c){ const x = clone(c); x.apps = x.apps.map(({id, ...r}) => r); x.customRequirements = x.customRequirements.map(r => r.text); return fnv(CATALOG_VERSION + canonicalJson(x)); }
+function fingerprint(c){ const x = clone(c); x.apps = x.apps.map(({id, ...r}) => r); x.customRequirements = x.customRequirements.map(({id, ...r}) => Object.keys(r).length === 1 ? r.text : r); return fnv(CATALOG_VERSION + canonicalJson(x)); }
 
 function tree(paths){
   const root = {};
@@ -91,7 +91,11 @@ function ecoChecks(e, eco){
   return out;
 }
 
-function generatePrompt(c, e, units, plan, an, flows){
+/**
+ * `requirements`, when given, comes from the architecture model (stage 3): each requirement with its
+ * priority, acceptance criterion and the pieces that meet it. Without it the prompt is the legacy one.
+ */
+function generatePrompt(c, e, units, plan, an, flows, requirements = null){
   const B = [], P = (text, refs) => B.push({text, refs: refs || []}), gap = () => P('');
   const S = STRATEGIES[c.strategy];
   const uById = new Map(units.map(u => [u.id, u])), has = id => uById.has(id);
@@ -120,7 +124,20 @@ function generatePrompt(c, e, units, plan, an, flows){
     P(`- **${ecoName(e, eco)}:** ${parts.length ? parts.join(' · ') : 'standard toolchain of the language'}`, ['tool:'+eco, 'lint:'+eco, 'test:'+eco]);
   }
   gap();
-  if (an.reqs.length || an.free.length){
+  if (requirements && requirements.length){
+    P('### Business requirements'); gap();
+    for (const r of requirements){
+      const head = `**[${r.priority.toUpperCase()}]** ${r.text}`;
+      const status = r.met ? `addressed by ${r.by.join(', ')}`
+        : r.linked ? `**unresolved**${r.missingPieces.length ? `: depends on ${r.missingPieces.join(', ')}, which is not in this architecture` : ', see Architecture Decisions'}`
+        : null;
+      const refs = ['req:' + (r.catalogId || 'free:' + r.formId), ...(r.met ? [] : r.catalogId ? ['gap:' + r.catalogId] : [])];
+      if (status) P(`- [${r.met ? 'x' : ' '}] ${head} → ${status}`, refs);
+      else P(`- ${head} *(free-text requirement, not linked to any piece: keep the architecture compatible with it; do not implement it in this bootstrap)*`, refs);
+      if (r.acceptance) P(`  - Acceptance: ${r.acceptance}`, refs);
+    }
+    gap();
+  } else if (an.reqs.length || an.free.length){
     P('### Business requirements'); gap();
     for (const {r, sat} of an.reqs){
       if (sat) P(`- [x] ${r.en} → addressed by ${sat.map(id => C(uById.get(id).en)).join(', ')}`, ['req:'+r.id].concat(sat));
@@ -290,6 +307,12 @@ function generatePrompt(c, e, units, plan, an, flows){
   P('- Every required check in section 5 passes locally' + (has('ci') ? ' and in CI.' : '.'));
   for (const a of e.apps) P(a.port ? `- ${C(a.name)} starts on port ${a.port}.` : `- ${C(a.name)} starts and stops cleanly.`, ['app:'+a.id]);
   gap();
+  const verifiable = (requirements || []).filter(r => r.met && r.priority === 'must' && r.acceptance);
+  if (verifiable.length){
+    P('### Acceptance criteria (must-have requirements)'); gap();
+    for (const r of verifiable) P(`- [ ] ${r.acceptance}`, ['req:' + (r.catalogId || 'free:' + r.formId)]);
+    gap();
+  }
   P('### Documentation'); gap();
   P('- README: setup steps per ecosystem, application list with ports, available tasks, the system flows above, and every environment variable by name.');
   P(`- One ${C('.env.example')} per application listing required variables without values.`);

@@ -9,7 +9,11 @@ import { generatePrompt } from './generator/prompt.js';
    pipeline — Config → Validation → Dependency Analysis → Planning → Prompt
    One pure entry point shared by the UI and the tests. It normalizes `config` in place.
    ========================================================================= */
-function runPipeline(config){
+/**
+ * @param {any} config
+ * @param {object[] | null} [requirements] the model's view of the requirements (see generatePrompt); omitted, the prompt is the legacy one.
+ */
+function runPipeline(config, requirements = null){
   normalize(config);
   const e = effective(config);
   const errs = validate(config, e);
@@ -18,7 +22,7 @@ function runPipeline(config){
   const an = analyze(config, e, units);
   const flows = buildFlows(e, units);
   if (plan.cycle) errs.push({s:'strategy', msg:'Ciclo de dependências: ' + plan.cycle.join(', '), ref:plan.cycle[0]});
-  const blocks = errs.length ? null : generatePrompt(config, e, units, plan, an, flows);
+  const blocks = errs.length ? null : generatePrompt(config, e, units, plan, an, flows, requirements);
   return {e, errs, units, plan, an, flows, blocks};
 }
 const promptMarkdown = blocks => blocks.map(b => b.text).join('\n') + '\n';

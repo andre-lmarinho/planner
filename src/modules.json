@@ -29,5 +29,6 @@
   "ui/layout.js",
   "ui/icons.js",
   "ui/system.js",
+  "ui/requirements.js",
   "ui/app.js"
 ]

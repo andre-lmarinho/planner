@@ -5,6 +5,11 @@ import fs from 'node:fs';
 import type { ArchitectureDocument } from '../src/model/index.ts';
 import { parseDocument, serialize } from '../src/model/index.ts';
 import { planFromConfig, planFromDocument } from '../src/model/planner.ts';
+import { describeIssue } from '../src/model/messages.ts';
+// @ts-ignore legacy JS module without types
+import { fingerprint } from '../src/generator/prompt.js';
+// @ts-ignore legacy JS module without types
+import { normalize } from '../src/configuration/normalize.js';
 import { promptText } from '../src/model/prompt.ts';
 // @ts-ignore JS test helpers
 import { buildScenario } from './scenarios.mjs';
@@ -20,10 +25,14 @@ const prTitles = (text: string) => [...text.matchAll(/^### PR \d+: (.+)$/gm)].ma
 const fromForm = (name: string) => planFromConfig(buildScenario(name, catalog));
 
 describe('the form as a source', () => {
-  test('a configuration that holds keeps exactly the same prompt as before', () => {
+  test('a configuration that holds keeps the legacy prompt, except the requirements and their criteria', () => {
+    const outside = (blocks: { text: string }[]) => {
+      const text = blocks.map((b) => b.text).join('\n');
+      return text.replace(/### Business requirements[\s\S]*?(?=### Constraints)/, '').replace(/### Acceptance criteria[\s\S]*?(?=### Documentation)/, '');
+    };
     for (const name of ['default-grouped', 'python-celery-stripe', 'spa-only']) {
       const p = fromForm(name);
-      assert.deepEqual(p.blocks, run(buildScenario(name, catalog)).blocks, name);
+      assert.equal(outside(p.blocks!), outside(run(buildScenario(name, catalog)).blocks!), name);
     }
   });
 
@@ -104,6 +113,71 @@ describe('an architecture.json as a source: the Turistar', () => {
     shuffled.pieces.reverse(); shuffled.connections.reverse(); shuffled.requirements.reverse(); shuffled.decisions.reverse();
     assert.equal(prompt(shuffled), prompt(doc));
     assert.equal((prompt(doc)!.match(/^# /gm) || []).length, 1);
+  });
+});
+
+describe('requirements: priority, criterion and links (stage 3)', () => {
+  const form = (edit: (c: any) => void) => { const c = buildScenario('default-grouped', catalog); edit(c); return planFromConfig(c); };
+  const text = (p: { blocks: { text: string }[] | null }) => p.blocks!.map((b) => b.text).join('\n');
+  const codes = (p: { blockers: { code: string; refs: string[] }[] }) => p.blockers.map((i) => `${i.code} ${i.refs.join(',')}`);
+
+  test('every requirement in the prompt carries its priority and acceptance criterion', () => {
+    const t = text(form(() => {}));
+    assert.match(t, /- \[x\] \*\*\[SHOULD\]\*\* Users can sign up and sign in → addressed by Clerk\n {2}- Acceptance: Sign-up, sign-in and sign-out work/);
+    assert.ok(!t.includes('### Acceptance criteria'), 'no must-have requirement, no acceptance checklist');
+  });
+
+  test('a must-have requirement goes first and its criterion joins the definition of done', () => {
+    const t = text(form((c) => { c.requirementDetails = { persist: { priority: 'must', acceptance: 'A project survives a deploy.' } }; }));
+    assert.match(t, /### Business requirements\n\n- \[x\] \*\*\[MUST\]\*\* Data persists between sessions → addressed by PostgreSQL\n {2}- Acceptance: A project survives a deploy\./);
+    assert.match(t, /### Acceptance criteria \(must-have requirements\)\n\n- \[ \] A project survives a deploy\./);
+  });
+
+  test('a must-have requirement without a criterion blocks the prompt', () => {
+    const p = form((c) => { c.customRequirements = [{ id: 'r1', text: 'Export a project as PDF', priority: 'must' }]; });
+    assert.equal(p.blocks, null);
+    assert.deepEqual(codes(p), ['requirement.acceptance-missing free-r1']);
+  });
+
+  test('a free requirement linked to a piece is addressed by it', () => {
+    const p = form((c) => { c.customRequirements = [{ id: 'r1', text: 'Export a project as PDF', pieces: ['database'] }]; });
+    assert.equal(p.analysis.evaluation.requirements['free-r1']!.met, true);
+    assert.match(text(p), /- \[x\] \*\*\[SHOULD\]\*\* Export a project as PDF → addressed by PostgreSQL/);
+    assert.ok(!p.analysis.issues.some((i) => i.code === 'requirement.unlinked'));
+  });
+
+  test('removing the linked piece: a must-have blocks and says what is missing; a should-have warns', () => {
+    const must = form((c) => { c.db = 'none'; c.customRequirements = [{ id: 'r1', text: 'Export a project as PDF', priority: 'must', acceptance: 'A PDF downloads.', pieces: ['database'] }]; });
+    assert.equal(must.blocks, null);
+    const issue = must.blockers.find((i) => i.code === 'requirement.unmet')!;
+    assert.deepEqual(issue.refs, ['free-r1', 'database']);
+    assert.match(describeIssue(issue, must.doc), /Depende de database, que não está no sistema\./);
+    const should = form((c) => { c.db = 'none'; c.payments = 'none'; c.customRequirements = [{ id: 'r1', text: 'Export a project as PDF', pieces: ['database'] }]; });
+    assert.ok(should.blocks);
+    assert.match(text(should), /- \[ \] \*\*\[SHOULD\]\*\* Export a project as PDF → \*\*unresolved\*\*: depends on database, which is not in this architecture/);
+  });
+
+  test('a catalog criterion can be rewritten; cleared, it goes back to the catalog one', () => {
+    assert.match(text(form((c) => { c.requirementDetails = { auth: { acceptance: 'Sign-in works with a magic link.' } }; })), /Acceptance: Sign-in works with a magic link\./);
+    assert.match(text(form((c) => { c.requirementDetails = { auth: { acceptance: '  ' } }; })), /Acceptance: Sign-up, sign-in and sign-out work/);
+  });
+
+  test('defaults are not stored: a configuration that never set them keeps its fingerprint', () => {
+    const plain = normalize(buildScenario('custom-cache-and-free-requirement', catalog));
+    const explicit = buildScenario('custom-cache-and-free-requirement', catalog);
+    explicit.requirementDetails = { auth: { priority: 'should' }, roles: { priority: 'must' } };
+    explicit.customRequirements[0].priority = 'should'; explicit.customRequirements[0].acceptance = ''; explicit.customRequirements[0].pieces = [];
+    normalize(explicit);
+    assert.deepEqual(explicit, plain);
+    assert.equal(fingerprint(explicit), fingerprint(plain));
+  });
+
+  test('in a document, linking a requirement to a piece makes it needed', () => {
+    const doc = turistar();
+    doc.requirements.push({ id: 'place-photos', text: 'Show photos and a summary of each place', source: 'free', priority: 'could', acceptance: '', pieces: ['wikidata'] });
+    const p = planFromDocument(doc);
+    assert.ok(!p.analysis.issues.some((i) => i.code === 'piece.removable'));
+    assert.match(promptText(p.blocks!), /\*\*\[COULD\] Show photos and a summary of each place\*\* \*\(met by Wikidata\)\*/);
   });
 });
 
