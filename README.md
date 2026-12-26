@@ -110,6 +110,10 @@ The decisions that connect apps, data and infrastructure have their own group in
 
 Infrastructure that several features share shows up once. For example, a single **Redis** node lists everyone who uses it (cache, rate limit, queues). Inconsistent combinations block the prompt and offer a fix: magic link without email (self-hosted auth), a queue library without a worker in the right language, Postgres-backed queues without Postgres, multi-tenant without organizations, payments without a database.
 
+### Replacing your work asks first
+
+Importing a file, opening an editable link, **Restore example**, **Back to the form** and **Make an editable copy** each replace the work saved in this browser. When that work would be lost, the page asks first; cancelling leaves everything as it was. Confirming keeps a copy of what was replaced, and a corner bar offers to **Restore it** (the two swap, so restoring loses nothing either) or to forget it. Nothing is asked when there is nothing to lose: the untouched example, or the same work again. A read-only view never saves, so it never asks.
+
 ### Saved work is never lost to a bad file
 
 A file, a link and the copy saved in the browser go through the same check (`model/schema.ts` for documents, `configuration/input.js` for configurations), and the plan is computed before anything replaces the current work. A bad one is refused with the field that is wrong and where it is, and what was there stays. Work is saved only after the page has drawn it. If the copy saved in the browser cannot be read (a file edited by hand, an older version), the page opens the form instead and keeps that copy: a banner offers to download it, or to discard it.
@@ -118,7 +122,7 @@ A file, a link and the copy saved in the browser go through the same check (`mod
 
 **Share** gives two links to what is open, a document or the form's configuration:
 
-- **Editable copy**: whoever opens it gets the architecture as their own copy, saved in their browser in place of what they had there. The address goes back to the plain page.
+- **Editable copy**: whoever opens it gets the architecture as their own copy, saved in their browser. If they already had work there, they are asked first and a copy of it is kept. The address goes back to the plain page.
 - **Read-only**: the map, the flows, the rules and the prompt, which can be copied or downloaded; nothing can be changed, and nothing is saved in that browser. **Make an editable copy** turns it into the first kind.
 
 The architecture travels compressed in the part of the link after `#`, which browsers never send to the server: there is no account, no upload and no database, and anyone with the link can open it. The same architecture always gives the same link. A damaged link, or one that would unpack into more than 2 MB, is refused with a reason. What a link carries is someone else's content: ids may use only letters, numbers, `:`, `_` and `-`, and every text is escaped before it reaches the page, in both modes. On a host with access protection (Vercel's Deployment Protection, for example), the people you share with also need access to the page itself.

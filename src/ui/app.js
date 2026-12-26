@@ -83,11 +83,53 @@ function save(){
     else { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); localStorage.removeItem(DOC_KEY); }
   } catch(_){}
 }
+/* ---------- replacing the work saved in this browser ---------- */
+/* The work a replacement took the place of; restoring it swaps the two. */
+const PREVIOUS_KEY = 'bootstrap-planner.previous.v1';
+const PRISTINE = JSON.stringify(normalize(clone(DEFAULT)));
+const workText = w => w.source === 'document' ? serialize(w.doc) : JSON.stringify(w.config);
+/** What this browser has saved now: {source, text}, or null. */
+function savedWork(){
+  try {
+    const d = localStorage.getItem(DOC_KEY); if (d !== null) return {source:'document', text:d};
+    const c = localStorage.getItem(STORAGE_KEY); if (c !== null) return {source:'form', text:c};
+  } catch(_){}
+  return null;
+}
+function workLabel(w){
+  try { const j = JSON.parse(w.text); return w.source === 'document' ? `the architecture “${j.project.name}”` : `the configuration “${j.name || 'unnamed'}”`; }
+  catch(_){ return w.source === 'document' ? 'the saved architecture' : 'the saved configuration'; }
+}
+/** The saved work that `nextText` would replace, when there is something to lose: not the untouched example, not the same work. */
+function workAtRisk(nextText){
+  const w = savedWork();
+  if (!w || w.text === nextText || (w.source === 'form' && w.text === PRISTINE)) return null;
+  return w;
+}
+/** Asks before `nextText` replaces saved work. Returns {ok, lost}: lost is the work to keep a copy of. */
+function confirmReplace(nextText, what){
+  const lost = workAtRisk(nextText);
+  if (!lost) return {ok:true, lost:null};
+  const ok = confirm(`${what} replaces ${workLabel(lost)} saved in this browser.\n\nA copy of it is kept, and you can restore it afterwards.`);
+  return {ok, lost};
+}
+function keepPrevious(w){ try { localStorage.setItem(PREVIOUS_KEY, JSON.stringify(w)); } catch(_){} renderPrevBar(); }
+function previousWork(){ try { const w = JSON.parse(localStorage.getItem(PREVIOUS_KEY)); return w && typeof w.text === 'string' ? w : null; } catch(_){ return null; } }
+
 /**
  * Puts `next` ({source, doc} or {source, config}) in place of the current work. Its plan is computed
  * first; if that or drawing it fails, the current work stays as it was and nothing is saved.
+ * Saved work that would be lost is confirmed first (`what` names the action; `ask` false skips the question)
+ * and kept as the previous copy.
  */
-function replaceWork(next, message){
+function replaceWork(next, message, what = 'This', ask = true){
+  if (!next.config && next.source === 'form') next = {...next, config};
+  let lost = null;
+  if (!readOnly){
+    const asked = ask ? confirmReplace(workText(next), what) : {ok:true, lost:workAtRisk(workText(next))};
+    if (!asked.ok){ toast('Nothing replaced: your work is as it was'); return false; }
+    lost = asked.lost;
+  }
   const prev = {source, doc, config, lens: ui.lens};
   try {
     if (next.source === 'document') planFromDocument(next.doc); else planFromConfig(next.config);
@@ -103,11 +145,12 @@ function replaceWork(next, message){
     toast(`Could not open it: ${e.message}`);
     return false;
   }
+  if (lost) keepPrevious(lost);
   if (message) toast(message);
   return true;
 }
-function openDocument(d, message){ return replaceWork({source:'document', doc:d}, message); }
-function backToForm(){ return replaceWork({source:'form'}, 'Back to the form'); }
+function openDocument(d, message, what){ return replaceWork({source:'document', doc:d}, message, what); }
+function backToForm(){ return replaceWork({source:'form'}, 'Back to the form', 'Going back to the form'); }
 
 function sectionStatus(sid){
   if (model.errs.some(x => x.s === sid)) return 'bad';
@@ -1108,13 +1151,13 @@ document.getElementById('fileInput').addEventListener('change', async ev => {
     let j; try { j = JSON.parse(text); } catch { return toast(`Invalid file: ${f.name} is not JSON`); }
     if (j && j.schemaVersion !== undefined){
       let d; try { d = parseDocument(text); } catch (e){ return toast(`Invalid architecture.json: ${e.message}`); }
-      return openDocument(d, `Document opened: ${d.project.name}`);
+      return openDocument(d, `Document opened: ${d.project.name}`, `Importing ${f.name}`);
     }
     let c; try { c = readConfig(j && j.config || j); } catch (e){ return toast(`Invalid configuration: ${e.message}`); }
-    replaceWork({source:'form', config:c}, j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Imported (catalog ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuration imported');
+    replaceWork({source:'form', config:c}, j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Imported (catalog ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuration imported', `Importing ${f.name}`);
   } catch (e){ toast(`Could not read ${f.name}: ${e.message}`); }
 });
-document.getElementById('btnReset').addEventListener('click', () => replaceWork({source:'form', config:normalize(clone(DEFAULT))}, 'Example restored'));
+document.getElementById('btnReset').addEventListener('click', () => replaceWork({source:'form', config:normalize(clone(DEFAULT))}, 'Example restored', 'Restoring the example'));
 /* Read-only handle for debugging in the browser console. */
 window.__planner = {get state(){ return {source, config, doc, plan, ui, readOnly}; }, update, setLens};
 
@@ -1126,7 +1169,7 @@ async function openShare(){
   const edit = `${baseUrl()}#${await shareFragment(kind, text)}`, read = `${baseUrl()}#${await shareFragment(kind, text, true)}`;
   const row = (title, hint, url, id) => `<div class="shrow"><div class="shh"><b>${title}</b><span>${hint}</span></div><div class="shl"><input class="field sm" readonly value="${esc(url)}" data-shurl="${id}" aria-label="${title}"><button class="btn sm" data-shcopy="${id}">Copy</button></div></div>`;
   shareBox.innerHTML = `<div class="shhead"><b>Share ${source === 'document' ? 'this architecture' : 'this configuration'}</b><button class="x" data-shclose="1" aria-label="Close">✕</button></div>
-    ${readOnly ? '' : row('Editable copy', 'Opens as their own copy, saved in their browser in place of what they had.', edit, 'edit')}
+    ${readOnly ? '' : row('Editable copy', 'Opens as their own copy, saved in their browser; they are asked before it replaces work they have.', edit, 'edit')}
     ${row('Read-only', 'Opens the map, the rules and the prompt; nothing can be changed or saved.', read, 'read')}
     <p class="muted">The architecture travels inside the link: nothing is uploaded, and anyone with the link can open it.${read.length > 8000 ? ` This link is long (${read.length.toLocaleString('en-US')} characters); some chat apps cut long links, so the architecture.json file may travel better.` : ''}</p>`;
   shareBox.classList.add('on');
@@ -1146,13 +1189,18 @@ function setReadOnly(on){
   readOnly = on;
   document.body.classList.toggle('readonly', on);
   document.getElementById('readbar').hidden = !on;
+  renderPrevBar();
   ui.proposal = ui.removal = ui.justify = null;
 }
 const lockRail = () => rail.querySelectorAll('input, textarea, select').forEach(x => { x.disabled = true; });
 new MutationObserver(() => { if (readOnly) lockRail(); }).observe(rail, {childList:true, subtree:true});
 document.getElementById('readbar').addEventListener('click', ev => {
   if (!ev.target.closest('[data-editcopy]')) return;
-  setReadOnly(false); history.replaceState(null, '', baseUrl()); update(); toast('Editable copy saved in this browser');
+  const asked = confirmReplace(workText({source, doc, config}), 'Making an editable copy');
+  if (!asked.ok) return toast('Nothing replaced: your work is as it was');
+  setReadOnly(false); history.replaceState(null, '', baseUrl()); update();
+  if (asked.lost) keepPrevious(asked.lost);
+  toast('Editable copy saved in this browser');
 });
 
 /** Opens the architecture a link carries, if any. */
@@ -1167,7 +1215,11 @@ async function openSharedLink(){
   } catch (e){ return toast(`Could not open the link: ${e.message}`); }
   const wasReadOnly = readOnly;
   setReadOnly(shared.read);
-  if (!replaceWork(next)) { setReadOnly(wasReadOnly); return; }
+  if (!replaceWork(next, '', 'Opening this link')) {
+    setReadOnly(wasReadOnly);
+    if (!shared.read) history.replaceState(null, '', baseUrl());
+    return;
+  }
   // An editable copy now lives in this browser; the address goes back to the plain page.
   if (!shared.read) history.replaceState(null, '', baseUrl());
   shareBox.classList.remove('on');
@@ -1197,6 +1249,29 @@ savedBar.addEventListener('click', ev => {
   }
 });
 renderSavedBar();
+
+/* ---------- the previous work, kept after a replacement ---------- */
+function renderPrevBar(){
+  const bar = document.getElementById('prevbar'), w = readOnly ? null : previousWork();
+  bar.hidden = !w;
+  if (w) bar.innerHTML = `<span>The ${esc(workLabel(w).replace(/^the /, ''))} you replaced is kept.</span><button class="btn sm" data-prevrestore="1">Restore it</button><button class="btn sm ghost" data-prevforget="1">Forget it</button>`;
+}
+document.getElementById('prevbar').addEventListener('click', ev => {
+  const b = ev.target.closest('button'), w = previousWork(); if (!b || !w) return renderPrevBar();
+  if (b.dataset.prevforget){
+    if (!confirm(`Forget ${workLabel(w)}? This cannot be undone.`)) return;
+    try { localStorage.removeItem(PREVIOUS_KEY); } catch(_){}
+    return renderPrevBar();
+  }
+  let next;
+  try { next = w.source === 'document' ? {source:'document', doc:parseDocument(w.text)} : {source:'form', config:readConfig(JSON.parse(w.text))}; }
+  catch (e){ return toast(`The kept copy cannot be read: ${e.message}`); }
+  // Restoring swaps: what is open now becomes the kept copy, so nothing is lost and nothing needs asking.
+  try { localStorage.removeItem(PREVIOUS_KEY); } catch(_){}
+  if (!replaceWork(next, `Restored ${workLabel(w)}`, '', false)) return keepPrevious(w);
+  renderPrevBar();
+});
+renderPrevBar();
 
 if (/(^#|&)(doc|config)=/.test(location.hash) && /(^#|&)read(&|$)/.test(location.hash)) setReadOnly(true);
 update();
