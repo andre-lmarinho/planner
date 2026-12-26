@@ -24,6 +24,7 @@ import { systemGraph, KIND_LABEL, STATE_LABEL } from './system.js';
 import { OUTCOME_LABEL, isRemoval, decisionMeta, decisionEditor, editDecision, proposalForm, removalForm } from './decisions.js';
 import { proposePiece, openDecision, dropProposal, markRemoval, cancelRemoval } from '../model/edit.ts';
 import { PRIORITY_LABEL, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId } from './requirements.js';
+import { shareFragment, readShareFragment } from '../share/link.js';
 /* =========================================================================
    state + render
    ========================================================================= */
@@ -37,6 +38,8 @@ let ui = {proposal:null, removal:null, defer:null, decEdit:null, reqEdit:null, j
 const DOC_KEY = 'bootstrap-planner.document.v1';
 const EXAMPLE_DOCS = typeof EXAMPLES === 'undefined' ? {} : EXAMPLES;
 let source = 'form', doc = null, plan = null;
+/* A read-only view of a shared link (stage 6): nothing is edited and nothing is saved in this browser. */
+let readOnly = false;
 try { const saved = localStorage.getItem(DOC_KEY); if (saved){ doc = parseDocument(saved); source = 'document'; } } catch(_){ doc = null; }
 if (EXAMPLE_DOCS[HASH.get('example')]){ doc = parseDocument(JSON.stringify(EXAMPLE_DOCS[HASH.get('example')])); source = 'document'; }
 if (source === 'document') ui.lens = 'system';
@@ -49,12 +52,12 @@ document.getElementById('catalogVersion').textContent = 'catalog v' + CATALOG_VE
 function compute(){
   if (source === 'document'){
     plan = planFromDocument(doc); model = null;
-    try { localStorage.setItem(DOC_KEY, serialize(doc)); } catch(_){}
+    if (!readOnly) try { localStorage.setItem(DOC_KEY, serialize(doc)); } catch(_){}
     return;
   }
   plan = planFromConfig(config);
   model = {...plan.legacy, blocks: plan.blocks};
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); localStorage.removeItem(DOC_KEY); } catch(_){}
+  if (!readOnly) try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); localStorage.removeItem(DOC_KEY); } catch(_){}
 }
 function openDocument(d, message){
   doc = d; source = 'document'; ui.lens = 'system'; update(); if (message) toast(message);
@@ -220,8 +223,11 @@ function addCustomRequirement(){
   update();
   requestAnimationFrame(() => { const i = rail.querySelector('[data-newreq]'); if (i) i.focus(); });
 }
+/* In a read-only view only what navigates works: sections, focus, opening an editor to read it. */
+const READ_OK = ['collapse', 'focus', 'toggle', 'go', 'decedit', 'rqedit'];
 rail.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if (!t) return;
+  if (readOnly && !READ_OK.some(k => k in t.dataset) && t.dataset.act !== 'export-doc') return;
   if (t.dataset.collapse) return togglePanel(t.dataset.collapse);
   if (t.dataset.act === 'to-form') return backToForm();
   if (t.dataset.act === 'export-doc') return exportDocument();
@@ -274,6 +280,7 @@ rail.addEventListener('click', ev => {
   if (t.dataset.presentall){ config.present = t.dataset.presentall === '1' ? model.units.map(u => u.id) : []; return update(); }
 });
 rail.addEventListener('input', ev => {
+  if (readOnly) return;
   const t = ev.target, d = t.dataset;
   if (d.rqacc){ editRequirement(source, source === 'document' ? doc : config, d.rqacc, {acceptance:t.value}); return update({keepRail:true}); }
   if (d.decf){ editDecision(doc, d.dec, d.decf, t.value); return update({keepRail:true}); }
@@ -287,6 +294,7 @@ rail.addEventListener('input', ev => {
   else if (d.appcustom){ const a = config.apps.find(x => x.id === d.appcustom); a.custom = {...(a.custom || {}), [d.cf]: t.value}; update({keepRail:true}); }
 });
 rail.addEventListener('change', ev => {
+  if (readOnly) return;
   const t = ev.target, d = t.dataset;
   if (d.rqlink){ if (!t.value) return; const r = plan.doc.requirements.find(x => x.id === d.rqlink); editRequirement(source, source === 'document' ? doc : config, d.rqlink, {pieces:[...(r.pieces || []), t.value]}); return update(); }
   if (d.rqacc || d.decf) return update();
@@ -906,7 +914,7 @@ function renderPrompt(){
 promptBody.addEventListener('mouseover', ev => { const b = ev.target.closest('.pb[data-refs]'); if (b) setFocus(b.dataset.refs.split(' ')); });
 promptBody.addEventListener('mouseout', ev => { if (!ev.relatedTarget || !ev.relatedTarget.closest || !ev.relatedTarget.closest('.pb[data-refs]')) setFocus(null); });
 promptBody.addEventListener('click', ev => {
-  const s = ev.target.closest('[data-defersave]'); if (s) return saveDeferral();
+  const s = ev.target.closest('[data-defersave]'); if (s) return readOnly ? undefined : saveDeferral();
   if (ev.target.closest('.deferform')) return;
   const r = ev.target.closest('[data-ref]'); if (r){ if (ui.lens !== 'system') setLens('system'); return setFocus(sysNeighbors(r.dataset.ref)); }
   const b = ev.target.closest('[data-go]'); if (b) focusQuestion(b.dataset.go, b.dataset.gk || null);
@@ -954,6 +962,7 @@ function saveJustification(id){
 document.getElementById('issues').addEventListener('toggle', ev => { ui.issuesOpen = ev.target.open; }, true);
 document.getElementById('issues').addEventListener('click', ev => {
   const b = ev.target.closest('button');
+  if (readOnly && b && (b.dataset.justify || b.dataset.justsave || b.dataset.unjustify || b.dataset.undefer)) return;
   if (b && b.dataset.justify){ ui.justify = b.dataset.justify; renderIssues(); const i = document.querySelector('#issues [data-justtext]'); if (i) i.focus(); return; }
   if (b && b.dataset.justsave) return saveJustification(b.dataset.justsave);
   if (b && b.dataset.undefer){ delete config.deferrals; return update(); }
@@ -1051,6 +1060,19 @@ document.getElementById('btnDoc').addEventListener('click', exportDocument);
 document.getElementById('btnTuristar').addEventListener('click', () => EXAMPLE_DOCS.turistar && openDocument(parseDocument(JSON.stringify(EXAMPLE_DOCS.turistar)), 'Example opened: Turistar'));
 document.getElementById('btnExport').addEventListener('click', () => source === 'document' ? exportDocument() : download(`${slug()}.bootstrap.json`, JSON.stringify({tool:'bootstrap-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
 document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());
+/** A configuration from a file or a link, checked against the catalog. Throws when it is not one. */
+function importConfig(c){
+  if (!c || !Array.isArray(c.apps) || !c.apps.every(a => a && APP_KINDS[a.kind] && typeof a.name === 'string')) throw new Error('format');
+  const next = {...clone(DEFAULT), ...c};
+  next.apps = c.apps.map((a, i) => ({id: a.id || 'a'+(appSeq+i), name:a.name, kind:a.kind, eco:a.eco, framework:a.framework, custom:a.custom, customEco:a.customEco}));
+  for (const q of QUESTIONS){
+    if (q.multi){ if (!Array.isArray(next[q.id])) next[q.id] = DEFAULT[q.id] || []; }
+    else if (next[q.id] !== 'custom' && !q.opts.some(o => o.v === next[q.id])) next[q.id] = DEFAULT[q.id];
+  }
+  appSeq += c.apps.length + 1;
+  reqSeq = 1 + Math.max(0, ...(next.customRequirements || []).map(r => +String(r && r.id).replace(/\D/g,'') || 0));
+  return normalize(next);
+}
 document.getElementById('fileInput').addEventListener('change', async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
   try {
@@ -1059,20 +1081,70 @@ document.getElementById('fileInput').addEventListener('change', async ev => {
       try { return openDocument(parseDocument(text), `Document opened: ${j.project && j.project.name || f.name}`); }
       catch (e){ return toast(`Invalid architecture.json: ${e.message}`); }
     }
-    const c = j.config || j;
-    if (!c || !Array.isArray(c.apps) || !c.apps.every(a => a && APP_KINDS[a.kind] && typeof a.name === 'string')) throw new Error('format');
-    const next = {...clone(DEFAULT), ...c};
-    next.apps = c.apps.map((a, i) => ({id: a.id || 'a'+(appSeq+i), name:a.name, kind:a.kind, eco:a.eco, framework:a.framework, custom:a.custom, customEco:a.customEco}));
-    for (const q of QUESTIONS){
-      if (q.multi){ if (!Array.isArray(next[q.id])) next[q.id] = DEFAULT[q.id] || []; }
-      else if (next[q.id] !== 'custom' && !q.opts.some(o => o.v === next[q.id])) next[q.id] = DEFAULT[q.id];
-    }
-    config = normalize(next); appSeq += c.apps.length + 1; source = 'form'; doc = null;
+    config = importConfig(j.config || j); source = 'form'; doc = null;
     update(); toast(j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Imported (catalog ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuration imported');
   } catch { toast('Invalid file: expected an architecture.json or an exported configuration'); }
 });
 document.getElementById('btnReset').addEventListener('click', () => { config = normalize(clone(DEFAULT)); appSeq = 3; reqSeq = 1; source = 'form'; doc = null; update(); toast('Example restored'); });
 /* Read-only handle for debugging in the browser console. */
-window.__planner = {get state(){ return {source, config, doc, plan, ui}; }, update, setLens};
+window.__planner = {get state(){ return {source, config, doc, plan, ui, readOnly}; }, update, setLens};
 
+/* ---------- sharing by link (stage 6) ---------- */
+const shareBox = document.getElementById('share');
+const baseUrl = () => location.href.split('#')[0];
+async function openShare(){
+  const kind = source === 'document' ? 'doc' : 'config', text = source === 'document' ? serialize(plan.doc) : JSON.stringify(config);
+  const edit = `${baseUrl()}#${await shareFragment(kind, text)}`, read = `${baseUrl()}#${await shareFragment(kind, text, true)}`;
+  const row = (title, hint, url, id) => `<div class="shrow"><div class="shh"><b>${title}</b><span>${hint}</span></div><div class="shl"><input class="field sm" readonly value="${esc(url)}" data-shurl="${id}" aria-label="${title}"><button class="btn sm" data-shcopy="${id}">Copy</button></div></div>`;
+  shareBox.innerHTML = `<div class="shhead"><b>Share ${source === 'document' ? 'this architecture' : 'this configuration'}</b><button class="x" data-shclose="1" aria-label="Close">✕</button></div>
+    ${readOnly ? '' : row('Editable copy', 'Opens as their own copy, saved in their browser in place of what they had.', edit, 'edit')}
+    ${row('Read-only', 'Opens the map, the rules and the prompt; nothing can be changed or saved.', read, 'read')}
+    <p class="muted">The architecture travels inside the link: nothing is uploaded, and anyone with the link can open it.${read.length > 8000 ? ` This link is long (${read.length.toLocaleString('en-US')} characters); some chat apps cut long links, so the architecture.json file may travel better.` : ''}</p>`;
+  shareBox.classList.add('on');
+}
+shareBox.addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.shclose) return shareBox.classList.remove('on');
+  if (b.dataset.shcopy){
+    const input = shareBox.querySelector(`[data-shurl="${b.dataset.shcopy}"]`);
+    try { await navigator.clipboard.writeText(input.value); toast('Link copied'); }
+    catch { input.focus(); input.select(); toast('Select the link and copy it'); }
+  }
+});
+document.getElementById('btnShare').addEventListener('click', () => shareBox.classList.contains('on') ? shareBox.classList.remove('on') : openShare());
+
+function setReadOnly(on){
+  readOnly = on;
+  document.body.classList.toggle('readonly', on);
+  document.getElementById('readbar').hidden = !on;
+  ui.proposal = ui.removal = ui.justify = null;
+}
+const lockRail = () => rail.querySelectorAll('input, textarea, select').forEach(x => { x.disabled = true; });
+new MutationObserver(() => { if (readOnly) lockRail(); }).observe(rail, {childList:true, subtree:true});
+document.getElementById('readbar').addEventListener('click', ev => {
+  if (!ev.target.closest('[data-editcopy]')) return;
+  setReadOnly(false); history.replaceState(null, '', baseUrl()); update(); toast('Editable copy saved in this browser');
+});
+
+/** Opens the architecture a link carries, if any. */
+async function openSharedLink(){
+  let shared;
+  try { shared = await readShareFragment(location.hash); }
+  catch (e){ return toast(`Could not open the link: ${e.message}`); }
+  if (!shared) return;
+  try {
+    if (shared.kind === 'doc'){ doc = parseDocument(shared.text); source = 'document'; ui.lens = 'system'; }
+    else { config = importConfig(JSON.parse(shared.text)); doc = null; source = 'form'; }
+  } catch (e){ return toast(`Could not open the link: ${e.message === 'format' ? 'not a configuration' : e.message}`); }
+  ui.decEdit = ui.reqEdit = null;
+  setReadOnly(shared.read);
+  // An editable copy now lives in this browser; the address goes back to the plain page.
+  if (!shared.read) history.replaceState(null, '', baseUrl());
+  shareBox.classList.remove('on');
+  update(); toast(shared.read ? 'Read-only view of a shared architecture' : 'Shared architecture opened as your copy');
+}
+addEventListener('hashchange', openSharedLink);
+
+if (/(^#|&)(doc|config)=/.test(location.hash) && /(^#|&)read(&|$)/.test(location.hash)) setReadOnly(true);
 update();
+openSharedLink();

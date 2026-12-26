@@ -110,6 +110,15 @@ The decisions that connect apps, data and infrastructure have their own group in
 
 Infrastructure that several features share shows up once. For example, a single **Redis** node lists everyone who uses it (cache, rate limit, queues). Inconsistent combinations block the prompt and offer a fix: magic link without email (self-hosted auth), a queue library without a worker in the right language, Postgres-backed queues without Postgres, multi-tenant without organizations, payments without a database.
 
+### Sharing by link
+
+**Share** gives two links to what is open, a document or the form's configuration:
+
+- **Editable copy**: whoever opens it gets the architecture as their own copy, saved in their browser in place of what they had there. The address goes back to the plain page.
+- **Read-only**: the map, the flows, the rules and the prompt, which can be copied or downloaded; nothing can be changed, and nothing is saved in that browser. **Make an editable copy** turns it into the first kind.
+
+The architecture travels compressed in the part of the link after `#`, which browsers never send to the server: there is no account, no upload and no database, and anyone with the link can open it. The same architecture always gives the same link. A damaged link, or one that would unpack into more than 2 MB, is refused with a reason. On a host with access protection (Vercel's Deployment Protection, for example), the people you share with also need access to the page itself.
+
 ## Interface
 
 - **Side panels**: drag the edge of either panel to resize it. Dragging it far enough, double-clicking the edge, the header button or the `[` / `]` keys collapse it into a thin strip. The layout persists between visits.
@@ -130,6 +139,7 @@ Everything is in English: code, interface copy, messages and the generated promp
 - `flows/`: `buildRequestFlow`, `buildWriteFlow`, `buildAuthFlow`, `buildJobsFlow`, `buildWebhookFlow`, `buildDeliveryFlow`
 - `generator/`: `generatePrompt` → traceable blocks `{text, refs}` → one Markdown file, deterministic (fingerprint = FNV of the catalog version and the configuration serialized with sorted keys)
 - `pipeline.js`: `runPipeline(config)`, the single entry point used by the UI and the tests
+- `share/link.js` (stage 6): `shareFragment` and `readShareFragment`, the architecture compressed into the URL fragment and back
 - `ui/`: layout, icon rendering, `system.js` (the System view, pure), `requirements.js` (the requirement editor), `decisions.js` (the decision editor and comparison), the app (rail, canvas, prompt panel, export) and the styles
 - `model/` (TypeScript, stage 2): the architecture document. `types.ts` (pieces, connections, requirements, decisions, flows), `catalog.ts` (what each technology is, provides and requires), `engine.ts` (`evaluate`, `analyze` with the rules, `compare` with and without pieces), `legacy.ts` (`fromLegacyConfig`), `serialize.ts` (canonical `architecture.json`), `messages.ts` (issue text), `prompt.ts` (the prompt written from a document), `edit.ts` (propose a piece, open or drop a decision) and `planner.ts` (`planFromConfig`, `planFromDocument`).
 
@@ -139,7 +149,8 @@ Everything is in English: code, interface copy, messages and the generated promp
 
 - **Golden** (`tests/golden.test.mjs`): 28 scenarios in `tests/scenarios.mjs` must reproduce the units, dependencies, PRs, gaps, flows and prompt in `tests/fixtures/`. Stage 1 captured them from the original single-file prototype (in git history at `8ac76ad`); after a reviewed change to the prompt, `node scripts/capture-fixtures.mjs` writes them again from the current code, and the diff is read before committing.
 - **Determinism** (`tests/determinism.test.mjs`): same configuration, same prompt, whatever the key order; exactly one H1 per prompt.
-- **Rules** (`tests/rules.test.mjs`): the validations of the form, the stage 1 findings now caught by the architecture rules, and what is still not caught, tagged with the stage expected to change it.
+- **Rules** (`tests/rules.test.mjs`): the validations of the form and the stage 1 findings now caught, each tagged with the stage that caught it.
+- **Sharing** (`tests/share.test.mjs`): a document and a configuration survive the link with the same prompt, the same architecture gives the same link, and damaged or oversized links are refused.
 - **Planner** (`tests/planner.test.ts`): both sources, the Turistar prompt (`tests/fixtures/turistar.md`), one PR per change in dependency order, blocking, requirements (priority, criterion, links), decisions (propose, compare, defer, reject, adopt) and the System map.
 - **Model** (`tests/model.test.ts`): the expected behavior of the architecture document: Turistar holds together, decisions, requirement priorities, what each piece brings with it, the map rules, and the conversion of all 28 scenarios with the same requirements met as today (except the Kafka queue nobody consumes, which no longer counts).
 

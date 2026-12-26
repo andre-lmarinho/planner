@@ -27,6 +27,7 @@
   "model/prompt.ts",
   "model/planner.ts",
   "model/edit.ts",
+  "share/link.js",
   "ui/layout.js",
   "ui/icons.js",
   "ui/system.js",
