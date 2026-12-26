@@ -9,7 +9,7 @@ import type { Analysis } from './engine.ts';
 import type { PromptBlock } from './prompt.ts';
 import { analyze, pieceLabel, requirementNeeds } from './engine.ts';
 import { convertLegacy } from './legacy.ts';
-import { generateDocumentPrompt } from './prompt.ts';
+import { generateDocumentPrompt, architectureAppendix, ARCHITECTURE_FILE } from './prompt.ts';
 // @ts-ignore legacy JS module without types
 import { runPipeline } from '../pipeline.js';
 
@@ -50,7 +50,9 @@ export function planFromConfig(config: unknown): FormPlan {
   const analysis = analyze(doc);
   // The form's own records: reasons to keep a piece. Added pieces and the deferred hosting have their own lines.
   const decisions = doc.decisions.filter((d) => d.id.startsWith('keep-')).map((d) => ({ label: d.subject.pieces.map((id) => { const p = doc.pieces.find((x) => x.id === id); return p ? pieceLabel(p) : id; }).join(', '), reason: d.reason }));
-  const legacy = runPipeline(config, { requirements: requirementLines(doc, analysis), decisions });
+  // A new project's prompt carries its architecture.json: the first PR saves it, the rules keep it current.
+  const architecture = doc.project.mode === 'new' ? architectureAppendix(doc, analysis) : null;
+  const legacy = runPipeline(config, { requirements: requirementLines(doc, analysis), decisions, architecture, architectureFile: ARCHITECTURE_FILE });
   // A deployment target nobody decided is a piece without a decision (stage 5): choose it, or defer it.
   const c = config as { deploy?: string; deferrals?: { deploy?: { reason?: string; condition?: string } } };
   const deferral = c.deferrals?.deploy;

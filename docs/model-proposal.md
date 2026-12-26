@@ -180,6 +180,7 @@ When a piece's decision is opened, the model is evaluated twice and shows the di
 
 - `project.mode = 'new'`: the plan includes every `existing` or adopted piece (today's behavior).
 - `project.mode = 'existing'`: `existing` pieces are **context**. They appear in the prompt as "do not change", and the plan only creates PRs for adopted pieces, new connections and `removing` pieces. Removing something becomes a PR with "remove the calls first, then the dependency".
+- In `new` mode the prompt carries the file the repository keeps: `implementedDocument` turns the document into the finished system (`existing` mode; active pieces and connections `existing`; deferred and rejected ones still `proposed`), and the first PR saves it as `architecture.json` with a rule for agents to keep it current.
 - A `removing` piece needs an adopted removal decision with a reason (`removal.not-adopted` blocks on any other outcome). A `removing` connection between pieces that stay is a change of its own; one that touches a `removing` piece is part of that piece's removal.
 - Pieces with a `defer` decision appear in the prompt under *Deferred*, with the condition. Rejected ones appear under *Rejected*, with the reason, so the agent does not bring them back.
 

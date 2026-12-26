@@ -37,6 +37,35 @@ function connText(doc: ArchitectureDocument, c: Connection): string {
 
 type Change = { id: string; title: string; refs: string[]; lines: string[] };
 
+/**
+ * The architecture as it will be once every PR of a new project is merged: an `existing` document
+ * whose built pieces and connections are `existing`. What was deferred or rejected stays proposed,
+ * with its decision, so it is never built by mistake.
+ */
+export function implementedDocument(doc: ArchitectureDocument, analysis: Analysis): ArchitectureDocument {
+  const ev = analysis.evaluation;
+  const built = (p: Piece) => ev.pieces[p.id]!.active;
+  const pieces = doc.pieces.filter((p) => p.status !== 'removing').map((p) => (built(p) ? { ...p, status: 'existing' as const } : { ...p }));
+  const kept = new Set(pieces.map((p) => p.id));
+  const connections = doc.connections.filter((c) => c.status !== 'removing' && kept.has(c.from) && kept.has(c.to))
+    .map((c) => (ev.connections.includes(c.id) ? { ...c, status: 'existing' as const } : { ...c }));
+  return { ...doc, project: { ...doc.project, mode: 'existing' }, pieces, connections };
+}
+
+/** What a new project's prompt says about `architecture.json`: the first PR saves it, the rules keep it current. */
+export const ARCHITECTURE_FILE = {
+  firstPr: 'Save the file in **Appendix: architecture.json** as `architecture.json` at the repository root, unchanged. In the repository\'s instructions for agents (`AGENTS.md` at the root; create it if there is none, and point any `CLAUDE.md` or similar file to it), add the rule: every PR that adds, removes or reconnects a piece of the architecture updates `architecture.json` in the same PR.',
+  rule: 'Keep `architecture.json` current: every PR that adds, removes or reconnects a piece updates it in the same PR. It already describes the finished system, so the PRs below change it only if they deviate from it.',
+  heading: '## Appendix: architecture.json',
+  intro: 'PR 1 saves this file at the repository root. It is the architecture as it will be when every PR in this prompt is merged: the pieces built here are `existing`; deferred and rejected pieces stay `proposed`, with their decisions. Bootstrap Planner opens it to plan later changes.',
+};
+/** The appendix of a new project's prompt: the file itself, in a fence long enough for any text it holds. */
+export function architectureAppendix(doc: ArchitectureDocument, analysis: Analysis): string[] {
+  const text = serialize(implementedDocument(doc, analysis)).trimEnd();
+  const fence = '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((m) => m[0].length + 1)));
+  return [ARCHITECTURE_FILE.heading, ARCHITECTURE_FILE.intro, `${fence}json\n${text}\n${fence}`];
+}
+
 const byIdOrder = <T extends { id: string }>(xs: T[]) => [...xs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 export function generateDocumentPrompt(input: ArchitectureDocument, analysis: Analysis): PromptBlock[] {
@@ -85,6 +114,8 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
     });
   }
   const loose = doc.connections.filter((c) => c.status === 'proposed' && ev.connections.includes(c.id) && !addedIds.has(c.from) && !addedIds.has(c.to)).sort((a, b) => a.id.localeCompare(b.id));
+  // A new project's first PR also saves its architecture.json (see the appendix).
+  if (!existingMode && changes.length) changes[0]!.lines.push(`- **Also in this PR:** ${ARCHITECTURE_FILE.firstPr}`);
   for (const c of loose) changes.push({ id: c.id, title: `Connect ${label(c.from)} to ${label(c.to)}`, refs: [c.from, c.to], lines: [`- ${connText(doc, c)}.`] });
   const removing = existingMode ? doc.pieces.filter((p) => p.status === 'removing').sort((a, b) => a.id.localeCompare(b.id)) : [];
   // A connection removed between pieces that stay; those of a piece that leaves go in that piece's PR.
@@ -165,7 +196,7 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
     '- Implement only the changes above. Do not add pieces that are not in this document, and never reintroduce a deferred or rejected one.',
     '- Never invent credentials. New configuration goes into `.env.example` with variable names only.',
     '- One PR per change, in the order given; each PR leaves the system working and its checks green.',
-    ...(existingMode ? ['- When a change lands, update `architecture.json`: the piece becomes `existing`, or disappears if it was removed.'] : []),
+    ...(existingMode ? ['- When a change lands, update `architecture.json`: the piece becomes `existing`, or disappears if it was removed.'] : [`- ${ARCHITECTURE_FILE.rule}`]),
   ].join('\n'));
   push('## Definition of done');
   const must = doc.requirements.filter((r) => r.priority === 'must' && ev.requirements[r.id]!.met).sort((a, b) => a.id.localeCompare(b.id));
@@ -174,6 +205,7 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
     ...(changes.length ? [] : ['- [ ] Nothing to deliver: no change is planned.']),
     ...must.map((r) => `- [ ] ${existingMode ? 'Still holds: ' : ''}${r.acceptance || r.text}`),
   ].join('\n'), must.flatMap((r) => ev.requirements[r.id]!.by));
+  if (!existingMode) for (const text of architectureAppendix(doc, analysis)) push(text);
   return out;
 }
 

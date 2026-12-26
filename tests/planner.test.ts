@@ -27,10 +27,11 @@ const prTitles = (text: string) => [...text.matchAll(/^### PR \d+: (.+)$/gm)].ma
 const fromForm = (name: string) => planFromConfig(buildScenario(name, catalog));
 
 describe('the form as a source', () => {
-  test('a configuration that holds keeps the legacy prompt, except the requirements and their criteria', () => {
+  test('a configuration that holds keeps the legacy prompt, except the requirements, their criteria and the architecture.json of a new project', () => {
     const outside = (blocks: { text: string }[]) => {
       const text = blocks.map((b) => b.text).join('\n');
-      return text.replace(/### Business requirements[\s\S]*?(?=### Constraints)/, '').replace(/### Acceptance criteria[\s\S]*?(?=### Documentation)/, '');
+      return text.replace(/### Business requirements[\s\S]*?(?=### Constraints)/, '').replace(/### Acceptance criteria[\s\S]*?(?=### Documentation)/, '')
+        .replace(/\*\*Also in this PR:\*\* Save the file in \*\*Appendix: architecture\.json\*\*.*\n\n/, '').replace(/- Keep `architecture\.json` current.*\n/, '').replace(/\n\n## Appendix: architecture\.json[\s\S]*$/, '');
     };
     for (const name of ['default-grouped', 'python-celery-stripe', 'spa-only']) {
       const p = fromForm(name);

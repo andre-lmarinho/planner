@@ -11,7 +11,7 @@ import { generatePrompt } from './generator/prompt.js';
    ========================================================================= */
 /**
  * @param {any} config
- * @param {{requirements?: object[], decisions?: object[]} | null} [view] the model's view of requirements and decisions (see generatePrompt); omitted, the prompt is the legacy one.
+ * @param {{requirements?: object[], decisions?: object[], architecture?: string[] | null, architectureFile?: object} | null} [view] the model's view of requirements and decisions (see generatePrompt); omitted, the prompt is the legacy one.
  */
 function runPipeline(config, view = null){
   normalize(config);

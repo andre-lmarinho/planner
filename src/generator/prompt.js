@@ -98,6 +98,8 @@ function ecoChecks(e, eco){
  */
 function generatePrompt(c, e, units, plan, an, flows, view = null){
   const requirements = view && view.requirements, decisions = (view && view.decisions) || [];
+  // A new project's architecture.json (lines of its appendix) and the words around it, from the model.
+  const architecture = (view && view.architecture) || null, archFile = view && view.architectureFile;
   const B = [], P = (text, refs) => B.push({text, refs: refs || []}), gap = () => P('');
   const S = STRATEGIES[c.strategy];
   const uById = new Map(units.map(u => [u.id, u])), has = id => uById.has(id);
@@ -259,6 +261,7 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
       P('### Single PR — Bootstrap', ids); gap();
       P(`**Scope:** ${p.units.map(u => u.en).join(', ')}.`, ids); gap();
       p.units.forEach((u, i) => { P(unitBlock(u, `#### Stage ${i+1} —`), [u.id]); P('\n**Validation before the next stage:**\n' + u.val.map(v => `- ${v}`).join('\n'), [u.id]); gap(); });
+      if (architecture){ P(`**Also in this PR:** ${archFile.firstPr}`); gap(); }
     } else {
       P(`### PR ${p.n} — ${p.title}`, ids); gap();
       P(`**Depends on:** ${p.direct.length ? p.direct.map(prLabel).join(', ') + ' (must be merged first)' : 'nothing, start here'}`, ids);
@@ -269,6 +272,7 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
       if (p.units.length === 1){ const u = p.units[0]; u.act.forEach(a => P(`- ${a}`, [u.id])); if (u.docs) P(`- Docs: ${u.docs}`, [u.id]); }
       else p.units.forEach((u, i) => { P(unitBlock(u, '####'), [u.id]); if (i < p.units.length-1) gap(); });
       gap();
+      if (architecture && p === prs[0]){ P(`**Also in this PR:** ${archFile.firstPr}`); gap(); }
       P('**Validation:**', ids);
       p.units.flatMap(u => u.val.map(v => ({v, id:u.id}))).forEach(x => P(`- ${x.v}`, [x.id]));
       gap();
@@ -303,6 +307,7 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
     an.customs.length ? 'Treat user-specified solutions as confirmed choices, but verify them and report instead of substituting.' : null,
     'Implement cross-cutting strategies once, as shared modules; features must use them instead of re-implementing auth checks, caching, errors or logging.',
     'Do not invent configuration values, credentials, tokens or URLs. Use `.env.example` with names only.',
+    architecture ? archFile.rule : null,
     'Respect existing repository conventions when they conflict with defaults.',
     'Report blockers and unresolved decisions instead of guessing.',
     'Do not claim a PR was created or merged unless you actually performed that action.',
@@ -333,6 +338,7 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
   P('### Completion report'); gap();
   P('Finish with a report that covers:');
   ['Implemented infrastructure, grouped by PR or stage.', c.strategy === 'single' ? 'The PR created or prepared, with its link only if it exists.' : 'PRs created or prepared, with links only if they exist.', 'Validation results for every required check.', 'Required secrets and environment variables.', 'Unresolved decisions, blockers and any deviation from this prompt, with the reason.'].forEach(x => P(`- ${x}`));
+  if (architecture){ gap(); architecture.forEach((t, i) => { P(t); if (i < architecture.length - 1) gap(); }); }
   return B;
 }
 

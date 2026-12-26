@@ -135,6 +135,10 @@ A file, a link and the copy saved in the browser go through the same check (`mod
 
 The architecture travels compressed in the part of the link after `#`, which browsers never send to the server: there is no account, no upload and no database, and anyone with the link can open it. The same architecture always gives the same link. A damaged link, or one that would unpack into more than 2 MB, is refused with a reason. What a link carries is someone else's content: ids may use only letters, numbers, `:`, `_` and `-`, and every text is escaped before it reaches the page, in both modes. On a host with access protection (Vercel's Deployment Protection, for example), the people you share with also need access to the page itself.
 
+### Keeping architecture.json in the repository
+
+The prompt of a new project, from the form or from a document, ends with **Appendix: architecture.json**: the file itself, as the system will be once every PR is merged. The pieces it builds are `existing`; deferred and rejected pieces stay `proposed` with their decisions, so they are never built by mistake. PR 1 saves it at the repository root and adds a rule to the repository's instructions for agents (`AGENTS.md`, created if missing): every PR that adds, removes or reconnects a piece updates `architecture.json` in the same PR. The prompt's own rules say the same. Opened in the planner, the file plans no further change; its `#gh=` link (below) shows it. An existing system's prompt already tells the agent to update the file as each change lands.
+
 ### Linking a repository's architecture
 
 Keep `architecture.json` at the root of a public repository and put this link in its README:
