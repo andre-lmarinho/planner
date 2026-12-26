@@ -4,9 +4,11 @@
    proposed piece, drop a proposal, mark an existing piece for removal or keep it after all.
    Each one mutates the document it receives.
    ========================================================================= */
-import type { ArchitectureDocument, ConnectionKind, PieceKind } from './types.ts';
-import { decisionsFor, pieceLabel } from './engine.ts';
+import type { AppRole, ArchitectureDocument, Capability, ConnectionKind, Eco, PieceKind } from './types.ts';
+import { decisionsFor, evaluate, pieceLabel } from './engine.ts';
 import { techSpec } from './catalog.ts';
+// @ts-ignore legacy JS module without types
+import { frameworksFor } from '../catalog/taxonomy.js';
 
 /** The usual connection from an application to a piece of each kind. */
 export const DEFAULT_CONNECTION: Partial<Record<PieceKind, ConnectionKind>> = {
@@ -27,30 +29,113 @@ export function uniqueId(doc: ArchitectureDocument, base: string): string {
 
 export interface Proposal {
   kind: PieceKind;
-  /** Catalog id, or "custom" with `name`. */
+  /** Catalog id (a framework, for an application), or "custom" with `name`. */
   tech: string;
+  /** The name of a custom technology; for an application, its name ("worker"). */
   name?: string;
+  /** For an application: what it is and its language. */
+  app?: { role: AppRole; eco: Eco };
   /** The piece that uses the new one; omitted, the piece starts unconnected. */
   from?: string;
+  /** The piece the new one connects to (a worker consumes a queue), instead of `from`. */
+  to?: string;
   connection?: ConnectionKind;
   question?: string;
+  /** An open decision the new piece joins (a queue and its worker are one decision), instead of a new one. */
+  decision?: string;
 }
 
-/** Adds a proposed piece, its proposed connection and a pending decision. Returns their ids. */
+/** Adds a proposed piece, its proposed connection and a pending decision (or joins `x.decision`). Returns their ids. */
 export function proposePiece(doc: ArchitectureDocument, x: Proposal): { piece: string; connection: string | null; decision: string } {
   const custom = x.tech === 'custom';
-  const label = custom ? (x.name || '').trim() : techSpec(x.tech)?.label || x.tech;
-  const piece = uniqueId(doc, custom ? label : x.tech);
-  doc.pieces.push({ id: piece, kind: x.kind, tech: x.tech, ...(custom ? { custom: { name: label } } : {}), status: 'proposed' });
+  const isApp = x.kind === 'app' && !!x.app;
+  const techLabel = custom ? (x.name || '').trim() : techSpec(x.tech)?.label || x.tech;
+  const name = isApp ? (x.name || '').trim() : '';
+  const label = name || techLabel;
+  const piece = uniqueId(doc, isApp ? name || x.app!.role : custom ? label : x.tech);
+  doc.pieces.push({
+    id: piece, kind: x.kind, tech: x.tech,
+    ...(custom ? { custom: { name: techLabel || name } } : {}),
+    ...(isApp && name && name !== techLabel ? { label: name } : {}),
+    status: 'proposed',
+    ...(isApp ? { app: { role: x.app!.role, eco: x.app!.eco } } : {}),
+  });
   let connection: string | null = null;
-  if (x.from) {
-    const kind = x.connection || DEFAULT_CONNECTION[x.kind] || 'calls';
-    connection = uniqueId(doc, `${x.from}-${kind}-${piece}`);
-    doc.connections.push({ id: connection, from: x.from, to: piece, kind, status: 'proposed' });
-  }
+  if (x.from) connection = addConnection(doc, x.from, piece, x.connection || DEFAULT_CONNECTION[x.kind] || 'calls');
+  else if (x.to) connection = addConnection(doc, piece, x.to, x.connection || 'calls');
+  const joined = x.decision ? doc.decisions.find((d) => d.id === x.decision) : undefined;
+  if (joined) { joined.subject.pieces.push(piece); return { piece, connection, decision: joined.id }; }
   const decision = uniqueId(doc, `bring-${piece}`);
   doc.decisions.push({ id: decision, subject: { pieces: [piece] }, question: (x.question || '').trim() || `Bring ${label}?`, reason: '', outcome: 'pending' });
   return { piece, connection, decision };
+}
+
+/** Adds a proposed connection between two pieces of the document. Returns its id, or null when it cannot be added. */
+export function addConnection(doc: ArchitectureDocument, from: string, to: string, kind: ConnectionKind): string | null {
+  if (from === to || !doc.pieces.some((p) => p.id === from) || !doc.pieces.some((p) => p.id === to)) return null;
+  const same = doc.connections.find((c) => c.from === from && c.to === to && c.kind === kind && c.status !== 'removing');
+  if (same) return same.id;
+  const id = uniqueId(doc, `${from}-${kind}-${to}`);
+  doc.connections.push({ id, from, to, kind, status: 'proposed' });
+  return id;
+}
+
+/** Takes out a connection that was only proposed. */
+export function dropConnection(doc: ArchitectureDocument, id: string): void {
+  doc.connections = doc.connections.filter((c) => !(c.id === id && c.status === 'proposed'));
+}
+
+/* ---------- fixes offered with a requirement a piece does not meet ---------- */
+
+/** A piece that brings what a capability needs, when the catalog has an obvious one. */
+const CAPABILITY_TECH: Partial<Record<Capability, string>> = { 'queue.backend': 'redis', persistence: 'postgres' };
+
+export type Fix =
+  /** Propose a worker application in `eco` that consumes the piece. */
+  | { type: 'add-worker'; piece: string; eco: Eco; label: string }
+  /** Connect one of `candidates` (existing or proposed applications) to the piece. */
+  | { type: 'connect-app'; piece: string; connection: ConnectionKind; candidates: string[]; label: string }
+  /** Propose the piece the requirement names (Redis for a queue that lives in Redis). */
+  | { type: 'add-piece'; piece: string; tech: string; kind: PieceKind; label: string };
+
+/** The fixes for what `pieceId` requires and does not have, in the order to offer them. */
+export function fixesFor(doc: ArchitectureDocument, pieceId: string): Fix[] {
+  const p = doc.pieces.find((x) => x.id === pieceId);
+  if (!p || p.status === 'removing') return [];
+  // A proposal is looked at as if its decision were adopted: what it would still miss.
+  const on = Object.fromEntries((p.status === 'proposed' ? decisionsFor(doc, pieceId)[0]?.subject.pieces || [pieceId] : []).map((id) => [id, true]));
+  const ev = evaluate(doc, on), st = ev.pieces[pieceId];
+  if (!st?.active) return [];
+  const fixes: Fix[] = [];
+  for (const { condition: c } of st.unmet) {
+    if ('connection' in c) {
+      if (c.direction !== 'in') continue;
+      const f = c.peer;
+      const candidates = doc.pieces.filter((q) => q.id !== pieceId && q.kind === 'app' && ev.pieces[q.id]!.active
+        && (!f?.role || q.app?.role === f.role) && (!f?.eco || q.app?.eco === f.eco)).map((q) => q.id).sort();
+      const eco = f?.eco || techSpec(p.tech)?.eco || 'ts';
+      if (f?.role === 'worker' || !candidates.length) fixes.push({ type: 'add-worker', piece: pieceId, eco, label: 'Add worker' });
+      if (candidates.length) fixes.push({ type: 'connect-app', piece: pieceId, connection: c.connection, candidates, label: f?.role === 'worker' ? 'Connect a worker' : 'Connect an app' });
+    } else {
+      const tech = 'capability' in c ? CAPABILITY_TECH[c.capability] : c.piece.tech;
+      const spec = tech ? techSpec(tech) : null;
+      if (tech && spec) fixes.push({ type: 'add-piece', piece: pieceId, tech, kind: spec.kind, label: `Add ${spec.label}` });
+    }
+  }
+  return fixes;
+}
+
+/** Applies a fix. A piece it adds joins the open decision of the piece being fixed, if it has one. Returns the new piece or connection id. */
+export function applyFix(doc: ArchitectureDocument, fix: Fix, choice?: string): string | null {
+  const p = doc.pieces.find((x) => x.id === fix.piece);
+  const open = p?.status === 'proposed' ? decisionsFor(doc, fix.piece)[0] : undefined;
+  const decision = open && open.outcome !== 'reject' ? open.id : undefined;
+  if (fix.type === 'connect-app') return choice && fix.candidates.includes(choice) ? addConnection(doc, choice, fix.piece, fix.connection) : null;
+  if (fix.type === 'add-worker') {
+    const fw = (frameworksFor('worker', fix.eco) as string[])[0];
+    return proposePiece(doc, { kind: 'app', tech: fw || 'custom', name: 'worker', app: { role: 'worker', eco: fix.eco }, to: fix.piece, connection: 'consumes', ...(decision ? { decision } : {}) }).piece;
+  }
+  return proposePiece(doc, { kind: fix.kind, tech: fix.tech, from: fix.piece, connection: 'reads-writes', ...(decision ? { decision } : {}) }).piece;
 }
 
 /** A pending decision for a proposed piece that has none. Returns its id. */

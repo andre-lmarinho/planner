@@ -91,4 +91,4 @@ function systemLayout(nodes, bands){
   return {pos, guides:{bands:out, left:-maxW / 2, right:maxW / 2, side:sx, sideTop:sideTop - NH / 2 - 16, sideBottom:sideTop + Math.min(side.length, perCol) * (NH + 12), sideCount:side.length}};
 }
 
-export { KIND_LABEL, KIND_CAT, STATE_LABEL, pieceState, systemGraph, systemLayout };
+export { KIND_LABEL, KIND_CAT, STATE_LABEL, ROLE_LABEL, pieceState, systemGraph, systemLayout };

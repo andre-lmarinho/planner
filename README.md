@@ -33,7 +33,11 @@ Catalog requirements are met through capabilities (persistence, sessions...) and
 
 ### Decisions
 
-In an opened `architecture.json`, **+ Propose a piece** adds a piece (kind, technology or a custom one, who uses it and how) with its connection and a pending decision, which blocks the prompt until it is decided. Each decision has:
+In an opened `architecture.json`, **+ Propose a piece** adds a piece (kind, technology or a custom one, who uses it and how) with its connection and a pending decision, which blocks the prompt until it is decided. An application can be proposed too, with its role, language and framework. The editor of a proposal lists its proposed connections and adds more, between a piece of the decision and any other piece, existing ones included.
+
+When a proposal misses something to work, the fix is offered where the gap is shown (the comparison, and the blocked prompt): **Add worker** for a queue that needs one (BullMQ, pg-boss), **Connect an app** when any application can consume it (Kafka, Inngest), **Add Redis** for a queue that lives in Redis. What a fix adds joins the same decision, so a queue, its worker and its Redis are decided, compared and planned together, one PR each in dependency order.
+
+Each decision has:
 
 - an outcome: **bring** (adopt), **defer** (with the condition to reopen it) or **do not bring** (reject), each with a required reason; alternatives, who decided and when are optional;
 - a comparison **with and without** the piece: requirements it starts to meet, what already provides the same capabilities, what it still lacks to work, what it depends on, the connections and languages it brings, what breaks without it.

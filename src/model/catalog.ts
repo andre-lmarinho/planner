@@ -99,6 +99,7 @@ function legacySpec(id: string): TechSpec | null {
     if (kind === 'auth' && t.managed) provides.push('email.auth-messages');
     if (kind === 'auth' && t.needsDb) requires.push({ capability: 'persistence', reason: 'stores users and sessions' });
     if (kind === 'queue' && t.worker) requires.push({ connection: 'consumes', direction: 'in', peer: { kind: 'app', role: 'worker', ...(t.eco ? { eco: t.eco } : {}) }, reason: 'a worker app consumes the queue' });
+    if (kind === 'queue' && t.backend === 'redis') requires.push({ capability: 'queue.backend', reason: 'the queue lives in Redis' });
     if (kind === 'queue' && t.backend === 'postgres') requires.push({ piece: { tech: 'postgres' }, reason: 'the queue lives in Postgres' });
     if (kind === 'queue' && t.backend === 'db') requires.push({ capability: 'persistence', reason: 'jobs are stored in the database' });
     return { kind, ...base, provides, ...(requires.length ? { requires } : {}) };

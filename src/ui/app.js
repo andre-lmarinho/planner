@@ -22,8 +22,8 @@ import { describeIssue } from '../model/messages.ts';
 import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
 import { promptText as documentPromptText, documentFingerprint } from '../model/prompt.ts';
 import { systemGraph, KIND_LABEL, STATE_LABEL } from './system.js';
-import { OUTCOME_LABEL, isRemoval, decisionMeta, decisionEditor, editDecision, proposalForm, removalForm } from './decisions.js';
-import { proposePiece, openDecision, dropProposal, markRemoval, cancelRemoval } from '../model/edit.ts';
+import { OUTCOME_LABEL, isRemoval, decisionMeta, decisionEditor, editDecision, proposalForm, removalForm, fixesHTML } from './decisions.js';
+import { proposePiece, openDecision, dropProposal, markRemoval, cancelRemoval, addConnection, dropConnection, fixesFor, applyFix } from '../model/edit.ts';
 import { PRIORITY_LABEL, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId } from './requirements.js';
 import { shareFragment, readShareFragment } from '../share/link.js';
 /* =========================================================================
@@ -276,7 +276,7 @@ function renderDocRail(){
   const focusAttr = ids => `data-focus="${esc(ids.join(' '))}"`;
   const dec = [...d.decisions].sort((a, b) => a.id.localeCompare(b.id)).map(x => `<div class="rq doc"><button class="ditem" ${focusAttr(x.subject.pieces)}>
       <b>${esc(x.question)}</b><span class="dsub">${esc(x.subject.pieces.map(id => { const p = d.pieces.find(q => q.id === id); return p ? pieceLabel(p) : id; }).join(', '))}</span>
-      ${x.condition && ui.decEdit !== x.id ? `<span class="dtext"><i>Reopen when:</i> ${esc(x.condition)}</span>` : ''}</button>${decisionMeta(x, ui.decEdit === x.id, isRemoval(d, x))}${ui.decEdit === x.id ? decisionEditor(x, d) : ''}</div>`).join('');
+      ${x.condition && ui.decEdit !== x.id ? `<span class="dtext"><i>Reopen when:</i> ${esc(x.condition)}</span>` : ''}</button>${decisionMeta(x, ui.decEdit === x.id, isRemoval(d, x))}${ui.decEdit === x.id ? decisionEditor(x, d, ui.conn || {}) : ''}</div>`).join('');
   const undecided = d.pieces.filter(p => p.status === 'proposed' && !decisionsFor(d, p.id).length).map(p => `<div class="ditem warnbox"><b>${esc(pieceLabel(p))}</b> is proposed without a decision. <button class="btn sm" data-decopen="${esc(p.id)}">Open a decision</button></div>`).join('');
   const active = new Set(d.pieces.filter(p => ev.pieces[p.id].active).map(p => p.id));
   const propose = ui.proposal ? proposalForm(d, active, ui.proposal) : '<button class="btn ghost addbtn" data-propopen="1">+ Propose a piece</button>';
@@ -316,7 +316,14 @@ rail.addEventListener('click', ev => {
   if (t.dataset.act === 'to-form') return backToForm();
   if (t.dataset.act === 'export-doc') return exportDocument();
   if (t.dataset.focus){ if (ui.lens !== 'system') setLens('system'); return setFocus(t.dataset.focus.split(' ')); }
-  if (t.dataset.decedit){ ui.decEdit = ui.decEdit === t.dataset.decedit ? null : t.dataset.decedit; return renderDocRail(); }
+  if (t.dataset.decedit){ ui.decEdit = ui.decEdit === t.dataset.decedit ? null : t.dataset.decedit; ui.conn = null; return renderDocRail(); }
+  if (t.dataset.conngo){
+    const x = ui.conn || {}, d = doc.decisions.find(y => y.id === t.dataset.conngo);
+    const from = x.from || d.subject.pieces[0];
+    if (addConnection(doc, from, x.to, x.kind || 'calls')) { ui.conn = null; return update(); }
+    return toast('That connection cannot be added');
+  }
+  if (t.dataset.conndrop){ dropConnection(doc, t.dataset.conndrop); return update(); }
   if (t.dataset.decout){ editDecision(doc, t.dataset.decout, 'outcome', t.dataset.v); return update(); }
   if (t.dataset.decdrop){ dropProposal(doc, t.dataset.decdrop); ui.decEdit = null; setFocus(null); return update(); }
   if (t.dataset.decopen){ ui.decEdit = openDecision(doc, t.dataset.decopen); return update(); }
@@ -332,7 +339,8 @@ rail.addEventListener('click', ev => {
   }
   if (t.dataset.unremove){ cancelRemoval(doc, t.dataset.unremove); ui.decEdit = null; setFocus(null); return update(); }
   if (t.dataset.propgo){
-    const r = proposePiece(doc, {...ui.proposal, from: ui.proposal.from || undefined});
+    const x = ui.proposal;
+    const r = proposePiece(doc, {kind:x.kind, tech:x.tech, name:x.name, question:x.question, connection:x.connection || undefined, from:x.from || undefined, ...(x.kind === 'app' ? {app:{role:x.role, eco:x.eco}} : {})});
     ui.proposal = null; ui.decEdit = r.decision; update();
     if (ui.lens !== 'system') setLens('system');
     return setFocus(sysNeighbors(r.piece));
@@ -369,7 +377,7 @@ rail.addEventListener('input', ev => {
   if (d.rqacc){ editRequirement(source, source === 'document' ? doc : config, d.rqacc, {acceptance:t.value}); return update({keepRail:true}); }
   if (d.decf){ editDecision(doc, d.dec, d.decf, t.value); return update({keepRail:true}); }
   if (d.remf === 'reason'){ ui.removal.reason = t.value; return; }
-  if (d.prop === 'name' || d.prop === 'question'){ ui.proposal[d.prop] = t.value; const go = rail.querySelector('[data-propgo]'); if (go && d.prop === 'name') go.disabled = !t.value.trim(); return; }
+  if (d.prop === 'name' || d.prop === 'question'){ ui.proposal[d.prop] = t.value; const go = rail.querySelector('[data-propgo]'); if (go && d.prop === 'name' && ui.proposal.tech === 'custom') go.disabled = !t.value.trim(); return; }
   if (source === 'document') return;
   if (d.text){ config[d.text] = t.value; update({keepRail:true}); }
   else if (d.appname){ config.apps.find(a => a.id === d.appname).name = t.value.trim().toLowerCase(); update({keepRail:true}); }
@@ -386,8 +394,10 @@ rail.addEventListener('change', ev => {
   if (d.prop && d.prop !== 'name' && d.prop !== 'question'){
     ui.proposal[d.prop] = t.value;
     if (d.prop === 'kind'){ ui.proposal.tech = ''; ui.proposal.connection = ''; }
+    if (d.prop === 'role' || d.prop === 'eco') ui.proposal.tech = '';
     return renderDocRail();
   }
+  if (d.connf){ ui.conn = {...(ui.conn || {}), [d.connf]: t.value}; return renderDocRail(); }
   if (d.appname || d.text || d.custom || d.appcustom || d.appeco) renderRail();
 });
 rail.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset.newreq !== undefined){ ev.preventDefault(); addCustomRequirement(); } });
@@ -979,7 +989,8 @@ function renderPrompt(){
     const legacyErrs = source === 'form' && m.errs.length ? m.errs : null;
     const items = legacyErrs
       ? legacyErrs.map(er => `<button data-go="${esc((er.fix || {}).s || er.s)}" data-gk="${esc((er.fix || {}).k || '')}">→ ${esc(er.msg)}</button>`)
-      : plan.blockers.map(i => i.code === 'decision.deploy-undecided' ? deferDeployHTML(i) : `<button data-ref="${esc(i.refs[0])}">→ ${esc(describeIssue(i, plan.doc))}</button>`);
+      : plan.blockers.map(i => i.code === 'decision.deploy-undecided' ? deferDeployHTML(i)
+        : `<button data-ref="${esc(i.refs[0])}">→ ${esc(describeIssue(i, plan.doc))}</button>${source === 'document' && i.code === 'piece.requires-unmet' ? `<div class="fixes">${fixesHTML(doc, i.refs[0])}</div>` : ''}`);
     promptBody.innerHTML = `<div class="blocked"><h3>The prompt is waiting on ${items.length} fix${items.length > 1 ? 'es' : ''}</h3>${legacyErrs ? 'The configuration does not produce a prompt yet.' : 'The architecture does not hold yet: nothing is generated while something blocks.'} Resolve:${items.join('')}</div>`;
     meta.innerHTML = `<span style="color:var(--err)">${legacyErrs ? 'blocked by validation' : 'blocked by the architecture rules'}</span>`;
     document.getElementById('oneBadge').style.opacity = .3;
@@ -1129,6 +1140,17 @@ addEventListener('keydown', ev => {
   const l = {s:'system', a:'arch', f:'flow', p:'plan'}[ev.key.toLowerCase()]; if (l && (source === 'form' || l === 'system')) setLens(l);
 });
 addEventListener('resize', refit);
+
+/* ---------- fixes offered with what a piece misses: add a worker, connect an app, add Redis ---------- */
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-fix]');
+  if (!b || readOnly || source !== 'document') return;
+  const f = fixesFor(doc, b.dataset.fixpiece)[+b.dataset.fix]; if (!f) return update();
+  const choice = (b.parentElement.querySelector('[data-fixchoice]') || {}).value;
+  const id = applyFix(doc, f, choice);
+  if (!id) return toast('That fix cannot be applied');
+  update(); toast(f.type === 'connect-app' ? 'Connection proposed' : `${f.label.replace(/^Add /, '')} proposed with the same decision`);
+});
 
 /* ---------- export/ ---------- */
 const toast = msg => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); };

@@ -13,6 +13,8 @@ import { APP_ROLE_PROVIDES, CATALOG_REQUIREMENTS, MODEL_CATALOG_VERSION, techSpe
 import { normalize, effective } from '../configuration/normalize.js';
 // @ts-ignore legacy JS modules without types
 import { clone } from '../shared/util.js';
+// @ts-ignore legacy JS modules without types
+import { TECH as LEGACY_TECH } from '../catalog/tech.js';
 
 type LegacyApp = { id: string; name: string; kind: AppRole; eco: Eco; framework: string; custom?: { name?: string; docs?: string }; customEco?: string; path: string };
 type Effective = Record<string, any> & { apps: LegacyApp[]; host: LegacyApp | null; ecos: Eco[]; isMono: boolean };
@@ -99,6 +101,13 @@ export function fromLegacyConfig(input: unknown): ArchitectureDocument {
   if (e.serverCache === 'redis' || String(e.serverCache || '').startsWith('custom:')) {
     slotPiece('cache', 'cache', 'serverCache');
     if (host) connect(host, 'cache', 'reads-writes');
+  }
+  // The form adds one shared Redis for the rate limiter and for queues that live in Redis, cache or not.
+  const redisFor = [e.rateLimit === 'redis' && 'ratelimit.shared', (LEGACY_TECH as Record<string, { backend?: string }>)[String(e.jobs)]?.backend === 'redis' && 'queue.backend'].filter(Boolean) as Capability[];
+  if (redisFor.length && e.serverCache !== 'redis') {
+    const id = pieces.some((p) => p.id === 'cache') ? reserve('redis') : 'cache';
+    add({ id, kind: 'cache', tech: 'redis', provides: ['cache.shared', ...redisFor] });
+    if (host) connect(host, id, 'reads-writes');
   }
   if (e.cdn === 'swr') {
     add({ id: 'cdn', kind: 'cache', tech: 'http-cache' });

@@ -2,8 +2,10 @@ import { esc } from '../shared/util.js';
 import { compare, describeCondition, pieceLabel } from '../model/engine.ts';
 import { needText } from '../model/messages.ts';
 import { techsForKind } from '../model/catalog.ts';
-import { isProposal, DEFAULT_CONNECTION } from '../model/edit.ts';
-import { KIND_LABEL } from './system.js';
+import { isProposal, DEFAULT_CONNECTION, fixesFor } from '../model/edit.ts';
+import { KIND_LABEL, ROLE_LABEL } from './system.js';
+import { ecosForKind, frameworksFor } from '../catalog/taxonomy.js';
+import { tl } from '../catalog/tech.js';
 /* =========================================================================
    ui/decisions — the decision editor of an opened architecture.json (stages 4 and 5)
    Outcome (bring, defer, do not bring), reason, condition to reopen, alternatives,
@@ -18,7 +20,7 @@ const REASON_HINT = {
   defer: 'Why not now.',
   reject: 'Why not bring it.',
 };
-const PROPOSABLE = ['database', 'analytics-db', 'cache', 'queue', 'realtime', 'search', 'storage', 'auth', 'email', 'payments', 'observability', 'external'];
+const PROPOSABLE = ['app', 'database', 'analytics-db', 'cache', 'queue', 'realtime', 'search', 'storage', 'auth', 'email', 'payments', 'observability', 'external'];
 const CONNECTION_LABEL = {calls:'calls', reads:'reads', writes:'writes', 'reads-writes':'reads and writes', subscribes:'subscribes to', publishes:'publishes to', consumes:'consumes', authenticates:'authenticates with', proxies:'goes through', deploys:'deploys to'};
 const ECO_LABEL = {ts:'TypeScript', python:'Python', go:'Go', rust:'Rust', php:'PHP', jvm:'JVM', dotnet:'.NET', ruby:'Ruby', dart:'Dart', other:'another language'};
 
@@ -38,6 +40,14 @@ function decisionMeta(d, open, removal = false){
     <span class="chip ${removal ? 'o-reject' : `o-${d.outcome}`}">${removal ? 'removal' : OUTCOME_LABEL[d.outcome]}</span><span class="rqacc ${missing ? 'bad' : d.reason.trim() ? '' : 'dim'}">${text}</span><span class="car">▾</span></button>`;
 }
 
+/** The fixes for what a piece still misses (add a worker, connect an app, add Redis), as buttons. */
+function fixesHTML(doc, pieceId){
+  const L = labelOf(doc);
+  return fixesFor(doc, pieceId).map((f, i) => f.type === 'connect-app'
+    ? `<span class="fix"><select class="field sm" data-fixchoice="1" aria-label="${esc(f.label)}">${f.candidates.map(id => `<option value="${esc(id)}">${esc(L(id))}</option>`).join('')}</select><button class="btn sm" data-fix="${i}" data-fixpiece="${esc(pieceId)}">${esc(f.label)}</button></span>`
+    : `<button class="btn sm" data-fix="${i}" data-fixpiece="${esc(pieceId)}">${esc(f.label)}</button>`).join('');
+}
+
 /** With and without the decision's pieces: what it gains, what already solves it, what it brings. */
 function comparisonHTML(doc, pieceIds){
   const L = labelOf(doc), cmp = compare(doc, pieceIds);
@@ -51,7 +61,7 @@ function comparisonHTML(doc, pieceIds){
   return `<div class="cmp"><span class="rql">With and without</span>${verdict}
     ${row('Becomes met', cmp.requirementsGained.map(reqText), 'ok')}
     ${row('Already provided by', cmp.alreadyProvided.map(x => `${x.capability}: ${x.by.map(L).join(', ')}`), 'warn')}
-    ${row('Still missing to work', needs, 'bad')}
+    ${row('Still missing to work', needs, 'bad')}${needs.length ? `<div class="fixes">${pieceIds.map(id => fixesHTML(doc, id)).join('')}</div>` : ''}
     ${row('Depends on', cmp.bringsAlong.map(L))}
     ${row('Connections it adds', conn)}
     ${row('New language to maintain', cmp.toolchains.map(e => ECO_LABEL[e] || e), 'warn')}
@@ -73,8 +83,24 @@ function removalHTML(doc, pieceId){
   </div>`;
 }
 
+/** The connections of a proposal: the proposed ones (each can be taken out) and a row to add one, to or from any piece. */
+function connectionsHTML(doc, d, x){
+  const L = labelOf(doc), mine = new Set(d.subject.pieces);
+  const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
+  const list = doc.connections.filter(c => c.status === 'proposed' && (mine.has(c.from) || mine.has(c.to)))
+    .map(c => `<li>${esc(L(c.from))} ${esc(CONNECTION_LABEL[c.kind] || c.kind)} ${esc(L(c.to))}<button class="x" data-conndrop="${esc(c.id)}" title="Take out" aria-label="Take out this connection">✕</button></li>`).join('');
+  const pieces = doc.pieces.filter(p => p.status !== 'removing').sort((a, b) => pieceLabel(a).localeCompare(pieceLabel(b)));
+  const from = x.from || d.subject.pieces[0], to = x.to || '', kind = x.kind || 'calls';
+  const ok = to && from !== to && (mine.has(from) || mine.has(to));
+  return `<div class="rqrow conns"><span class="rql">Connections</span>${list ? `<ul class="tconn">${list}</ul>` : '<span class="muted">none proposed</span>'}
+    <div class="connadd"><select class="field sm" data-connf="from" aria-label="From">${pieces.map(p => opt(p.id, pieceLabel(p), from)).join('')}</select>
+      <select class="field sm" data-connf="kind" aria-label="How">${Object.keys(CONNECTION_LABEL).filter(k => k !== 'deploys').map(k => opt(k, CONNECTION_LABEL[k], kind)).join('')}</select>
+      <select class="field sm" data-connf="to" aria-label="To">${opt('', 'choose a piece', to)}${pieces.map(p => opt(p.id, pieceLabel(p), to)).join('')}</select>
+      <button class="btn sm" data-conngo="${esc(d.id)}" ${ok ? '' : 'disabled'} title="One end must be a piece of this decision">Add</button></div></div>`;
+}
+
 /** The editor: question, outcome, reason, condition, alternatives, who and when, the comparison. */
-function decisionEditor(d, doc){
+function decisionEditor(d, doc, conn = {}){
   const f = (field, value, extra = '') => `data-decf="${field}" data-dec="${esc(d.id)}" ${extra}`;
   if (isRemoval(doc, d)) return `<div class="rqed deced">
     <label class="rqrow"><span class="rql">Question</span><input class="field sm" ${f('question')} value="${esc(d.question)}"></label>
@@ -92,6 +118,7 @@ function decisionEditor(d, doc){
     ${d.outcome === 'defer' ? `<label class="rqrow"><span class="rql">Reopen when (required)</span><textarea class="field sm" rows="2" ${f('condition')} placeholder="What has to be true to reopen it: a number, an event, a decision.">${esc(d.condition || '')}</textarea></label>` : ''}
     <label class="rqrow"><span class="rql">Alternatives considered</span><input class="field sm" ${f('alternatives')} value="${esc((d.alternatives || []).join(', '))}" placeholder="comma separated"></label>
     <div class="rqrow two"><label><span class="rql">Decided by</span><input class="field sm" ${f('decidedBy')} value="${esc(d.decidedBy || '')}"></label><label><span class="rql">On</span><input class="field sm" type="date" ${f('decidedOn')} value="${esc(d.decidedOn || '')}"></label></div>
+    ${isProposal(doc, d.id) ? connectionsHTML(doc, d, conn) : ''}
     ${comparisonHTML(doc, d.subject.pieces)}
     ${isProposal(doc, d.id) ? `<button class="btn ghost danger" data-decdrop="${esc(d.id)}">Drop the proposal</button>` : ''}
   </div>`;
@@ -108,15 +135,23 @@ function editDecision(doc, id, field, value){
 
 /** The form to propose a piece: kind, technology, who uses it and how, the question. */
 function proposalForm(doc, activeIds, x){
-  const techs = techsForKind(x.kind);
+  const isApp = x.kind === 'app';
+  if (isApp){
+    x.role = ROLE_LABEL[x.role] ? x.role : 'worker';
+    const ecos = ecosForKind(x.role); x.eco = ecos.includes(x.eco) ? x.eco : ecos[0];
+  }
+  const techs = isApp ? frameworksFor(x.role, x.eco).map(id => ({id, label: tl(id)})) : techsForKind(x.kind);
   const tech = x.tech = x.tech === 'custom' || techs.some(t => t.id === x.tech) ? x.tech : (techs[0] || {id:'custom'}).id;
   const users = doc.pieces.filter(p => activeIds.has(p.id) && !['platform', 'tooling', 'ci', 'hosting'].includes(p.kind)).sort((a, b) => (a.kind === 'app' ? 0 : 1) - (b.kind === 'app' ? 0 : 1) || pieceLabel(a).localeCompare(pieceLabel(b)));
   const conn = x.connection || DEFAULT_CONNECTION[x.kind] || 'calls';
   const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
   return `<div class="rqed propose">
     <div class="rqrow two"><label><span class="rql">Kind</span><select class="field sm" data-prop="kind">${PROPOSABLE.map(k => opt(k, KIND_LABEL[k], x.kind)).join('')}</select></label>
-      <label><span class="rql">Technology</span><select class="field sm" data-prop="tech">${techs.map(t => opt(t.id, t.label, tech)).join('')}${opt('custom', 'Other (custom)…', tech)}</select></label></div>
-    ${tech === 'custom' ? `<label class="rqrow"><span class="rql">Name</span><input class="field sm" data-prop="name" value="${esc(x.name || '')}" placeholder="e.g. Algolia"></label>` : ''}
+      ${isApp ? `<label><span class="rql">Role</span><select class="field sm" data-prop="role">${Object.keys(ROLE_LABEL).map(r => opt(r, ROLE_LABEL[r], x.role)).join('')}</select></label>` : `<label><span class="rql">Technology</span><select class="field sm" data-prop="tech">${techs.map(t => opt(t.id, t.label, tech)).join('')}${opt('custom', 'Other (custom)…', tech)}</select></label>`}</div>
+    ${isApp ? `<div class="rqrow two"><label><span class="rql">Language</span><select class="field sm" data-prop="eco">${ecosForKind(x.role).map(e => opt(e, ECO_LABEL[e] || e, x.eco)).join('')}</select></label>
+      <label><span class="rql">Framework</span><select class="field sm" data-prop="tech">${techs.map(t => opt(t.id, t.label, tech)).join('')}${opt('custom', 'Other (custom)…', tech)}</select></label></div>
+      <label class="rqrow"><span class="rql">Name${tech === 'custom' ? ' (required)' : ''}</span><input class="field sm" data-prop="name" value="${esc(x.name || '')}" placeholder="e.g. worker"></label>` : ''}
+    ${!isApp && tech === 'custom' ? `<label class="rqrow"><span class="rql">Name</span><input class="field sm" data-prop="name" value="${esc(x.name || '')}" placeholder="e.g. Algolia"></label>` : ''}
     <div class="rqrow two"><label><span class="rql">Used by</span><select class="field sm" data-prop="from">${opt('', 'nobody yet', x.from || '')}${users.map(p => opt(p.id, pieceLabel(p), x.from || '')).join('')}</select></label>
       <label><span class="rql">How</span><select class="field sm" data-prop="connection" ${x.from ? '' : 'disabled'}>${Object.keys(CONNECTION_LABEL).filter(k => k !== 'deploys').map(k => opt(k, CONNECTION_LABEL[k], conn)).join('')}</select></label></div>
     <label class="rqrow"><span class="rql">Decision question</span><input class="field sm" data-prop="question" value="${esc(x.question || '')}" placeholder="e.g. Bring a dedicated search for places?"></label>
@@ -136,4 +171,4 @@ function removalForm(doc, activeIds, x){
   </div>`;
 }
 
-export { OUTCOME_LABEL, isRemoval, decisionMeta, decisionEditor, comparisonHTML, removalHTML, editDecision, proposalForm, removalForm };
+export { OUTCOME_LABEL, isRemoval, decisionMeta, decisionEditor, comparisonHTML, removalHTML, editDecision, proposalForm, removalForm, fixesHTML };

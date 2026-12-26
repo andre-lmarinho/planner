@@ -139,6 +139,7 @@ type Decision = {
 
 - **Every `proposed` piece needs a decision.** With none, or with `pending`, the prompt is blocked.
 - `existing` pieces need no decision. A historical decision can be recorded, such as "why Supabase Realtime and not our own WebSocket server".
+- **A decision can cover several pieces** (`subject.pieces`): a queue, its worker and its Redis. They come in and out together, and the comparison takes them together.
 - **The with-and-without comparison is not stored.** It is computed every time the decision is opened (see below), so it never goes stale.
 
 ### Flow (explicit, optional)
