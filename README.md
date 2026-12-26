@@ -19,7 +19,7 @@ Open `dist/index.html` in a browser. `#example=turistar` opens the Turistar arch
 ### Two sources, one prompt
 
 - **The form** (left rail): answers become an architecture document (`fromLegacyConfig`). The prompt is the legacy one, except that each requirement carries its priority and acceptance criterion, and the architecture rules can block it (a queue nobody consumes) and their warnings show above the prompt.
-- **An `architecture.json`** (Importar, or Exemplo: Turistar): the document is the source. Existing pieces are context and the prompt covers only what changes: adopted pieces, pieces being removed and new connections, one PR each in dependency order. The rail shows the decisions, requirements and flows; requirements are edited there and saved in the browser, pieces and decisions are still edited in the file (stage 4).
+- **An `architecture.json`** (Importar, or Exemplo: Turistar): the document is the source. Existing pieces are context and the prompt covers only what changes: adopted pieces, pieces being removed and new connections, one PR each in dependency order. The rail shows the decisions, requirements and flows; requirements and decisions are edited there and saved in the browser, and new pieces are proposed there; existing pieces and connections are still edited in the file.
 
 ### Requirements
 
@@ -30,6 +30,17 @@ Each requirement has a priority and a verifiable acceptance criterion, edited un
 - **desejável** (could): not met, it is a note.
 
 Catalog requirements are met through capabilities (persistence, sessions...) and start with the catalog's criterion. A free-text requirement is linked to the pieces that meet it; when a linked piece leaves the system, the requirement is unmet and says which piece it depends on. A link also justifies the piece: it is no longer "unjustified" or "removable".
+
+### Decisions
+
+In an opened `architecture.json`, **+ Propor uma peça** adds a piece (kind, technology or a custom one, who uses it and how) with its connection and a pending decision, which blocks the prompt until it is decided. Each decision has:
+
+- an outcome: **trazer** (adopt), **adiar** (defer, with the condition to reopen it) or **não trazer** (reject), each with a required reason; alternatives, who decided and when are optional;
+- a comparison **com e sem** the piece: requirements it starts to meet, what already provides the same capabilities, what it still lacks to work, what it depends on, the connections and languages it brings, what breaks without it.
+
+Before deciding, the rules warn when a proposal gains no requirement, or when an existing piece already provides what it would bring. Deferred and rejected decisions go to the prompt so the agent does not introduce them; an adopted one becomes a PR. A proposal can be dropped, which removes its piece, connections and links.
+
+In the form, a piece no requirement asks for can be kept with a recorded reason (**registrar motivo** in the architecture rules panel). The reason goes into the prompt under "Recorded decisions".
 
 The **Sistema** view draws the document: requirements on top, applications, one band per platform (Supabase), data and real time, identity and integrations, and delivery and tooling on the side. Line style shows the state (existing, adopted, pending, deferred, being removed); hovering a piece shows what it provides, its connections, its decision and what falls without it.
 
@@ -110,8 +121,8 @@ All code is in English; the UI copy is in Portuguese and the generated prompt is
 - `flows/`: `buildRequestFlow`, `buildWriteFlow`, `buildAuthFlow`, `buildJobsFlow`, `buildWebhookFlow`, `buildDeliveryFlow`
 - `generator/`: `generatePrompt` → traceable blocks `{text, refs}` → one Markdown file, deterministic (fingerprint = FNV of the catalog version and the configuration serialized with sorted keys)
 - `pipeline.js`: `runPipeline(config)`, the single entry point used by the UI and the tests
-- `ui/`: layout, icon rendering, `system.js` (the Sistema view, pure), `requirements.js` (the requirement editor), the app (rail, canvas, prompt panel, export) and the styles
-- `model/` (TypeScript, stage 2): the architecture document. `types.ts` (pieces, connections, requirements, decisions, flows), `catalog.ts` (what each technology is, provides and requires), `engine.ts` (`evaluate`, `analyze` with the rules, `compare` with and without pieces), `legacy.ts` (`fromLegacyConfig`), `serialize.ts` (canonical `architecture.json`), `messages.ts` (issue text in Portuguese and English), `prompt.ts` (the prompt written from a document) and `planner.ts` (`planFromConfig`, `planFromDocument`).
+- `ui/`: layout, icon rendering, `system.js` (the Sistema view, pure), `requirements.js` (the requirement editor), `decisions.js` (the decision editor and comparison), the app (rail, canvas, prompt panel, export) and the styles
+- `model/` (TypeScript, stage 2): the architecture document. `types.ts` (pieces, connections, requirements, decisions, flows), `catalog.ts` (what each technology is, provides and requires), `engine.ts` (`evaluate`, `analyze` with the rules, `compare` with and without pieces), `legacy.ts` (`fromLegacyConfig`), `serialize.ts` (canonical `architecture.json`), `messages.ts` (issue text in Portuguese and English), `prompt.ts` (the prompt written from a document), `edit.ts` (propose a piece, open or drop a decision) and `planner.ts` (`planFromConfig`, `planFromDocument`).
 
 `ICONS` is filled from the `simple-icons` package by `scripts/inject-icons.mjs`, which collects every `icon:` slug in `src/catalog/` and embeds the matching SVG path and brand color into `src/catalog/icons.js`.
 
@@ -120,7 +131,7 @@ All code is in English; the UI copy is in Portuguese and the generated prompt is
 - **Golden** (`tests/golden.test.mjs`): 28 scenarios in `tests/scenarios.mjs` must reproduce the units, dependencies, PRs, gaps, flows and prompt captured from the original single-file prototype (`tests/fixtures/`, written by `scripts/capture-legacy-fixtures.mjs`).
 - **Determinism** (`tests/determinism.test.mjs`): same configuration, same prompt, whatever the key order; exactly one H1 per prompt.
 - **Rules** (`tests/rules.test.mjs`): the validations of the form, the stage 1 findings now caught by the architecture rules, and what is still not caught, tagged with the stage expected to change it.
-- **Planner** (`tests/planner.test.ts`): both sources, the Turistar prompt (`tests/fixtures/turistar.md`), one PR per change in dependency order, blocking, requirements (priority, criterion, links) and the Sistema map.
+- **Planner** (`tests/planner.test.ts`): both sources, the Turistar prompt (`tests/fixtures/turistar.md`), one PR per change in dependency order, blocking, requirements (priority, criterion, links), decisions (propose, compare, defer, reject, adopt) and the Sistema map.
 - **Model** (`tests/model.test.ts`): the expected behavior of the architecture document: Turistar holds together, decisions, requirement priorities, what each piece brings with it, the map rules, and the conversion of all 28 scenarios with the same requirements met as today (except the Kafka queue nobody consumes, which no longer counts).
 
 `prototype/index.html` is the original single file, kept as the reference the fixtures were captured from. The build output is byte-identical to it apart from the stage 1 changes (canonical fingerprint, `runPipeline`).

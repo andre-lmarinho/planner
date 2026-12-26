@@ -26,9 +26,11 @@
   "model/legacy.ts",
   "model/prompt.ts",
   "model/planner.ts",
+  "model/edit.ts",
   "ui/layout.js",
   "ui/icons.js",
   "ui/system.js",
   "ui/requirements.js",
+  "ui/decisions.js",
   "ui/app.js"
 ]

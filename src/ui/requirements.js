@@ -39,7 +39,7 @@ function requirementEditor(r, st, doc, pieces){
   if (r.source === 'free'){
     const linked = r.pieces || [];
     const chips = linked.map(id => `<span class="lk ${st && st.missingPieces.includes(id) ? 'gone' : ''}" title="${st && st.missingPieces.includes(id) ? 'Esta peça não está no sistema' : ''}">${esc(label(id))}<button class="x" data-rqunlink="${esc(r.id)}" data-v="${esc(id)}" title="Desligar" aria-label="Desligar ${esc(label(id))}">✕</button></span>`).join('');
-    const opts = pieces.filter(p => !linked.includes(p.id)).map(p => `<option value="${esc(p.id)}">${esc(pieceLabel(p))}</option>`).join('');
+    const opts = pieces.filter(p => !linked.includes(p.id)).map(p => `<option value="${esc(p.id)}">${esc(pieceLabel(p))}${p.status === 'proposed' ? ' (proposta)' : ''}</option>`).join('');
     links = `<div class="rqrow"><span class="rql">Atendido por</span><div class="lks">${chips || '<span class="muted">nenhuma peça: o prompt pede só para não impedir</span>'}</div>
       <select class="field sm" data-rqlink="${esc(r.id)}" aria-label="Ligar a uma peça"><option value="">+ ligar a uma peça</option>${opts}</select></div>`;
   } else {

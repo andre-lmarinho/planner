@@ -183,7 +183,11 @@ export function fromLegacyConfig(input: unknown): ArchitectureDocument {
     pieces,
     connections,
     requirements,
-    decisions: [],
+    // A reason recorded in the form keeps a piece the rules question: an adopted decision.
+    decisions: Object.entries((c.decisions || {}) as Record<string, string>).filter(([id]) => pieces.some((p) => p.id === id)).map(([id, reason]) => {
+      const p = pieces.find((x) => x.id === id)!;
+      return { id: `keep-${id}`, subject: { pieces: [id] }, question: `Keep ${p.label || p.custom?.name || techSpec(p.tech)?.label || id}?`, reason: reason.trim(), outcome: 'adopt' as const };
+    }),
     flows: [],
   };
 }

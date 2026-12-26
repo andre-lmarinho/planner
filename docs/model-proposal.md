@@ -1,6 +1,6 @@
 # Proposta: modelo de dados da etapa 2
 
-Status: **aprovada e implementada** (etapa 2). O núcleo está em `src/model/`. A interface tem a visão Sistema, abre e baixa `architecture.json`, e o prompt sai do documento quando ele é a origem. Requisitos têm prioridade, critério verificável e ligação a peças, editáveis na tela (etapa 3). Edição de peças e decisões na tela fica para a etapa 4; a divisão em PRs por dependência no formulário, para a etapa 5.
+Status: **aprovada e implementada** (etapa 2). O núcleo está em `src/model/`. A interface tem a visão Sistema, abre e baixa `architecture.json`, e o prompt sai do documento quando ele é a origem. Requisitos têm prioridade, critério verificável e ligação a peças, editáveis na tela (etapa 3). Decisões se registram na tela com motivo, comparação com e sem a peça e aviso quando algo existente já resolve; peças novas se propõem na tela (etapa 4). A divisão em PRs só do que muda, para o formulário, fica para a etapa 5.
 Exemplo completo: [`examples/turistar.architecture.json`](examples/turistar.architecture.json).
 
 ## Problema do modelo atual

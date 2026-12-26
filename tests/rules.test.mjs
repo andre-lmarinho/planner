@@ -97,6 +97,15 @@ describe('caught since stage 2 (were gaps in stage 1)', () => {
     assert.match(p.blocks.map((b) => b.text).join('\n'), /Export heavy PDFs without freezing the screen → addressed by Valkey/);
   });
 
+  test('a piece no requirement asks for can be kept with a recorded reason, which goes into the prompt (stage 4)', () => {
+    const c = buildScenario('queue-without-requirement', catalog);
+    c.decisions = { jobs: 'Nightly imports run in the background from day one.' };
+    const p = planFromConfig(c);
+    assert.ok(!issues(p).includes('warn piece.unjustified jobs'));
+    assert.deepEqual(p.doc.decisions.map((d) => [d.id, d.outcome]), [['keep-jobs', 'adopt']]);
+    assert.match(p.blocks.map((b) => b.text).join('\n'), /### Recorded decisions\n\n- Keep \*\*River\*\*: Nightly imports run in the background from day one\./);
+  });
+
   test('marking unmet requirements as must-have blocks the prompt (stage 3)', () => {
     const c = buildScenario('all-requirements', catalog);
     c.requirementDetails = Object.fromEntries(c.requirements.map((id) => [id, { priority: 'must' }]));
@@ -112,12 +121,6 @@ describe('current behavior: still not caught (expected to change)', () => {
     const r = runScenario('all-requirements');
     assert.equal(r.an.gaps.length, 8);
     assert.ok(plan('all-requirements').blocks);
-  });
-
-  test('pieces from the form are already decided: no decision with a reason is asked for [stage 4]', () => {
-    const p = plan('queue-without-requirement');
-    assert.deepEqual(p.doc.decisions, []);
-    assert.ok(p.doc.pieces.every((x) => x.status === 'existing'));
   });
 
   test('"existing repository" in the form produces the same plan as a new one [stage 5]', () => {

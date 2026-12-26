@@ -277,6 +277,15 @@ export function analyze(doc: ArchitectureDocument): Analysis {
       const d = decisionsFor(doc, p.id)[0];
       if (!d) add('block', 'decision.missing', [p.id]);
       else if (d.outcome === 'pending') add('block', 'decision.pending', [p.id, d.id]);
+      // Before deciding: what the piece would bring, compared with the system as it is.
+      if (!d || d.outcome === 'pending') {
+        const cmp = compare(doc, [p.id]);
+        if (!cmp.requirementsGained.length) {
+          const by = [...new Set(cmp.alreadyProvided.flatMap((x) => x.by))];
+          if (by.length) add('warn', 'decision.already-solved', [p.id, ...by], { capabilities: cmp.alreadyProvided.map((x) => x.capability).join(',') });
+          else add('warn', 'decision.gains-nothing', [p.id]);
+        }
+      }
     }
     if (!st.active) continue;
     if (p.partOf && !ev.pieces[p.partOf]?.active) add('block', 'piece.platform-inactive', [p.id, p.partOf]);
@@ -295,7 +304,9 @@ export function analyze(doc: ArchitectureDocument): Analysis {
     // Asked for, even if it does not deliver yet (a queue without a consumer): the block above already says why.
     const claimed = claimedCapabilities(p);
     const askedFor = doc.requirements.some((r) => r.pieces?.includes(p.id) || requirementNeeds(r).some((n) => claimed.includes(n)));
-    if (planned && !askedFor) { add('warn', 'piece.unjustified', [p.id]); continue; }
+    // An adopted decision with a reason is the justification the rule asks for.
+    const justified = decisionsFor(doc, p.id).some((d) => d.outcome === 'adopt' && d.reason.trim());
+    if (planned && !askedFor) { if (!justified) add('warn', 'piece.unjustified', [p.id]); continue; }
     if (planned && !serves.length) continue;
     const cmp = compare(doc, [p.id]);
     const losesNothing = !cmp.requirementsGained.length && !cmp.piecesBroken.length;

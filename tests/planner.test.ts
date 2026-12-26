@@ -11,6 +11,8 @@ import { fingerprint } from '../src/generator/prompt.js';
 // @ts-ignore legacy JS module without types
 import { normalize } from '../src/configuration/normalize.js';
 import { promptText } from '../src/model/prompt.ts';
+import { analyze } from '../src/model/engine.ts';
+import { proposePiece, dropProposal, openDecision, uniqueId } from '../src/model/edit.ts';
 // @ts-ignore JS test helpers
 import { buildScenario } from './scenarios.mjs';
 // @ts-ignore JS test helpers
@@ -178,6 +180,85 @@ describe('requirements: priority, criterion and links (stage 3)', () => {
     const p = planFromDocument(doc);
     assert.ok(!p.analysis.issues.some((i) => i.code === 'piece.removable'));
     assert.match(promptText(p.blocks!), /\*\*\[COULD\] Show photos and a summary of each place\*\* \*\(met by Wikidata\)\*/);
+  });
+});
+
+describe('decisions: proposing, comparing and deciding (stage 4)', () => {
+  const codes = (doc: ArchitectureDocument, id: string) => analyze(doc).issues.filter((i) => i.refs[0] === id).map((i) => `${i.level} ${i.code} ${i.refs.slice(1).join(',')}`.trim());
+  const search = (doc: ArchitectureDocument) => proposePiece(doc, { kind: 'search', tech: 'meilisearch', from: 'web' });
+
+  test('proposing a piece adds it with its connection and a pending decision, and blocks until decided', () => {
+    const doc = turistar();
+    const r = search(doc);
+    assert.deepEqual(r, { piece: 'meilisearch', connection: 'web-reads-meilisearch', decision: 'bring-meilisearch' });
+    assert.deepEqual(doc.connections.find((c) => c.id === r.connection), { id: 'web-reads-meilisearch', from: 'web', to: 'meilisearch', kind: 'reads', status: 'proposed' });
+    assert.equal(doc.decisions.find((d) => d.id === r.decision)!.question, 'Bring Meilisearch?');
+    assert.equal(prompt(doc), null);
+  });
+
+  test('before deciding: a piece that gains no requirement is pointed out', () => {
+    const doc = turistar(); search(doc);
+    assert.deepEqual(codes(doc, 'meilisearch'), ['block decision.pending bring-meilisearch', 'warn decision.gains-nothing']);
+  });
+
+  test('before deciding: when something already provides it, the warning names what', () => {
+    const doc = turistar();
+    proposePiece(doc, { kind: 'auth', tech: 'clerk', from: 'web' });
+    assert.deepEqual(codes(doc, 'clerk'), ['block decision.pending bring-clerk', 'warn decision.already-solved supabase-auth']);
+    assert.match(describeIssue(analyze(doc).issues.find((i) => i.code === 'decision.already-solved')!, doc), /Clerk: Supabase Auth já oferece o que ela traria/);
+  });
+
+  test('a requirement linked to the proposal: the comparison shows what it gains, the warning goes away', () => {
+    const doc = turistar(); search(doc);
+    doc.requirements.push({ id: 'place-search', text: 'Find places by name, tolerating typos', source: 'free', priority: 'should', acceptance: '', pieces: ['meilisearch'] });
+    assert.deepEqual(codes(doc, 'meilisearch'), ['block decision.pending bring-meilisearch']);
+  });
+
+  test('deferring needs a reason and a condition; then the prompt lists it as deferred and plans nothing for it', () => {
+    const doc = turistar(); search(doc);
+    const d = doc.decisions.find((x) => x.id === 'bring-meilisearch')!;
+    d.outcome = 'defer';
+    assert.deepEqual(planFromDocument(doc).blockers.map((i) => i.code).sort(), ['decision.condition-missing', 'decision.reason-missing']);
+    d.reason = 'Postgres full-text covers the current volume.'; d.condition = 'More than 50k places or searches slower than 300 ms.';
+    const text = prompt(doc)!;
+    assert.match(text, /- \*\*Bring Meilisearch\?\*\* Meilisearch\. Postgres full-text covers the current volume\. \*\*Reopen when:\*\* More than 50k places/);
+    assert.deepEqual(prTitles(text), []);
+  });
+
+  test('rejecting records it; adopting gives one PR with its connection', () => {
+    const doc = turistar(); search(doc);
+    const d = doc.decisions.find((x) => x.id === 'bring-meilisearch')!;
+    Object.assign(d, { outcome: 'reject', reason: 'Search is not a priority this year.' });
+    assert.match(prompt(doc)!, /### Rejected — do not introduce\n- \*\*Bring Meilisearch\?\*\*/);
+    Object.assign(d, { outcome: 'adopt', reason: 'Place search is the most requested feature.' });
+    const text = prompt(doc)!;
+    assert.deepEqual(prTitles(text), ['Add Meilisearch']);
+    assert.match(text, /Next\.js `reads` Meilisearch/);
+  });
+
+  test('an adopted decision with a reason justifies a piece no requirement asks for', () => {
+    const doc = turistar(); search(doc);
+    Object.assign(doc.decisions.find((x) => x.id === 'bring-meilisearch')!, { outcome: 'adopt', reason: 'Indexing starts before the feature ships.' });
+    assert.ok(!codes(doc, 'meilisearch').some((x) => x.includes('unjustified')));
+  });
+
+  test('dropping a proposal leaves the document as it was', () => {
+    const doc = turistar(), before = serialize(doc);
+    const r = search(doc);
+    doc.requirements.push({ id: 'place-search', text: 'Find places', source: 'free', priority: 'could', acceptance: '', pieces: ['meilisearch', 'supabase-db'] });
+    dropProposal(doc, r.decision);
+    doc.requirements = doc.requirements.filter((x) => x.id !== 'place-search');
+    assert.equal(serialize(doc), before);
+  });
+
+  test('existing pieces are not a proposal; a proposed piece without decision gets one', () => {
+    const doc = turistar();
+    dropProposal(doc, 'realtime-transport');
+    assert.ok(doc.pieces.some((p) => p.id === 'supabase-realtime'));
+    doc.pieces.push({ id: 'typesense', kind: 'search', tech: 'typesense', status: 'proposed' });
+    assert.equal(openDecision(doc, 'typesense'), 'bring-typesense');
+    assert.equal(openDecision(doc, 'typesense'), 'bring-typesense');
+    assert.equal(uniqueId(doc, 'typesense'), 'typesense-2');
   });
 });
 

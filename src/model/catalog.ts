@@ -106,6 +106,12 @@ function legacySpec(id: string): TechSpec | null {
   return null;
 }
 
+/** Technologies of a kind, for proposing a piece: the model's own and the legacy ones that become pieces. */
+export function techsForKind(kind: PieceKind): { id: string; label: string }[] {
+  const ids = [...Object.keys(MODEL_TECH).filter((id) => MODEL_TECH[id]!.kind === kind), ...(LEGACY_SLOTS[kind]?.ids || []).filter((id) => LEGACY[id])];
+  return [...new Set(ids)].map((id) => ({ id, label: techSpec(id)!.label })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
 /** The catalog entry for a technology id, or null when it is a setting (ORM, validator…) or unknown. */
 export function techSpec(id: string): TechSpec | null {
   return MODEL_TECH[id] || legacySpec(id);

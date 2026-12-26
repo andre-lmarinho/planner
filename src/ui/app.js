@@ -21,6 +21,8 @@ import { describeIssue } from '../model/messages.ts';
 import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
 import { promptText as documentPromptText, documentFingerprint } from '../model/prompt.ts';
 import { systemGraph, KIND_PT, STATE_PT } from './system.js';
+import { OUTCOME_PT, decisionMeta, decisionEditor, editDecision, proposalForm } from './decisions.js';
+import { proposePiece, openDecision, dropProposal } from '../model/edit.ts';
 import { PRIORITY_PT, requirementStatus, requirementMeta, requirementEditor, editRequirement, newRequirementId } from './requirements.js';
 /* =========================================================================
    state + render
@@ -30,7 +32,7 @@ const LAYOUT_KEY = 'bootstrap-planner.layout.v1';
 let config = (() => { try { const s = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (s && Array.isArray(s.apps)) return normalize({...clone(DEFAULT), ...s}); } catch(_){} return normalize(clone(DEFAULT)); })();
 const HASH = new URLSearchParams(location.hash.slice(1));
 if (STRATEGIES[HASH.get('strategy')]) config.strategy = HASH.get('strategy');
-let ui = {open:'product', lens: HASH.has('plan') ? 'plan' : HASH.has('flow') ? 'flow' : HASH.has('system') ? 'system' : 'arch', flow: HASH.get('flow') || 'request', issuesOpen:false};
+let ui = {proposal:null, decEdit:null, reqEdit:null, justify:null, open:'product', lens: HASH.has('plan') ? 'plan' : HASH.has('flow') ? 'flow' : HASH.has('system') ? 'system' : 'arch', flow: HASH.get('flow') || 'request', issuesOpen:false};
 /* Source of the architecture: the form (config) or an opened architecture.json (doc). */
 const DOC_KEY = 'bootstrap-planner.document.v1';
 const EXAMPLE_DOCS = typeof EXAMPLES === 'undefined' ? {} : EXAMPLES;
@@ -164,21 +166,22 @@ function renderRail(){
   rail.innerHTML = html;
   rail.scrollTop = top;
 }
-const OUTCOME_PT = {adopt:'adotada', defer:'adiada', reject:'recusada', pending:'pendente'};
 /** Priority and criterion line of a requirement, with the editor when it is open. */
 function requirementBlock(r){
   const open = ui.reqEdit === r.id, ev = plan.analysis.evaluation;
-  const linkable = plan.doc.pieces.filter(p => ev.pieces[p.id] && ev.pieces[p.id].active && p.kind !== 'platform').sort((a, b) => pieceLabel(a).localeCompare(pieceLabel(b)));
+  const linkable = plan.doc.pieces.filter(p => ev.pieces[p.id] && (ev.pieces[p.id].active || p.status === 'proposed') && p.kind !== 'platform').sort((a, b) => pieceLabel(a).localeCompare(pieceLabel(b)));
   return requirementMeta(r, open) + (open ? requirementEditor(r, ev.requirements[r.id], plan.doc, linkable) : '');
 }
 function renderDocRail(){
   const d = plan.doc, ev = plan.analysis.evaluation;
   document.getElementById('dockRailCount').textContent = String(d.decisions.length);
   const focusAttr = ids => `data-focus="${esc(ids.join(' '))}"`;
-  const dec = [...d.decisions].sort((a, b) => a.id.localeCompare(b.id)).map(x => `<button class="ditem" ${focusAttr(x.subject.pieces)}>
-      <span class="chip o-${x.outcome}">${OUTCOME_PT[x.outcome]}</span><b>${esc(x.question)}</b>
-      <span class="dsub">${esc(x.subject.pieces.map(id => { const p = d.pieces.find(q => q.id === id); return p ? pieceLabel(p) : id; }).join(', '))}</span>
-      ${x.reason ? `<span class="dtext">${esc(x.reason)}</span>` : ''}${x.condition ? `<span class="dtext"><i>Volta quando:</i> ${esc(x.condition)}</span>` : ''}</button>`).join('');
+  const dec = [...d.decisions].sort((a, b) => a.id.localeCompare(b.id)).map(x => `<div class="rq doc"><button class="ditem" ${focusAttr(x.subject.pieces)}>
+      <b>${esc(x.question)}</b><span class="dsub">${esc(x.subject.pieces.map(id => { const p = d.pieces.find(q => q.id === id); return p ? pieceLabel(p) : id; }).join(', '))}</span>
+      ${x.condition && ui.decEdit !== x.id ? `<span class="dtext"><i>Volta quando:</i> ${esc(x.condition)}</span>` : ''}</button>${decisionMeta(x, ui.decEdit === x.id)}${ui.decEdit === x.id ? decisionEditor(x, d) : ''}</div>`).join('');
+  const undecided = d.pieces.filter(p => p.status === 'proposed' && !decisionsFor(d, p.id).length).map(p => `<div class="ditem warnbox"><b>${esc(pieceLabel(p))}</b> está proposta sem decisão. <button class="btn sm" data-decopen="${esc(p.id)}">Abrir decisão</button></div>`).join('');
+  const active = new Set(d.pieces.filter(p => ev.pieces[p.id].active).map(p => p.id));
+  const propose = ui.proposal ? proposalForm(d, active, ui.proposal) : '<button class="btn ghost addbtn" data-propopen="1">+ Propor uma peça</button>';
   const order = {must:0, should:1, could:2};
   const reqs = [...d.requirements].sort((a, b) => order[a.priority] - order[b.priority] || a.id.localeCompare(b.id)).map(r => {
     const st = ev.requirements[r.id];
@@ -191,11 +194,11 @@ function renderDocRail(){
       <div class="dcard"><h3>${esc(d.project.name)}</h3>${d.project.description ? `<p>${esc(d.project.description)}</p>` : ''}
         <p class="muted">${d.project.mode === 'existing' ? 'As peças existentes são contexto. O prompt cobre só o que muda: peças adotadas, peças a remover e conexões novas.' : 'Projeto novo: tudo o que está decidido entra no prompt.'}</p>
         <div class="dact"><button class="btn" data-act="to-form">Voltar ao formulário</button><button class="btn ghost" data-act="export-doc">Baixar architecture.json</button></div></div>
-      <h4>Decisões <span>${d.decisions.length}</span></h4>${dec || '<p class="muted">Nenhuma decisão registrada.</p>'}
+      <h4>Decisões <span>${d.decisions.length}</span></h4>${undecided}${dec || '<p class="muted">Nenhuma decisão registrada.</p>'}${propose}
       <h4>Requisitos <span>${d.requirements.filter(r => ev.requirements[r.id].met).length}/${d.requirements.length} atendidos</span></h4>${reqs || '<p class="muted">Nenhum requisito declarado.</p>'}
       <div class="addreq"><input class="field sm" data-newreq placeholder="Novo requisito (ex.: exportar o roteiro em PDF)"><button class="btn" data-addreq="1">Adicionar</button></div>
       ${flows ? `<h4>Fluxos <span>${d.flows.length}</span></h4>${flows}` : ''}
-      <p class="note">Requisitos se editam aqui e ficam salvos neste navegador; baixe o architecture.json para levar ao repositório. Peças e decisões ainda se editam no arquivo (etapa 4).</p>
+      <p class="note">Requisitos se editam aqui e ficam salvos neste navegador; baixe o architecture.json para levar ao repositório. Peças existentes e conexões ainda se editam no arquivo.</p>
     </div>`;
 }
 function addCustomRequirement(){
@@ -211,6 +214,18 @@ rail.addEventListener('click', ev => {
   if (t.dataset.act === 'to-form') return backToForm();
   if (t.dataset.act === 'export-doc') return exportDocument();
   if (t.dataset.focus){ if (ui.lens !== 'system') setLens('system'); return setFocus(t.dataset.focus.split(' ')); }
+  if (t.dataset.decedit){ ui.decEdit = ui.decEdit === t.dataset.decedit ? null : t.dataset.decedit; return renderDocRail(); }
+  if (t.dataset.decout){ editDecision(doc, t.dataset.decout, 'outcome', t.dataset.v); return update(); }
+  if (t.dataset.decdrop){ dropProposal(doc, t.dataset.decdrop); ui.decEdit = null; setFocus(null); return update(); }
+  if (t.dataset.decopen){ ui.decEdit = openDecision(doc, t.dataset.decopen); return update(); }
+  if (t.dataset.propopen){ ui.proposal = {kind:'search', tech:'meilisearch', from:(plan.doc.pieces.find(p => p.kind === 'app' && plan.analysis.evaluation.pieces[p.id].active) || {}).id || ''}; return renderDocRail(); }
+  if (t.dataset.propcancel){ ui.proposal = null; return renderDocRail(); }
+  if (t.dataset.propgo){
+    const r = proposePiece(doc, {...ui.proposal, from: ui.proposal.from || undefined});
+    ui.proposal = null; ui.decEdit = r.decision; update();
+    if (ui.lens !== 'system') setLens('system');
+    return setFocus(sysNeighbors(r.piece));
+  }
   if (t.dataset.rqedit){ ui.reqEdit = ui.reqEdit === t.dataset.rqedit ? null : t.dataset.rqedit; return source === 'document' ? renderDocRail() : renderRail(); }
   if (t.dataset.rqpri){ editRequirement(source, source === 'document' ? doc : config, t.dataset.rqpri, {priority:t.dataset.v}); return update(); }
   if (t.dataset.rqunlink){ const id = t.dataset.rqunlink, r = plan.doc.requirements.find(x => x.id === id); editRequirement(source, source === 'document' ? doc : config, id, {pieces:(r.pieces || []).filter(x => x !== t.dataset.v)}); return update(); }
@@ -238,6 +253,8 @@ rail.addEventListener('click', ev => {
 rail.addEventListener('input', ev => {
   const t = ev.target, d = t.dataset;
   if (d.rqacc){ editRequirement(source, source === 'document' ? doc : config, d.rqacc, {acceptance:t.value}); return update({keepRail:true}); }
+  if (d.decf){ editDecision(doc, d.dec, d.decf, t.value); return update({keepRail:true}); }
+  if (d.prop === 'name' || d.prop === 'question'){ ui.proposal[d.prop] = t.value; const go = rail.querySelector('[data-propgo]'); if (go && d.prop === 'name') go.disabled = !t.value.trim(); return; }
   if (source === 'document') return;
   if (d.text){ config[d.text] = t.value; update({keepRail:true}); }
   else if (d.appname){ config.apps.find(a => a.id === d.appname).name = t.value.trim().toLowerCase(); update({keepRail:true}); }
@@ -248,7 +265,12 @@ rail.addEventListener('input', ev => {
 rail.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   if (d.rqlink){ if (!t.value) return; const r = plan.doc.requirements.find(x => x.id === d.rqlink); editRequirement(source, source === 'document' ? doc : config, d.rqlink, {pieces:[...(r.pieces || []), t.value]}); return update(); }
-  if (d.rqacc) return update();
+  if (d.rqacc || d.decf) return update();
+  if (d.prop && d.prop !== 'name' && d.prop !== 'question'){
+    ui.proposal[d.prop] = t.value;
+    if (d.prop === 'kind'){ ui.proposal.tech = ''; ui.proposal.connection = ''; }
+    return renderDocRail();
+  }
   if (d.appname || d.text || d.custom || d.appcustom || d.appeco) renderRail();
 });
 rail.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset.newreq !== undefined){ ev.preventDefault(); addCustomRequirement(); } });
@@ -865,17 +887,37 @@ promptBody.addEventListener('click', ev => {
 function renderIssues(){
   const el = document.getElementById('issues');
   const list = plan.analysis.issues.filter(i => i.level !== 'block' || plan.blocks);
-  if (!list.length){ el.innerHTML = ''; return; }
+  // In the form, a piece no requirement asks for can be kept with a recorded reason (stage 4).
+  const kept = source === 'form' ? Object.entries(config.decisions || {}) : [];
+  if (!list.length && !kept.length){ el.innerHTML = ''; return; }
   const count = l => list.filter(i => i.level === l).length;
-  const label = [['block','bloqueio'],['warn','aviso'],['info','nota']].filter(([l]) => count(l)).map(([l, w]) => `<span class="${l}">${count(l)} ${w}${count(l) > 1 ? 's' : ''}</span>`).join(' · ');
-  el.innerHTML = `<details ${ui.issuesOpen ? 'open' : ''}><summary>Regras da arquitetura: ${label}</summary><ul>${list.map(i => `<li class="${i.level}" data-ref="${esc(i.refs[0])}">${esc(describeIssue(i, plan.doc))}</li>`).join('')}</ul></details>`;
+  const label = [['block','bloqueio'],['warn','aviso'],['info','nota']].filter(([l]) => count(l)).map(([l, w]) => `<span class="${l}">${count(l)} ${w}${count(l) > 1 ? 's' : ''}</span>`).join(' · ') || 'nada pendente';
+  const name = id => { const p = plan.doc.pieces.find(x => x.id === id); return p ? pieceLabel(p) : id; };
+  const item = i => {
+    const canJustify = source === 'form' && i.code === 'piece.unjustified';
+    const open = canJustify && ui.justify === i.refs[0];
+    return `<li class="${i.level}" data-ref="${esc(i.refs[0])}">${esc(describeIssue(i, plan.doc))}${canJustify && !open ? ` <button class="linkbtn" data-justify="${esc(i.refs[0])}">registrar motivo</button>` : ''}
+      ${open ? `<div class="just"><input class="field sm" data-justtext="${esc(i.refs[0])}" placeholder="Por que manter ${esc(name(i.refs[0]))}?"><button class="btn sm" data-justsave="${esc(i.refs[0])}">Salvar</button></div>` : ''}</li>`;
+  };
+  const keptHTML = kept.length ? `<div class="kept"><span class="rql">Mantidas por decisão</span>${kept.map(([id, why]) => `<div class="keptrow" data-ref="${esc(id)}"><b>${esc(name(id))}</b> <span>${esc(why)}</span><button class="x" data-unjustify="${esc(id)}" title="Apagar o motivo" aria-label="Apagar o motivo de ${esc(name(id))}">✕</button></div>`).join('')}</div>` : '';
+  el.innerHTML = `<details ${ui.issuesOpen ? 'open' : ''}><summary>Regras da arquitetura: ${label}</summary><ul>${list.map(item).join('')}</ul>${keptHTML}</details>`;
+}
+function saveJustification(id){
+  const input = document.querySelector(`#issues [data-justtext="${CSS.escape(id)}"]`); const why = input && input.value.trim(); if (!why) return;
+  config.decisions = {...(config.decisions || {}), [id]: why}; ui.justify = null; update(); toast('Motivo registrado');
 }
 document.getElementById('issues').addEventListener('toggle', ev => { ui.issuesOpen = ev.target.open; }, true);
 document.getElementById('issues').addEventListener('click', ev => {
-  const li = ev.target.closest('li[data-ref]'); if (!li) return;
+  const b = ev.target.closest('button');
+  if (b && b.dataset.justify){ ui.justify = b.dataset.justify; renderIssues(); const i = document.querySelector('#issues [data-justtext]'); if (i) i.focus(); return; }
+  if (b && b.dataset.justsave) return saveJustification(b.dataset.justsave);
+  if (b && b.dataset.unjustify){ const {[b.dataset.unjustify]: _, ...rest} = config.decisions || {}; config.decisions = rest; return update(); }
+  if (ev.target.closest('.just')) return;
+  const li = ev.target.closest('[data-ref]'); if (!li) return;
   if (ui.lens !== 'system') setLens('system');
   setFocus(sysNeighbors(li.dataset.ref));
 });
+document.getElementById('issues').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset.justtext){ ev.preventDefault(); saveJustification(ev.target.dataset.justtext); } });
 function highlightPrompt(id, ids){
   clearTimeout(hoverTimer);
   promptBody.querySelectorAll('.pb.hl').forEach(x => x.classList.remove('hl'));

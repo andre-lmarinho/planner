@@ -146,7 +146,7 @@ export type IssueCode =
   | 'piece.unknown-tech' | 'piece.custom-unnamed' | 'piece.app-missing' | 'piece.platform-inactive'
   | 'piece.requires-unmet' | 'piece.unjustified' | 'piece.redundant' | 'piece.orphan' | 'piece.removable'
   | 'decision.missing' | 'decision.pending' | 'decision.duplicate' | 'decision.reason-missing'
-  | 'decision.condition-missing'
+  | 'decision.condition-missing' | 'decision.already-solved' | 'decision.gains-nothing'
   | 'requirement.acceptance-missing' | 'requirement.unlinked' | 'requirement.unmet'
   | 'project.no-requirements';
 

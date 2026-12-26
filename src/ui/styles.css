@@ -394,3 +394,26 @@ svg.focus .n.sys.hl{opacity:1}
 .rqed select.field{color:var(--muted);cursor:pointer}
 .rqed select.field:hover{color:var(--text)}
 .rqed select.field option{background:var(--panel);color:var(--text)}
+
+/* decisions (stage 4) */
+.deced .rqrow.two,.propose .rqrow.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.deced .rqrow.two label,.propose .rqrow.two label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.decout button.on[data-v="adopt"]{border-color:var(--ok);background:#5fd38d14}
+.decout button.on[data-v="defer"]{border-color:var(--gap);background:#f5c04a14}
+.decout button.on[data-v="reject"]{border-color:var(--err);background:#ff6b6b14}
+.cmp{display:flex;flex-direction:column;gap:6px;padding-top:9px;border-top:1px dashed var(--line2)}
+.cmp .cv{margin:0;font-size:12px} .cmp .cv.ok{color:var(--ok)} .cmp .cv.warn{color:var(--gap)}
+.cmp .cr ul{margin:2px 0 0;padding-left:16px;font-size:11.5px;color:var(--text)}
+.cmp .cr.ok li::marker{color:var(--ok)} .cmp .cr.warn li::marker{color:var(--gap)} .cmp .cr.bad li{color:var(--err)}
+.btn.danger{color:var(--err);border-color:#ff6b6b55}
+.btn.sm{padding:3px 8px;font-size:11px;height:auto}
+.docrail .addbtn{width:100%;margin:6px 0 2px;border-style:dashed}
+.docrail .warnbox{border-color:#f5c04a55;font-size:12px}
+.docrail .warnbox .btn{margin-left:4px}
+.propose{margin:6px 0}
+.propose select.field,.deced select.field{color:var(--text)}
+.linkbtn{border:0;background:none;color:var(--app);font-size:11px;padding:0;text-decoration:underline;cursor:pointer}
+.issues .just{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:6px}
+.issues .kept{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line2);display:flex;flex-direction:column;gap:4px}
+.issues .keptrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;font-size:11.5px;cursor:pointer}
+.issues .keptrow span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

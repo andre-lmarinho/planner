@@ -6,3 +6,4 @@ export { fromLegacyConfig } from './legacy.ts';
 export { serialize, parseDocument } from './serialize.ts';
 export { describeIssue, refName } from './messages.ts';
 export type { Locale } from './messages.ts';
+export * from './edit.ts';

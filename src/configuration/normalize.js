@@ -53,6 +53,10 @@ function normalize(c){
     if (Object.keys(d).length) details[id] = d;
   }
   if (Object.keys(details).length) c.requirementDetails = details; else delete c.requirementDetails;
+  // Reasons for keeping a piece the rules question (stage 4): piece id → reason. Empty ones are dropped.
+  const reasons = {};
+  for (const [id, why] of Object.entries(c.decisions && typeof c.decisions === 'object' ? c.decisions : {})) if (typeof why === 'string' && why.trim()) reasons[id] = why;
+  if (Object.keys(reasons).length) c.decisions = Object.fromEntries(Object.entries(reasons).sort(([a], [b]) => a < b ? -1 : 1)); else delete c.decisions;
   return c;
 }
 

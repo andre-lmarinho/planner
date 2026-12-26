@@ -30,6 +30,8 @@ const pt: Templates = {
   'decision.duplicate': (c) => `${c.name(0)} aparece em duas decisões.`,
   'decision.reason-missing': (c) => `A decisão “${c.name(0)}” não tem motivo.`,
   'decision.condition-missing': (c) => `A decisão “${c.name(0)}” adia sem dizer quando voltar a ela.`,
+  'decision.already-solved': (c) => `${c.name(0)}: ${c.name(1)} já oferece o que ela traria, e nenhum requisito passa a ser atendido com ela.`,
+  'decision.gains-nothing': (c) => `${c.name(0)}: nenhum requisito passa a ser atendido com ela. Ligue um requisito ou registre por que trazer.`,
   'requirement.acceptance-missing': (c) => `O requisito obrigatório “${c.name(0)}” não tem critério verificável.`,
   'requirement.unlinked': (c) => `O requisito “${c.name(0)}” não está ligado a nenhuma peça ou capacidade.`,
   'requirement.unmet': (c) => `Requisito ${PRIORITY.pt[c.p.priority as 'must']} não atendido: “${c.name(0)}”.${c.rest ? ` Depende de ${c.rest}, que não está no sistema.` : ''}`,
@@ -54,6 +56,8 @@ const en: Templates = {
   'decision.duplicate': (c) => `${c.name(0)} appears in two decisions.`,
   'decision.reason-missing': (c) => `Decision “${c.name(0)}” has no reason.`,
   'decision.condition-missing': (c) => `Decision “${c.name(0)}” is deferred without a condition to reopen it.`,
+  'decision.already-solved': (c) => `${c.name(0)}: ${c.name(1)} already provides what it would bring, and no requirement becomes met with it.`,
+  'decision.gains-nothing': (c) => `${c.name(0)}: no requirement becomes met with it. Link a requirement or record why to bring it.`,
   'requirement.acceptance-missing': (c) => `Must-have requirement “${c.name(0)}” has no verifiable acceptance criterion.`,
   'requirement.unlinked': (c) => `Requirement “${c.name(0)}” is not linked to any piece or capability.`,
   'requirement.unmet': (c) => `Unmet ${PRIORITY.en[c.p.priority as 'must']} requirement: “${c.name(0)}”.${c.rest ? ` It depends on ${c.rest}, which is not in the system.` : ''}`,
@@ -62,7 +66,8 @@ const en: Templates = {
 
 const TEMPLATES: Record<Locale, Templates> = { pt, en };
 
-function needText(cond: string | undefined, locale: Locale): string {
+/** What an unmet condition asks for, in words (`cond` from describeCondition). */
+export function needText(cond: string | undefined, locale: Locale): string {
   if (!cond) return '';
   const [type, a, dir, peer] = cond.split(':');
   if (type === 'capability') return locale === 'pt' ? `algo que ofereça “${a}”` : `something that provides “${a}”`;
@@ -84,7 +89,7 @@ export function refName(doc: ArchitectureDocument, id: string): string {
 
 export function describeIssue(issue: Issue, doc: ArchitectureDocument, locale: Locale = 'pt'): string {
   const refs = issue.refs;
-  const name = (i: number) => (i === 1 && issue.code === 'piece.redundant' ? refs.slice(1).map((r) => refName(doc, r)).join(', ') : refName(doc, refs[i] || ''));
+  const name = (i: number) => (i === 1 && (issue.code === 'piece.redundant' || issue.code === 'decision.already-solved') ? refs.slice(1).map((r) => refName(doc, r)).join(', ') : refName(doc, refs[i] || ''));
   const rest = issue.code === 'requirement.unmet' ? refs.slice(1).map((r) => refName(doc, r)).join(', ') : '';
   return TEMPLATES[locale][issue.code]({ name, p: issue.params || {}, need: needText(issue.params?.condition, locale), rest });
 }

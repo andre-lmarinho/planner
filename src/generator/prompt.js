@@ -92,10 +92,12 @@ function ecoChecks(e, eco){
 }
 
 /**
- * `requirements`, when given, comes from the architecture model (stage 3): each requirement with its
- * priority, acceptance criterion and the pieces that meet it. Without it the prompt is the legacy one.
+ * `view`, when given, comes from the architecture model: `requirements` (stage 3), each with its
+ * priority, acceptance criterion and the pieces that meet it, and `decisions` (stage 4), the reasons
+ * recorded for keeping a piece. Without it the prompt is the legacy one.
  */
-function generatePrompt(c, e, units, plan, an, flows, requirements = null){
+function generatePrompt(c, e, units, plan, an, flows, view = null){
+  const requirements = view && view.requirements, decisions = (view && view.decisions) || [];
   const B = [], P = (text, refs) => B.push({text, refs: refs || []}), gap = () => P('');
   const S = STRATEGIES[c.strategy];
   const uById = new Map(units.map(u => [u.id, u])), has = id => uById.has(id);
@@ -144,6 +146,11 @@ function generatePrompt(c, e, units, plan, an, flows, requirements = null){
       else P(`- [ ] ${r.en} → **unresolved**, see Architecture Decisions`, ['req:'+r.id, 'gap:'+r.id]);
     }
     for (const f of an.free) P(`- ${f.text} *(free-text requirement: keep the architecture compatible with it; do not implement it in this bootstrap)*`, ['req:free:'+f.id]);
+    gap();
+  }
+  if (decisions.length){
+    P('### Recorded decisions'); gap();
+    for (const d of decisions) P(`- Keep **${d.label}**: ${d.reason}`, d.refs || []);
     gap();
   }
   P('### Constraints'); gap();

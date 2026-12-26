@@ -46,7 +46,8 @@ export function requirementLines(doc: ArchitectureDocument, analysis: Analysis):
 export function planFromConfig(config: unknown): FormPlan {
   const doc = fromLegacyConfig(config);
   const analysis = analyze(doc);
-  const legacy = runPipeline(config, requirementLines(doc, analysis));
+  const decisions = doc.decisions.map((d) => ({ label: d.subject.pieces.map((id) => { const p = doc.pieces.find((x) => x.id === id); return p ? pieceLabel(p) : id; }).join(', '), reason: d.reason }));
+  const legacy = runPipeline(config, { requirements: requirementLines(doc, analysis), decisions });
   const blockers = legacy.errs.length ? [] : analysis.issues.filter((i) => i.level === 'block');
   return { source: 'form', doc, analysis, legacy, blocks: legacy.errs.length || blockers.length ? null : legacy.blocks, blockers };
 }
