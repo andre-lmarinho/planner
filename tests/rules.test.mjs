@@ -1,7 +1,7 @@
 // Behavior of the current rules, as found in the analysis of the prototype.
 // "Current behavior" tests pin what the tool does today, including what it does NOT catch yet.
 // Each one names the stage expected to change it; when that stage lands, rewrite the test to the
-// expected behavior instead of deleting it.
+// expected behavior instead of deleting it. The new model already catches most of them: see tests/model.test.ts.
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { runScenario, run, defaults } from './helpers.mjs';

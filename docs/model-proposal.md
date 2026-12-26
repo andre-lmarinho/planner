@@ -1,6 +1,6 @@
 # Proposta: modelo de dados da etapa 2
 
-Status: **para aprovação**. Nada disto está implementado.
+Status: **aprovada**. O núcleo está em `src/model/` (etapa 2a): tipos, catálogo de capacidades, regras, comparação com e sem a peça, conversão do formulário e serialização. A interface e o prompt ainda usam o formulário antigo (etapa 2b).
 Exemplo completo: [`examples/turistar.architecture.json`](examples/turistar.architecture.json).
 
 ## Problema do modelo atual

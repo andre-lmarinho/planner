@@ -6,11 +6,12 @@ The create-app-mvp shipped a ready-made infrastructure. This tool doesn't. It wa
 
 ## Running it
 
-Requires Node 22 or newer. There are no dependencies to install.
+Requires Node 22.18 or newer, which runs the TypeScript in `src/model/` directly. The app has no runtime dependencies; `npm install` only adds TypeScript for `npm run typecheck`.
 
 ```bash
 npm run build   # writes dist/index.html, a single file that opens from file://
-npm test        # golden, determinism and rule tests
+npm test        # golden, determinism, rule and model tests
+npm run check   # build + typecheck + tests
 ```
 
 Open `dist/index.html` in a browser.
@@ -93,6 +94,7 @@ All code is in English; the UI copy is in Portuguese and the generated prompt is
 - `generator/`: `generatePrompt` → traceable blocks `{text, refs}` → one Markdown file, deterministic (fingerprint = FNV of the catalog version and the configuration serialized with sorted keys)
 - `pipeline.js`: `runPipeline(config)`, the single entry point used by the UI and the tests
 - `ui/`: layout, icon rendering, the app (rail, canvas, prompt panel, export) and the styles
+- `model/` (TypeScript, stage 2): the architecture document. `types.ts` (pieces, connections, requirements, decisions, flows), `catalog.ts` (what each technology is, provides and requires), `engine.ts` (`evaluate`, `analyze` with the rules, `compare` with and without pieces), `legacy.ts` (`fromLegacyConfig`), `serialize.ts` (canonical `architecture.json`) and `messages.ts` (issue text in Portuguese and English). The interface does not use it yet.
 
 `ICONS` is filled from the `simple-icons` package by `scripts/inject-icons.mjs`, which collects every `icon:` slug in `src/catalog/` and embeds the matching SVG path and brand color into `src/catalog/icons.js`.
 
@@ -100,8 +102,9 @@ All code is in English; the UI copy is in Portuguese and the generated prompt is
 
 - **Golden** (`tests/golden.test.mjs`): 28 scenarios in `tests/scenarios.mjs` must reproduce the units, dependencies, PRs, gaps, flows and prompt captured from the original single-file prototype (`tests/fixtures/`, written by `scripts/capture-legacy-fixtures.mjs`).
 - **Determinism** (`tests/determinism.test.mjs`): same configuration, same prompt, whatever the key order; exactly one H1 per prompt.
-- **Rules** (`tests/rules.test.mjs`): the validations that already work, plus the gaps the analysis found, pinned as current behavior and tagged with the stage expected to change them.
+- **Rules** (`tests/rules.test.mjs`): the validations of the current form, plus the gaps the analysis found, pinned as current behavior and tagged with the stage expected to change them.
+- **Model** (`tests/model.test.ts`): the expected behavior of the architecture document: Turistar holds together, decisions, requirement priorities, what each piece brings with it, the map rules, and the conversion of all 28 scenarios with the same requirements met as today (except the Kafka queue nobody consumes, which no longer counts).
 
 `prototype/index.html` is the original single file, kept as the reference the fixtures were captured from. The build output is byte-identical to it apart from the stage 1 changes (canonical fingerprint, `runPipeline`).
 
-The data model for the next stage is proposed in [`docs/model-proposal.md`](docs/model-proposal.md), with the Turistar as the example.
+The data model is described in [`docs/model-proposal.md`](docs/model-proposal.md), with the Turistar as the first architecture file ([`docs/examples/turistar.architecture.json`](docs/examples/turistar.architecture.json)).
