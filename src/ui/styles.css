@@ -475,3 +475,18 @@ svg.focus .n.sys.hl{opacity:1}
 /* item 6: what a decision costs to keep */
 .cost{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line2)}
 .cost code{font-size:11px}
+/* an architecture.json read from GitHub */
+.ghload{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:var(--bg)}
+.ghload[hidden]{display:none}
+.ghcard{max-width:480px;width:100%;padding:20px 22px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);font-family:var(--sans);font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+.ghcard b{font-size:15px}
+.ghcard p{margin:0;color:var(--muted)}
+.ghcard.bad{border-color:#ff6b6b66}
+.ghcard code{font-family:var(--mono);font-size:12px}
+.ghcard a{color:#7aa7ff}
+.ghact{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.ghact a.btn{text-decoration:none;color:inherit}
+.spin{width:18px;height:18px;border:2px solid var(--line2);border-top-color:#7aa7ff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.readbar a{color:#7aa7ff}
+.readbar code{font-family:var(--mono);font-size:11.5px}

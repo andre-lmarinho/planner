@@ -17,6 +17,7 @@ import { fingerprint } from '../generator/prompt.js';
 import { NW, NH, RW, RH, archLayout, planLayout, FW, FHEAD, flowLayout } from './layout.js';
 import { iconHTML, iconSVG, initials } from './icons.js';
 import { planFromConfig, planFromDocument } from '../model/planner.ts';
+import { readGithubFragment, githubFragment, githubPageUrl, fetchGithubFile } from '../share/github.js';
 import { parseDocument, serialize } from '../model/serialize.ts';
 import { describeIssue } from '../model/messages.ts';
 import { compare, claimedCapabilities, pieceLabel, decisionsFor, requirementNeeds } from '../model/engine.ts';
@@ -1212,6 +1213,8 @@ async function openShare(){
   const edit = `${baseUrl()}#${await shareFragment(kind, text)}`, read = `${baseUrl()}#${await shareFragment(kind, text, true)}`;
   const row = (title, hint, url, id) => `<div class="shrow"><div class="shh"><b>${title}</b><span>${hint}</span></div><div class="shl"><input class="field sm" readonly value="${esc(url)}" data-shurl="${id}" aria-label="${title}"><button class="btn sm" data-shcopy="${id}">Copy</button></div></div>`;
   shareBox.innerHTML = `<div class="shhead"><b>Share ${source === 'document' ? 'this architecture' : 'this configuration'}</b><button class="x" data-shclose="1" aria-label="Close">✕</button></div>
+    ${fromGithub ? row('From the repository', 'Always opens the architecture.json in the repository as it is now, read-only. Put this link in the README.', `${baseUrl()}#${githubFragment(fromGithub)}`, 'gh') : ''}
+    ${fromGithub ? row('For the README', 'A Markdown link to paste in the repository README.', `[Open the architecture in Bootstrap Planner](${baseUrl()}#${githubFragment(fromGithub)})`, 'md') : ''}
     ${readOnly ? '' : row('Editable copy', 'Opens as their own copy, saved in their browser; they are asked before it replaces work they have.', edit, 'edit')}
     ${row('Read-only', 'Opens the map, the rules and the prompt; nothing can be changed or saved.', read, 'read')}
     <p class="muted">The architecture travels inside the link: nothing is uploaded, and anyone with the link can open it.${read.length > 8000 ? ` This link is long (${read.length.toLocaleString('en-US')} characters); some chat apps cut long links, so the architecture.json file may travel better.` : ''}</p>`;
@@ -1230,8 +1233,10 @@ document.getElementById('btnShare').addEventListener('click', () => shareBox.cla
 
 function setReadOnly(on){
   readOnly = on;
+  if (!on) fromGithub = null;
   document.body.classList.toggle('readonly', on);
   document.getElementById('readbar').hidden = !on;
+  renderReadBar();
   renderPrevBar();
   ui.proposal = ui.removal = ui.justify = null;
 }
@@ -1252,6 +1257,7 @@ async function openSharedLink(){
   try { shared = await readShareFragment(location.hash); }
   catch (e){ return toast(`Could not open the link: ${e.message}`); }
   if (!shared) return;
+  fromGithub = null;
   let next;
   try {
     next = shared.kind === 'doc' ? {source:'document', doc:parseDocument(shared.text)} : {source:'form', config:readConfig(JSON.parse(shared.text))};
@@ -1268,7 +1274,55 @@ async function openSharedLink(){
   shareBox.classList.remove('on');
   toast(shared.read ? 'Read-only view of a shared architecture' : 'Shared architecture opened as your copy');
 }
-addEventListener('hashchange', openSharedLink);
+addEventListener('hashchange', () => /(^#|&)gh=/.test(location.hash) ? openGithubLink() : openSharedLink());
+
+/* ---------- an architecture.json read from GitHub ---------- */
+/* The repository the open architecture came from, while it is shown read-only: {owner, repo, ref, path}. */
+let fromGithub = null;
+const ghLoad = document.getElementById('ghload');
+function renderReadBar(){
+  const what = document.getElementById('readwhat');
+  what.innerHTML = fromGithub
+    ? `Read-only view of <code>${esc(fromGithub.path)}</code> from <a href="${esc(githubPageUrl(fromGithub))}" target="_blank" rel="noopener noreferrer">${esc(fromGithub.owner)}/${esc(fromGithub.repo)}</a>${fromGithub.ref ? ` at <code>${esc(fromGithub.ref)}</code>` : ''}. Nothing is saved in this browser.`
+    : 'Read-only view of a shared architecture: nothing here can be changed or is saved in this browser.';
+}
+const GH_TITLE = {'not-found':'File not found', invalid:'This architecture.json cannot be opened', 'too-large':'The file is too large', network:'GitHub could not be reached', http:'GitHub did not send the file', link:'This link is not valid'};
+function showGithubState(state, spec, error){
+  const repo = spec ? `${esc(spec.owner)}/${esc(spec.repo)}` : '';
+  ghLoad.hidden = false;
+  ghLoad.innerHTML = state === 'loading'
+    ? `<div class="ghcard"><span class="spin" aria-hidden="true"></span><b>Loading the architecture</b><p>Reading <code>${esc(spec.path)}</code> from <b>${repo}</b>${spec.ref ? ` at <code>${esc(spec.ref)}</code>` : ''} on GitHub…</p></div>`
+    : `<div class="ghcard bad" role="alert"><b>${GH_TITLE[error.kind] || 'Could not open it'}</b><p>${esc(error.message)}</p>
+      ${spec ? `<p class="muted">Repository: <a href="${esc(githubPageUrl({...spec, path:'architecture.json', ref:null}))}" target="_blank" rel="noopener noreferrer">github.com/${repo}</a></p>` : ''}
+      <div class="ghact">${spec && error.kind !== 'invalid' && error.kind !== 'too-large' ? '<button class="btn primary" data-ghretry="1">Try again</button>' : ''}<a class="btn" href="${esc(baseUrl())}">Open the planner</a></div></div>`;
+}
+let ghRun = 0;
+/** Opens the architecture.json of a public repository, read-only, without touching the work saved in this browser. */
+async function openGithubLink(){
+  let spec;
+  try { spec = readGithubFragment(location.hash); }
+  catch (e){ e.kind = 'link'; setReadOnly(true); return showGithubState('error', null, e); }
+  if (!spec) return;
+  const run = ++ghRun;
+  setReadOnly(true);
+  showGithubState('loading', spec);
+  let next;
+  try {
+    const text = await fetchGithubFile(spec);
+    try { next = {source:'document', doc:parseDocument(text)}; }
+    catch (e){ const err = new Error(`${spec.path} in ${spec.owner}/${spec.repo} is not a valid architecture document: ${e.message}`); err.kind = 'invalid'; throw err; }
+  } catch (e){ if (run === ghRun) showGithubState('error', spec, e); return; }
+  if (run !== ghRun) return;
+  if (!replaceWork(next, '', '', false, false)) return showGithubState('error', spec, Object.assign(new Error('It could not be drawn.'), {kind:'invalid'}));
+  fromGithub = spec;
+  renderReadBar();
+  shareBox.classList.remove('on');
+  ghLoad.hidden = true; ghLoad.innerHTML = '';
+}
+ghLoad.addEventListener('click', ev => {
+  // "Open the planner" is a plain link to the page without gh=: a new load shows the saved work as it was.
+  if (ev.target.closest('[data-ghretry]')) openGithubLink();
+});
 
 /* ---------- saved work this version could not read ---------- */
 const savedBar = document.getElementById('savedbar');
@@ -1317,5 +1371,6 @@ document.getElementById('prevbar').addEventListener('click', ev => {
 renderPrevBar();
 
 if (/(^#|&)(doc|config)=/.test(location.hash) && /(^#|&)read(&|$)/.test(location.hash)) setReadOnly(true);
+if (/(^#|&)gh=/.test(location.hash)) setReadOnly(true);
 update();
-openSharedLink();
+if (/(^#|&)gh=/.test(location.hash)) openGithubLink(); else openSharedLink();

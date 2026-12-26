@@ -31,6 +31,7 @@
   "model/planner.ts",
   "model/edit.ts",
   "share/link.js",
+  "share/github.js",
   "ui/layout.js",
   "ui/icons.js",
   "ui/system.js",
