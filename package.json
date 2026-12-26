@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Visual planner for architecture decisions that produces one implementation prompt.",
   "engines": {
-    "node": ">=22.18"
+    "node": "24.x"
   },
   "scripts": {
     "build": "node --disable-warning=ExperimentalWarning scripts/build.mjs",
