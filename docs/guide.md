@@ -130,7 +130,7 @@ The prompt of a new project, from the form or from a document, ends with **Appen
 Keep `architecture.json` at the root of a public repository and put this link in its README:
 
 ```markdown
-[Open the architecture in Bootstrap Planner](https://planner.andremarinho.me/#gh=owner/repo)
+[Open the architecture in Architecture Planner](https://planner.andremarinho.me/#gh=owner/repo)
 ```
 
 The link always opens the file as it is on the repository's default branch, read-only. `&ref=` picks a branch, tag or commit and `&path=` another file in the repository, for example `#gh=owner/repo&ref=v2.0&path=docs/architecture.json`. The page reads the file straight from `raw.githubusercontent.com`, the only other host its security policy lets it connect to; there is still no server of its own. Every value is checked before the address of the file is built, the file goes through the same validation and 2 MB limit as a link, and nothing is saved in the browser: work already there stays as it was. While the file is on its way, the page shows that it is loading; a missing file (or a private repository), an invalid file (with the field at fault) and a network failure each say so, the last with **Try again**. The bar at the bottom names the repository and links to it, and **Share** offers the `#gh=` link and a Markdown line for the README.

@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Bootstrap Planner (configuration 153aacf5). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (configuration 153aacf5). Every PR described below is part of this one prompt.
 
 ## Objective
 

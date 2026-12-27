@@ -57,7 +57,7 @@ export const ARCHITECTURE_FILE = {
   firstPr: 'Save the file in **Appendix: architecture.json** as `architecture.json` at the repository root, unchanged. In the repository\'s instructions for agents (`AGENTS.md` at the root; create it if there is none, and point any `CLAUDE.md` or similar file to it), add the rule: every PR that adds, removes or reconnects a piece of the architecture updates `architecture.json` in the same PR.',
   rule: 'Keep `architecture.json` current: every PR that adds, removes or reconnects a piece updates it in the same PR. It already describes the finished system, so the PRs below change it only if they deviate from it.',
   heading: '## Appendix: architecture.json',
-  intro: 'PR 1 saves this file at the repository root. It is the architecture as it will be when every PR in this prompt is merged: the pieces built here are `existing`; deferred and rejected pieces stay `proposed`, with their decisions. Bootstrap Planner opens it to plan later changes.',
+  intro: 'PR 1 saves this file at the repository root. It is the architecture as it will be when every PR in this prompt is merged: the pieces built here are `existing`; deferred and rejected pieces stay `proposed`, with their decisions. Architecture Planner opens it to plan later changes.',
 };
 /** The appendix of a new project's prompt: the file itself, in a fence long enough for any text it holds. */
 export function architectureAppendix(doc: ArchitectureDocument, analysis: Analysis): string[] {
@@ -137,7 +137,7 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
 
   /* header */
   push(`# ${existingMode ? 'Architecture change' : 'Implementation'} — ${doc.project.name}`);
-  push(`> This is the single implementation prompt produced by Bootstrap Planner (architecture ${documentFingerprint(doc)}). Every PR described below is part of this one prompt.`);
+  push(`> This is the single implementation prompt produced by Architecture Planner (architecture ${documentFingerprint(doc)}). Every PR described below is part of this one prompt.`);
   push('## Objective');
   push(existingMode
     ? (changes.length

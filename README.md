@@ -1,8 +1,8 @@
-# Bootstrap Planner
+# Architecture Planner
 
 Plan a system's architecture on a map before writing the code.
 
-Bootstrap Planner puts requirements, services and the connections between them in one place. Each choice shows what it depends on and what it takes to maintain, so a team can decide what to bring in now, what can wait and what to leave out. When the plan holds together, it becomes one implementation prompt, divided into pull requests.
+Architecture Planner puts requirements, services and the connections between them in one place. Each choice shows what it depends on and what it takes to maintain, so a team can decide what to bring in now, what can wait and what to leave out. When the plan holds together, it becomes one implementation prompt, divided into pull requests.
 
 **[Open the planner](https://planner.andremarinho.me)** or **[explore a real architecture](https://planner.andremarinho.me/#gh=andre-lmarinho/turistar)**, read from the [Turistar](https://github.com/andre-lmarinho/turistar) repository.
 

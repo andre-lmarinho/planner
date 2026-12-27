@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Bootstrap Planner (configuration 81386086). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (configuration 81386086). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -77,7 +77,7 @@ Bootstrap the new repository for **acme** according to the architecture decision
 
 ### User-specified solutions (not in the catalog)
 
-These were named by the user and are not part of the Bootstrap Planner catalog. Confirm each one exists and fits the rest of the stack, and use its official documentation. If one cannot be found or is incompatible, stop and report it; do not substitute another technology.
+These were named by the user and are not part of the Architecture Planner catalog. Confirm each one exists and fits the rest of the stack, and use its official documentation. If one cannot be found or is incompatible, stop and report it; do not substitute another technology.
 
 - **jobs:** Kafka
 

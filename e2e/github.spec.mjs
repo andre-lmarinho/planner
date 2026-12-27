@@ -36,7 +36,7 @@ test('opens the architecture.json of a repository read-only, shows where it came
   expect((await saved(page)).doc).toBe(SAVED_DOC);
   await page.click('#btnShare');
   await expect(page.locator('[data-shurl="gh"]')).toHaveValue(/#gh=andre-lmarinho\/turistar$/);
-  await expect(page.locator('[data-shurl="md"]')).toHaveValue(/^\[Open the architecture in Bootstrap Planner\]\(.*#gh=andre-lmarinho\/turistar\)$/);
+  await expect(page.locator('[data-shurl="md"]')).toHaveValue(/^\[Open the architecture in Architecture Planner\]\(.*#gh=andre-lmarinho\/turistar\)$/);
   await expect(page.locator('[data-shurl="edit"]')).toHaveCount(0);
   expect((await saved(page)).doc).toBe(SAVED_DOC);
   expect(errors).toEqual([]);

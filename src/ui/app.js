@@ -1272,7 +1272,7 @@ function exportDocument(){
   toast(unplanned.length ? `architecture.json downloaded. Not in it: ${unplanned.map(u => u.label).join(', ')}` : 'architecture.json downloaded');
 }
 document.getElementById('btnDoc').addEventListener('click', exportDocument);
-document.getElementById('btnExport').addEventListener('click', () => source === 'document' ? exportDocument() : download(`${slug()}.bootstrap.json`, JSON.stringify({tool:'bootstrap-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
+document.getElementById('btnExport').addEventListener('click', () => source === 'document' ? exportDocument() : download(`${slug()}.planner.json`, JSON.stringify({tool:'architecture-planner', catalogVersion:CATALOG_VERSION, config}, null, 2), 'application/json'));
 document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileInput').click());
 document.getElementById('fileInput').addEventListener('change', async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
@@ -1300,7 +1300,7 @@ async function openShare(){
   const row = (title, hint, url, id) => `<div class="shrow"><div class="shh"><b>${title}</b><span>${hint}</span></div><div class="shl"><input class="field sm" readonly value="${esc(url)}" data-shurl="${id}" aria-label="${title}"><button class="btn sm" data-shcopy="${id}">Copy</button></div></div>`;
   shareBox.innerHTML = `<div class="shhead"><b>Share ${source === 'document' ? 'this architecture' : 'this configuration'}</b><button class="x" data-shclose="1" aria-label="Close">✕</button></div>
     ${fromGithub ? row('From the repository', 'Always opens the architecture.json in the repository as it is now, read-only. Put this link in the README.', `${baseUrl()}#${githubFragment(fromGithub)}`, 'gh') : ''}
-    ${fromGithub ? row('For the README', 'A Markdown link to paste in the repository README.', `[Open the architecture in Bootstrap Planner](${baseUrl()}#${githubFragment(fromGithub)})`, 'md') : ''}
+    ${fromGithub ? row('For the README', 'A Markdown link to paste in the repository README.', `[Open the architecture in Architecture Planner](${baseUrl()}#${githubFragment(fromGithub)})`, 'md') : ''}
     ${readOnly ? '' : row('Editable copy', 'Opens as their own copy, saved in their browser; they are asked before it replaces work they have.', edit, 'edit')}
     ${row('Read-only', 'Opens the map, the rules and the prompt; nothing can be changed or saved.', read, 'read')}
     <p class="muted">The architecture travels inside the link: nothing is uploaded, and anyone with the link can open it.${read.length > 8000 ? ` This link is long (${read.length.toLocaleString('en-US')} characters); some chat apps cut long links, so the architecture.json file may travel better.` : ''}</p>`;
