@@ -1,20 +1,15 @@
-// The code must keep producing the reviewed fixtures: units, plan, gaps, flows and prompt per scenario.
-// Stage 1 captured them from the original prototype; scripts/capture-fixtures.mjs rewrites them on purpose.
+// The code must keep producing the reviewed fixtures. After a change meant to alter them, run scripts/capture-fixtures.mjs and read the diff.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCENARIOS, summarize } from './scenarios.mjs';
-import { runScenario, fixturePrompt, fixtureSummaries, maskFingerprint } from './helpers.mjs';
+import fs from 'node:fs';
+import { produceFixtures } from './fixtures.mjs';
 
-const summaries = fixtureSummaries();
+const at = (file) => new URL(`./fixtures/${file}`, import.meta.url);
+const { prompts, summaries } = produceFixtures(), reviewed = JSON.parse(fs.readFileSync(at('summaries.json'), 'utf8'));
 
-test('every scenario has a fixture', () => {
-  assert.deepEqual(Object.keys(summaries).sort(), Object.keys(SCENARIOS).sort());
-});
-
-for (const name of Object.keys(SCENARIOS)) {
+for (const [name, prompt] of Object.entries(prompts)) {
   test(`golden: ${name}`, () => {
-    const r = runScenario(name);
-    assert.deepEqual(JSON.parse(JSON.stringify(summarize(r))), summaries[name]);
-    assert.equal(maskFingerprint(r.prompt), maskFingerprint(fixturePrompt(name)));
+    assert.deepEqual(summaries[name], reviewed[name]);
+    assert.equal(prompt, fs.existsSync(at(`${name}.md`)) ? fs.readFileSync(at(`${name}.md`), 'utf8') : null);
   });
 }

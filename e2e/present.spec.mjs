@@ -1,15 +1,13 @@
-import { test, expect } from '@playwright/test';
-import { openPage, link, TURISTAR } from './helpers.mjs';
+import { expect, link, openPage, serveGithub, test, TURISTAR, turistarWith } from './helpers.mjs';
 
-const CORS = { 'access-control-allow-origin': '*' };
 const LAYOUT = JSON.stringify({ railW: 400, promptW: 500, railOpen: true, promptOpen: true });
 const layoutSaved = (page) => page.evaluate(() => localStorage.getItem('bootstrap-planner.layout.v1'));
 const collapsed = (page) => page.evaluate(() => ['rail-collapsed', 'prompt-collapsed'].map((c) => document.getElementById('main').classList.contains(c)));
-const withChange = () => { const d = JSON.parse(TURISTAR); d.connections.find((c) => c.id === 'web-db-privileged').status = 'removing'; return JSON.stringify(d); };
+const CHANGED = turistarWith((d) => { d.connections.find((c) => c.id === 'web-db-privileged').status = 'removing'; });
 
 for (const via of ['gh', 'doc']) {
   test(`presentation (${via} link): the map takes the screen, the project leads, and the person's layout is not touched`, async ({ page }) => {
-    await page.route('https://raw.githubusercontent.com/**', (r) => r.fulfill({ status: 200, headers: CORS, body: TURISTAR }));
+    await serveGithub(page);
     await openPage(page, { hash: via === 'gh' ? 'gh=andre-lmarinho/turistar' : await link('doc', TURISTAR, true), storage: { 'bootstrap-planner.layout.v1': LAYOUT } });
     await expect(page.locator('body')).toHaveClass(/present/);
     expect(await collapsed(page)).toEqual([true, true]);
@@ -47,7 +45,7 @@ test('clicking a piece shows what it does, its connections and the reason of its
 });
 
 test('with a change planned, the card says so and leads to the prompt', async ({ page }) => {
-  await openPage(page, { hash: await link('doc', withChange(), true) });
+  await openPage(page, { hash: await link('doc', CHANGED, true) });
   await expect(page.locator('#about')).toContainText('1 change planned.');
   await page.click('[data-aboutprompt]');
   expect(await collapsed(page)).toEqual([true, false]);

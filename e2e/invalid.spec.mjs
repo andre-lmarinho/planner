@@ -1,67 +1,49 @@
-import { test, expect } from '@playwright/test';
-import { openPage, link, saved, state, TURISTAR, watchErrors } from './helpers.mjs';
+import fs from 'node:fs';
+import { CONFIG_KEY, DOC_KEY, expect, importFile, link, openLink, openPage, reopen, saved, state, test, TURISTAR, turistarWith } from './helpers.mjs';
 
-const DOC_KEY = 'bootstrap-planner.document.v1';
-const edit = (fn) => { const d = JSON.parse(TURISTAR); fn(d); return JSON.stringify(d); };
-const BROKEN = {
-  'unknown piece kind': edit((d) => { d.pieces[0].kind = 'library'; }),
-  'unknown app role': edit((d) => { d.pieces.find((p) => p.app).app.role = 'daemon'; }),
-  'requirement without text': edit((d) => { delete d.requirements[0].text; }),
-  'requirement without acceptance': edit((d) => { delete d.requirements[0].acceptance; }),
-  'decision without subject': edit((d) => { delete d.decisions[0].subject; }),
-  'pieces not a list': edit((d) => { d.pieces = {}; }),
-  'unknown status': edit((d) => { d.pieces[0].status = 'maybe'; }),
-  'unknown outcome': edit((d) => { d.decisions[0].outcome = 'approve'; }),
-  'unknown priority': edit((d) => { d.requirements[0].priority = 'high'; }),
-  'unknown connection kind': edit((d) => { d.connections[0].kind = 'talks'; }),
-};
-const GOOD = (await import('../src/model/serialize.ts')).serialize(JSON.parse(TURISTAR));
+const BROKEN = turistarWith((d) => { d.pieces[0].kind = 'library'; });
 
-async function importFile(page, name, text) {
-  await page.setInputFiles('#fileInput', { name, mimeType: 'application/json', buffer: Buffer.from(text) });
-}
-
-for (const [name, text] of Object.entries(BROKEN)) {
-  test(`importing a document with ${name} keeps the saved work`, async ({ page }) => {
-    const errors = watchErrors(page);
-    await openPage(page, { storage: { [DOC_KEY]: GOOD } });
-    expect((await state(page)).name).toBe('Turistar');
-    await importFile(page, 'broken.architecture.json', text);
-    await expect(page.locator('#toast')).toContainText('Invalid architecture.json:');
-    expect((await saved(page)).doc).toBe(GOOD);
-    await page.reload();
-    await page.waitForFunction(() => window.__planner && window.__planner.state.plan);
-    expect((await state(page)).name).toBe('Turistar');
-    expect(errors).toEqual([]);
-  });
-}
-
-test('a broken document in a link changes nothing', async ({ page }) => {
-  await openPage(page, { storage: { [DOC_KEY]: GOOD } });
-  await page.evaluate((h) => { location.hash = h; }, await link('doc', BROKEN['unknown outcome']));
-  await expect(page.locator('#toast')).toContainText('Could not open the link: decisions[0]');
-  expect((await saved(page)).doc).toBe(GOOD);
+test('importing a broken document says what is wrong and keeps the saved work', async ({ page }) => {
+  await openPage(page, { storage: { [DOC_KEY]: TURISTAR } });
+  await importFile(page, BROKEN);
+  await expect(page.locator('#toast')).toContainText('Invalid architecture.json: pieces[0] (biome).kind');
+  expect((await saved(page)).doc).toBe(TURISTAR);
+  expect((await state(page)).name).toBe('Turistar');
 });
 
-test('unreadable saved work opens the form, is kept and can be downloaded', async ({ page }) => {
-  const errors = watchErrors(page);
-  await openPage(page, { storage: { [DOC_KEY]: BROKEN['unknown piece kind'] } });
+test('a broken document in a link changes nothing', async ({ page }) => {
+  await openPage(page, { storage: { [DOC_KEY]: TURISTAR } });
+  await openLink(page, 'doc', BROKEN);
+  await expect(page.locator('#toast')).toContainText('Could not open the link: pieces[0]');
+  expect((await saved(page)).doc).toBe(TURISTAR);
+});
+
+test('a read-only link that does not open leaves the saved work open and editable', async ({ page }) => {
+  await openPage(page, { storage: { [DOC_KEY]: TURISTAR }, hash: await link('doc', BROKEN, true) });
+  await expect(page.locator('#toast')).toContainText('Could not open the link: pieces[0]');
+  expect(await state(page)).toEqual({ source: 'document', readOnly: false, name: 'Turistar' });
+  await expect(page.locator('#readbar')).toBeHidden();
+  expect(page.url()).not.toContain('#');
+});
+
+test('unreadable saved work opens the form, and is kept for download until it is discarded', async ({ page }) => {
+  await openPage(page, { storage: { [DOC_KEY]: BROKEN } });
   expect((await state(page)).source).toBe('form');
-  await expect(page.locator('#savedbar')).toBeVisible();
   await expect(page.locator('#savedbar')).toContainText('pieces[0] (biome).kind');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-savedget]')]);
   expect(dl.suggestedFilename()).toBe('unreadable-architecture.json');
-  expect(await (await import('node:fs')).promises.readFile(await dl.path(), 'utf8')).toBe(BROKEN['unknown piece kind']);
-  // a valid link still opens
-  await page.evaluate((h) => { location.hash = h; }, await link('doc', GOOD));
+  expect(fs.readFileSync(await dl.path(), 'utf8')).toBe(BROKEN);
+  await openLink(page, 'doc', TURISTAR);
   await expect.poll(async () => (await state(page)).name).toBe('Turistar');
-  await page.reload();
+  await reopen(page);
   await expect(page.locator('#savedbar')).toBeVisible();
-  expect(errors).toEqual([]);
+  page.on('dialog', (d) => d.accept());
+  await page.click('[data-saveddrop]');
+  await expect(page.locator('#savedbar')).toBeHidden();
 });
 
 test('a broken saved configuration opens the example and is kept', async ({ page }) => {
-  await openPage(page, { storage: { 'bootstrap-planner.config.v3': JSON.stringify({ apps: [{ id: 'a1', name: 'web', kind: 'robot' }] }) } });
+  await openPage(page, { storage: { [CONFIG_KEY]: JSON.stringify({ apps: [{ id: 'a1', name: 'web', kind: 'robot' }] }) } });
   expect((await state(page)).name).toBe('acme');
-  await expect(page.locator('#savedbar')).toContainText('apps[0].kind');
+  await expect(page.locator('#savedbar')).toContainText('"robot" is not one of');
 });

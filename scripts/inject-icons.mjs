@@ -1,4 +1,4 @@
-// Embeds Simple Icons (CC0) into src/catalog/icons.js: every `icon:'slug'` in src/catalog and src/model/catalog.ts gets its SVG path and brand color.
+// Embeds Simple Icons (CC0) into src/catalog/icons.js: every `icon: 'slug'` in src/catalog gets its SVG path and brand color.
 // Usage: node scripts/inject-icons.mjs <path-to-simple-icons-package>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,8 +10,7 @@ const target = path.join(catalog, 'icons.js');
 
 const data = JSON.parse(fs.readFileSync(`${pkg}/data/simple-icons.json`, 'utf8'));
 const hex = Object.fromEntries((Array.isArray(data) ? data : data.icons).map((i) => [i.slug, i.hex]));
-const sources = [...fs.readdirSync(catalog).filter((f) => f.endsWith('.js') && f !== 'icons.js').map((f) => path.join(catalog, f)), path.join(catalog, '../model/catalog.ts')]
-  .map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+const sources = fs.readdirSync(catalog).filter((f) => f !== 'icons.js').map((f) => fs.readFileSync(path.join(catalog, f), 'utf8')).join('\n');
 const slugs = [...new Set([...sources.matchAll(/icon:\s*'([a-z0-9.]+)'/g)].map((m) => m[1]))].sort();
 
 const icons = {}, missing = [];

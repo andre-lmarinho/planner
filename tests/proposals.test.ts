@@ -1,41 +1,37 @@
-// Item 4: a queue can be proposed to the end from the screen: its worker, its backend and its connections.
+// A piece can be proposed to the end from the page: with the worker, the backend and the connections it needs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { parseDocument } from '../src/model/serialize.ts';
-import { proposePiece, fixesFor, applyFix, addConnection, dropConnection } from '../src/model/edit.ts';
-import { analyze, compare } from '../src/model/engine.ts';
-import { planFromDocument } from '../src/model/planner.ts';
-import { promptText } from '../src/model/prompt.ts';
-import { fromLegacyConfig } from '../src/model/legacy.ts';
-// @ts-ignore legacy JS modules without types
-import { normalize } from '../src/configuration/normalize.js';
-// @ts-ignore legacy JS modules without types
-import { DEFAULT } from '../src/configuration/defaults.js';
+import { addConnection, applyFix, dropConnection, fixesFor, proposePiece } from '../src/model/edit.ts';
+import { compare } from '../src/model/evaluate.ts';
+import { describeIssue } from '../src/model/messages.ts';
+import { analyze } from '../src/model/rules.ts';
+import type { ArchitectureDocument } from '../src/model/types.ts';
+import { promptOf, prTitles, turistar } from './helpers.ts';
 
-const TURISTAR = fs.readFileSync(new URL('./fixtures/turistar.architecture.json', import.meta.url), 'utf8');
-const turistar = () => parseDocument(TURISTAR);
-const adopt = (doc: ReturnType<typeof turistar>, id: string) => { const d = doc.decisions.find((x) => x.id === id)!; d.outcome = 'adopt'; d.reason = 'Imports run in the background.'; };
-const blockers = (doc: ReturnType<typeof turistar>) => analyze(doc).issues.filter((i) => i.level === 'block').map((i) => `${i.code}:${i.refs[0]}:${i.params?.condition || ''}`);
-const prTitles = (doc: ReturnType<typeof turistar>) => promptText(planFromDocument(doc).blocks!).split('\n').filter((l) => l.startsWith('### PR '));
+const adopt = (doc: ArchitectureDocument, id: string) => { const d = doc.decisions.find((x) => x.id === id)!; d.outcome = 'adopt'; d.reason = 'Imports run in the background.'; };
+const blockers = (doc: ArchitectureDocument) => analyze(doc).issues.filter((i) => i.level === 'block').map((i) => describeIssue(i, doc));
 
 test('BullMQ needs Redis (queue.backend) as well as a worker', () => {
   const doc = turistar();
   const r = proposePiece(doc, { kind: 'queue', tech: 'bullmq', from: 'web' });
   adopt(doc, r.decision);
-  assert.deepEqual(blockers(doc).sort(), ['piece.requires-unmet:bullmq:capability:queue.backend', 'piece.requires-unmet:bullmq:connection:consumes:in:app/worker/ts']);
+  const [worker, redis, ...rest] = blockers(doc);
+  assert.match(worker!, /BullMQ needs a “consumes” connection from app worker ts/);
+  assert.match(redis!, /BullMQ needs something that provides “queue\.backend”/);
+  assert.deepEqual(rest, []);
 });
 
 test('the fixes each queue is offered, and BullMQ with its worker and Redis gives the PRs in dependency order', () => {
-  const offered = (tech: string) => { const doc = turistar(); const r = proposePiece(doc, { kind: 'queue', tech, from: 'web' }); return fixesFor(doc, r.piece).map((f) => f.label); };
-  assert.deepEqual(offered('bullmq'), ['Add worker', 'Add Redis']);
-  assert.deepEqual(offered('pg-boss'), ['Add worker']);
-  assert.deepEqual(offered('kafka'), ['Connect an app']);
-  assert.deepEqual(offered('inngest'), ['Connect an app']);
+  const offered = (tech: string) => { const doc = turistar(); const r = proposePiece(doc, { kind: 'queue', tech, from: 'web' }); return fixesFor(doc, r.piece).map((f) => f.type === 'connect-app' ? 'an app to consume it' : f.adds); };
+  assert.deepEqual(offered('bullmq'), ['worker', 'Redis']);
+  assert.deepEqual(offered('pg-boss'), ['worker']);
+  assert.deepEqual(offered('kafka'), ['an app to consume it']);
+  assert.deepEqual(offered('inngest'), ['an app to consume it']);
 
   const doc = turistar();
   const r = proposePiece(doc, { kind: 'queue', tech: 'bullmq', from: 'web' });
-  for (let f = fixesFor(doc, r.piece); f.length; f = fixesFor(doc, r.piece)) assert.ok(applyFix(doc, f[0]!));
+  for (const fix of fixesFor(doc, r.piece)) assert.ok(applyFix(doc, fix));
+  assert.deepEqual(fixesFor(doc, r.piece), []);
   assert.deepEqual(doc.decisions.find((d) => d.id === r.decision)!.subject.pieces, ['bullmq', 'worker', 'redis']);
   const worker = doc.pieces.find((p) => p.id === 'worker')!;
   assert.deepEqual({ kind: worker.kind, tech: worker.tech, app: worker.app, status: worker.status }, { kind: 'app', tech: 'node-worker', app: { role: 'worker', eco: 'ts' }, status: 'proposed' });
@@ -44,7 +40,7 @@ test('the fixes each queue is offered, and BullMQ with its worker and Redis give
   assert.ok(compare(doc, ['bullmq']).with.pieces.bullmq!.unmet.length > 0);
   adopt(doc, r.decision);
   assert.deepEqual(blockers(doc), []);
-  assert.deepEqual(prTitles(doc), ['### PR 1: Add Redis', '### PR 2: Add worker', '### PR 3: Add BullMQ']);
+  assert.deepEqual(prTitles(promptOf(doc)!), ['Add Redis', 'Add worker', 'Add BullMQ']);
 });
 
 test('Kafka is consumed by an existing app, by a proposed connection', () => {
@@ -55,7 +51,7 @@ test('Kafka is consumed by an existing app, by a proposed connection', () => {
   assert.equal(applyFix(doc, fix!, 'web'), 'web-consumes-kafka');
   adopt(doc, r.decision);
   assert.deepEqual(blockers(doc), []);
-  assert.deepEqual(prTitles(doc), ['### PR 1: Add Apache Kafka']);
+  assert.deepEqual(prTitles(promptOf(doc)!), ['Add Apache Kafka']);
 });
 
 test('an application can be proposed, and connected to an existing piece; a proposed connection can be taken out', () => {
@@ -69,14 +65,4 @@ test('an application can be proposed, and connected to an existing piece; a prop
   assert.ok(!doc.connections.some((x) => x.id === c));
   dropConnection(doc, 'web-db-privileged');
   assert.ok(doc.connections.some((x) => x.id === 'web-db-privileged'), 'an existing connection is never dropped this way');
-});
-
-test('a form whose queue lives in Redis keeps its Redis in the document, cache or not', () => {
-  const c = structuredClone(DEFAULT);
-  c.apps.push({ id: 'a3', name: 'worker', kind: 'worker', eco: 'go', framework: 'go-worker' });
-  Object.assign(c, { jobs: 'asynq', serverCache: 'none', rateLimit: 'memory' });
-  const doc = fromLegacyConfig(normalize(c));
-  const redis = doc.pieces.find((p) => p.tech === 'redis')!;
-  assert.deepEqual(redis.provides, ['cache.shared', 'queue.backend']);
-  assert.deepEqual(blockers(doc), []);
 });

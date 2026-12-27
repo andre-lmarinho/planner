@@ -1,9 +1,8 @@
-import { test, expect } from '@playwright/test';
-import { openPage, link, TURISTAR } from './helpers.mjs';
+import { expect, link, openPage, serveGithub, test, TURISTAR } from './helpers.mjs';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && innerWidth <= 390);
+const noSideScroll = (page) => page.evaluate((width) => document.documentElement.scrollWidth <= innerWidth && innerWidth <= width, page.viewportSize().width);
 const transform = (page) => page.locator('#viewport').getAttribute('transform');
 /** Touches through the DevTools protocol: `steps` lists, per moment, the fingers down as [x, y]. */
 async function touch(page, steps) {
@@ -15,7 +14,7 @@ async function touch(page, steps) {
 }
 
 test('a phone at 390 px: the map without sideways scroll, moved and zoomed by touch, details in a sheet', async ({ page }) => {
-  await page.route('https://raw.githubusercontent.com/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: TURISTAR }));
+  await serveGithub(page);
   await openPage(page, { hash: 'gh=andre-lmarinho/turistar' });
   await expect(page.locator('body')).toHaveClass(/present/);
   await expect.poll(() => noSideScroll(page)).toBe(true);
@@ -50,12 +49,11 @@ test('a phone at 390 px: the map without sideways scroll, moved and zoomed by to
 });
 
 test('while the file loads, a phone already lays the page out at its own width', async ({ page }) => {
-  let release; const gate = new Promise((r) => { release = r; });
-  await page.route('https://raw.githubusercontent.com/**', async (r) => { await gate; r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: TURISTAR }); });
+  const gh = await serveGithub(page, undefined, { hold: true });
   await openPage(page, { hash: 'gh=andre-lmarinho/turistar' });
   await expect(page.locator('#ghload')).toBeVisible();
   await expect.poll(() => noSideScroll(page)).toBe(true);
-  release();
+  gh.release();
   await expect(page.locator('#ghload')).toBeHidden();
 });
 
@@ -63,7 +61,7 @@ test('a read-only document link at 360 px has no sideways scroll either', async 
   await page.setViewportSize({ width: 360, height: 740 });
   await openPage(page, { hash: await link('doc', TURISTAR, true) });
   await expect(page.locator('body')).toHaveClass(/present/);
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && innerWidth <= 360)).toBe(true);
+  await expect.poll(() => noSideScroll(page)).toBe(true);
   await page.locator('[data-abouttoggle]').tap();
   await page.locator('[data-aboutpanel="prompt"]').tap();
   await expect(page.locator('#promptPanel')).toBeVisible();

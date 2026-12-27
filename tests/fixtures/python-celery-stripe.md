@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Architecture Planner (configuration 2e3cad56). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (configuration 6357f973). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -19,7 +19,7 @@ Bootstrap the new repository for **acme** according to the architecture decision
 |---|---|---|---|---|---|
 | `web` | Web application | TypeScript | Next.js | `apps/web` | 3000 |
 | `api` | API service | Python | FastAPI | `apps/api` | 8000 |
-| `worker` | Background worker | Python | Worker Python | `apps/worker` | — |
+| `worker` | Background worker | Python | Python worker | `apps/worker` | — |
 
 ### Toolchains
 
@@ -28,15 +28,24 @@ Bootstrap the new repository for **acme** according to the architecture decision
 
 ### Business requirements
 
-- [x] Users can sign up and sign in → addressed by `Clerk`
-- [x] Sign in with Google or GitHub → addressed by `Clerk`
-- [x] Data persists between sessions → addressed by `PostgreSQL`
-- [x] Fast reads under load → addressed by `Server cache`, `Rendering & HTTP caching`
-- [x] Background processing → addressed by `Celery`
-- [x] Billing and subscriptions → addressed by `Stripe`
-- [ ] Public marketing site with SEO → **unresolved**, see Architecture Decisions
-- [x] Know when something breaks in production → addressed by `Observability`
-- [x] Frequent, safe releases → addressed by `GitHub Actions`, `TypeScript tests (Vitest)`, `Python tests (pytest)`
+- [x] **[SHOULD]** Users can sign up and sign in → addressed by Clerk
+  - Acceptance: Sign-up, sign-in and sign-out work, and a protected page redirects anonymous visitors to sign-in.
+- [x] **[SHOULD]** Sign in with Google or GitHub → addressed by Clerk
+  - Acceptance: A user can sign in with a Google or GitHub account and lands signed in.
+- [x] **[SHOULD]** Data persists between sessions → addressed by PostgreSQL
+  - Acceptance: Data saved by a user is the same after a reload and on another device.
+- [x] **[SHOULD]** Fast reads under load → addressed by Redis, CDN / HTTP cache
+  - Acceptance: Repeated reads of the same data are served from a cache, and a write invalidates what it changed.
+- [x] **[SHOULD]** Background processing → addressed by Celery
+  - Acceptance: A slow task runs outside the request, is retried on failure and its result is visible when it ends.
+- [x] **[SHOULD]** Billing and subscriptions → addressed by Stripe
+  - Acceptance: A test payment changes the subscription state through a verified webhook, and replaying the webhook changes nothing.
+- [ ] **[SHOULD]** Public marketing site with SEO → **unresolved**, see Architecture Decisions
+  - Acceptance: Public pages are rendered on the server or at build time and have titles, descriptions and a sitemap.
+- [x] **[SHOULD]** Know when something breaks in production → addressed by Sentry
+  - Acceptance: An unhandled error in production reaches the error tracker with the release and request context.
+- [x] **[SHOULD]** Frequent, safe releases → addressed by GitHub Actions, pytest, Vitest
+  - Acceptance: Every pull request runs lint, type checks and tests before it can be merged.
 
 ### Constraints
 
@@ -55,7 +64,7 @@ Bootstrap the new repository for **acme** according to the architecture decision
 - **Configuration:** —
 - **Web application (web):** Next.js
 - **API service (api):** FastAPI
-- **Background worker (worker):** Worker Python
+- **Background worker (worker):** Python worker
 - **Database:** PostgreSQL via SQLAlchemy
 - **Shared in-memory store:** Redis
 - **Authentication:** Clerk
@@ -180,7 +189,7 @@ Outside the request:
    - Jobs are enqueued after the database transaction commits, never before.
 2. **Queue: Redis** (Celery)
    - Queued jobs survive restarts and deploys.
-3. **Execution: worker** (Worker Python)
+3. **Execution: worker** (Python worker)
    - Each job can run more than once without duplicating effects.
    - Failures retry with exponential backoff and jitter.
    - Jobs that exhaust retries move to a visible, replayable dead-letter state.
@@ -301,6 +310,8 @@ Outside the request:
 - Separate server-only variables from public ones; public variables never include secrets.
 - Every other scope registers its variables in the matching `.env.example` (names only).
 
+**Also in this PR:** Save the file in **Appendix: architecture.json** as `architecture.json` at the repository root, unchanged. In the repository's instructions for agents (`AGENTS.md` at the root; create it if there is none, and point any `CLAUDE.md` or similar file to it), add the rule: every PR that adds, removes or reconnects a piece of the architecture updates `architecture.json` in the same PR.
+
 **Validation:**
 - `pnpm install --frozen-lockfile` succeeds on a clean checkout.
 - `uv sync --frozen` succeeds on a clean checkout.
@@ -330,9 +341,9 @@ Outside the request:
 - Use dev port `8000`.
 - Docs: https://fastapi.tiangolo.com/
 
-#### worker — Worker Python
+#### worker — Python worker
 
-- Create `apps/worker` as a Worker Python process.
+- Create `apps/worker` as a Python worker process.
 - Log a ready message on start and shut down gracefully on SIGTERM; no jobs yet.
 - Expose `dev`, `build`, `lint` and `test` tasks for `worker` through Task / just.
 - Docs: https://docs.python.org/3/
@@ -581,6 +592,7 @@ Outside the request:
 - Do not introduce technologies that are not in Confirmed selections.
 - Implement cross-cutting strategies once, as shared modules; features must use them instead of re-implementing auth checks, caching, errors or logging.
 - Do not invent configuration values, credentials, tokens or URLs. Use `.env.example` with names only.
+- Keep `architecture.json` current: every PR that adds, removes or reconnects a piece updates it in the same PR. It already describes the finished system, so the PRs below change it only if they deviate from it.
 - Respect existing repository conventions when they conflict with defaults.
 - Report blockers and unresolved decisions instead of guessing.
 - Do not claim a PR was created or merged unless you actually performed that action.
@@ -634,11 +646,11 @@ Outside the request:
 - `REDIS_URL`
 - `CLERK_SECRET_KEY`
 - `CLERK_PUBLISHABLE_KEY`
+- `SENTRY_DSN`
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
-- `SENTRY_DSN`
 
 ### Required results
 
@@ -661,3 +673,67 @@ Finish with a report that covers:
 - Validation results for every required check.
 - Required secrets and environment variables.
 - Unresolved decisions, blockers and any deviation from this prompt, with the reason.
+
+## Appendix: architecture.json
+
+PR 1 saves this file at the repository root. It is the architecture as it will be when every PR in this prompt is merged: the pieces built here are `existing`; deferred and rejected pieces stay `proposed`, with their decisions. Architecture Planner opens it to plan later changes.
+
+```json
+{
+  "schemaVersion": 1,
+  "project": { "id": "acme", "name": "acme", "description": "A SaaS platform where teams manage projects and clients.", "mode": "existing" },
+  "strategies": { "authBoundary": "api-guard", "authSession": "managed", "authz": "ownership", "cdn": "swr", "ciMode": "parallel", "env": "typed", "errors": "typed", "invalidation": "tags", "layout": "monorepo", "prs": "grouped", "rateLimit": "redis", "rendering": "hybrid", "repoType": "new", "tenancy": "single" },
+  "pieces": [
+    { "id": "api", "kind": "app", "tech": "fastapi", "status": "existing", "app": { "role": "api", "eco": "python", "path": "apps/api" }, "settings": { "apiLayer": "openapi", "logging": "structured", "orm": "sqlalchemy", "rateLimit": "redis", "serverCache": "redis", "validation": "pydantic" } },
+    { "id": "auth", "kind": "auth", "tech": "clerk", "status": "existing", "provides": ["auth.sessions", "email.auth-messages", "auth.oauth"] },
+    { "id": "cache", "kind": "cache", "tech": "redis", "status": "existing" },
+    { "id": "cdn", "kind": "cache", "tech": "http-cache", "status": "existing" },
+    { "id": "ci", "kind": "ci", "tech": "github-actions", "status": "existing" },
+    { "id": "database", "kind": "database", "tech": "postgres", "status": "existing" },
+    { "id": "e2e", "kind": "tooling", "tech": "playwright", "status": "existing" },
+    { "id": "email", "kind": "email", "tech": "resend", "status": "existing" },
+    { "id": "error-tracking", "kind": "observability", "tech": "sentry", "status": "existing" },
+    { "id": "git-hooks", "kind": "tooling", "tech": "lefthook", "status": "existing" },
+    { "id": "hosting", "kind": "hosting", "tech": "custom", "custom": { "name": "Deployment target" }, "status": "proposed" },
+    { "id": "jobs", "kind": "queue", "tech": "celery", "status": "existing" },
+    { "id": "lint-python", "kind": "tooling", "tech": "ruff", "status": "existing" },
+    { "id": "lint-ts", "kind": "tooling", "tech": "biome", "status": "existing" },
+    { "id": "monorepo", "kind": "tooling", "tech": "task", "status": "existing" },
+    { "id": "payments", "kind": "payments", "tech": "stripe", "status": "existing" },
+    { "id": "pm-python", "kind": "tooling", "tech": "uv", "status": "existing" },
+    { "id": "pm-ts", "kind": "tooling", "tech": "pnpm", "status": "existing" },
+    { "id": "test-python", "kind": "tooling", "tech": "pytest", "status": "existing" },
+    { "id": "test-ts", "kind": "tooling", "tech": "vitest", "status": "existing" },
+    { "id": "typescript", "kind": "tooling", "tech": "typescript", "status": "existing", "settings": { "strict": "strict" } },
+    { "id": "web", "kind": "app", "tech": "nextjs", "status": "existing", "app": { "role": "web", "eco": "ts", "path": "apps/web" }, "settings": { "clientCache": "tanstack-query", "rendering": "hybrid" } },
+    { "id": "worker", "kind": "app", "tech": "py-worker", "status": "existing", "app": { "role": "worker", "eco": "python", "path": "apps/worker" } }
+  ],
+  "connections": [
+    { "id": "api-authenticates-auth", "kind": "authenticates", "status": "existing", "from": "api", "to": "auth", "side": "server" },
+    { "id": "api-calls-email", "kind": "calls", "status": "existing", "from": "api", "to": "email" },
+    { "id": "api-calls-payments", "kind": "calls", "status": "existing", "from": "api", "to": "payments" },
+    { "id": "api-publishes-error-tracking", "kind": "publishes", "status": "existing", "from": "api", "to": "error-tracking" },
+    { "id": "api-publishes-jobs", "kind": "publishes", "status": "existing", "from": "api", "to": "jobs" },
+    { "id": "api-reads-writes-cache", "kind": "reads-writes", "status": "existing", "from": "api", "to": "cache" },
+    { "id": "api-reads-writes-database", "kind": "reads-writes", "status": "existing", "from": "api", "to": "database", "via": "sqlalchemy" },
+    { "id": "cdn-proxies-web", "kind": "proxies", "status": "existing", "from": "cdn", "to": "web" },
+    { "id": "web-calls-api", "kind": "calls", "status": "existing", "from": "web", "to": "api", "via": "openapi" },
+    { "id": "worker-consumes-jobs", "kind": "consumes", "status": "existing", "from": "worker", "to": "jobs" }
+  ],
+  "requirements": [
+    { "id": "auth", "text": "Users can sign up and sign in", "source": "catalog", "catalogId": "auth", "priority": "should", "acceptance": "Sign-up, sign-in and sign-out work, and a protected page redirects anonymous visitors to sign-in." },
+    { "id": "background", "text": "Background processing", "source": "catalog", "catalogId": "background", "priority": "should", "acceptance": "A slow task runs outside the request, is retried on failure and its result is visible when it ends." },
+    { "id": "delivery", "text": "Frequent, safe releases", "source": "catalog", "catalogId": "delivery", "priority": "should", "acceptance": "Every pull request runs lint, type checks and tests before it can be merged." },
+    { "id": "marketing", "text": "Public marketing site with SEO", "source": "catalog", "catalogId": "marketing", "priority": "should", "acceptance": "Public pages are rendered on the server or at build time and have titles, descriptions and a sitemap." },
+    { "id": "observability", "text": "Know when something breaks in production", "source": "catalog", "catalogId": "observability", "priority": "should", "acceptance": "An unhandled error in production reaches the error tracker with the release and request context." },
+    { "id": "payments", "text": "Billing and subscriptions", "source": "catalog", "catalogId": "payments", "priority": "should", "acceptance": "A test payment changes the subscription state through a verified webhook, and replaying the webhook changes nothing." },
+    { "id": "performance", "text": "Fast reads under load", "source": "catalog", "catalogId": "performance", "priority": "should", "acceptance": "Repeated reads of the same data are served from a cache, and a write invalidates what it changed." },
+    { "id": "persist", "text": "Data persists between sessions", "source": "catalog", "catalogId": "persist", "priority": "should", "acceptance": "Data saved by a user is the same after a reload and on another device." },
+    { "id": "social", "text": "Sign in with Google or GitHub", "source": "catalog", "catalogId": "social", "priority": "should", "acceptance": "A user can sign in with a Google or GitHub account and lands signed in." }
+  ],
+  "decisions": [
+    { "id": "choose-hosting", "subject": { "pieces": ["hosting"] }, "question": "Where is it deployed?", "reason": "Hosting is chosen once the first version runs end to end.", "outcome": "defer", "condition": "The first version is ready for real users." }
+  ],
+  "flows": []
+}
+```

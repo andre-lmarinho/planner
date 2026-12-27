@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Architecture Planner (configuration de8151c4). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (configuration f1756065). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -247,6 +247,8 @@ Outside the request:
 - Go apps parse their environment at startup with caarlos0/env and fail fast with a readable message.
 - Separate server-only variables from public ones; public variables never include secrets.
 - Every other scope registers its variables in the matching `.env.example` (names only).
+
+**Also in this PR:** Save the file in **Appendix: architecture.json** as `architecture.json` at the repository root, unchanged. In the repository's instructions for agents (`AGENTS.md` at the root; create it if there is none, and point any `CLAUDE.md` or similar file to it), add the rule: every PR that adds, removes or reconnects a piece of the architecture updates `architecture.json` in the same PR.
 
 **Validation:**
 - `pnpm install --frozen-lockfile` succeeds on a clean checkout.
@@ -504,6 +506,7 @@ Outside the request:
 - Do not introduce technologies that are not in Confirmed selections.
 - Implement cross-cutting strategies once, as shared modules; features must use them instead of re-implementing auth checks, caching, errors or logging.
 - Do not invent configuration values, credentials, tokens or URLs. Use `.env.example` with names only.
+- Keep `architecture.json` current: every PR that adds, removes or reconnects a piece updates it in the same PR. It already describes the finished system, so the PRs below change it only if they deviate from it.
 - Respect existing repository conventions when they conflict with defaults.
 - Report blockers and unresolved decisions instead of guessing.
 - Do not claim a PR was created or merged unless you actually performed that action.
@@ -559,9 +562,9 @@ Outside the request:
 - `REDIS_URL`
 - `CLERK_SECRET_KEY`
 - `CLERK_PUBLISHABLE_KEY`
+- `SENTRY_DSN`
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
-- `SENTRY_DSN`
 
 ### Required results
 
@@ -583,3 +586,51 @@ Finish with a report that covers:
 - Validation results for every required check.
 - Required secrets and environment variables.
 - Unresolved decisions, blockers and any deviation from this prompt, with the reason.
+
+## Appendix: architecture.json
+
+PR 1 saves this file at the repository root. It is the architecture as it will be when every PR in this prompt is merged: the pieces built here are `existing`; deferred and rejected pieces stay `proposed`, with their decisions. Architecture Planner opens it to plan later changes.
+
+```json
+{
+  "schemaVersion": 1,
+  "project": { "id": "acme", "name": "acme", "description": "A SaaS platform where teams manage projects and clients.", "mode": "existing" },
+  "strategies": { "authBoundary": "api-guard", "authSession": "managed", "authz": "ownership", "cdn": "swr", "ciMode": "parallel", "env": "typed", "errors": "typed", "invalidation": "tags", "layout": "monorepo", "prs": "grouped", "rateLimit": "redis", "rendering": "hybrid", "repoType": "new", "tenancy": "single" },
+  "pieces": [
+    { "id": "api", "kind": "app", "tech": "gin", "status": "existing", "app": { "role": "api", "eco": "go", "path": "apps/api" }, "settings": { "apiLayer": "openapi", "logging": "structured", "orm": "sqlc", "rateLimit": "redis", "serverCache": "redis", "validation": "go-validator" } },
+    { "id": "auth", "kind": "auth", "tech": "clerk", "status": "existing", "provides": ["auth.sessions", "email.auth-messages", "auth.oauth"] },
+    { "id": "cache", "kind": "cache", "tech": "redis", "status": "existing" },
+    { "id": "cdn", "kind": "cache", "tech": "http-cache", "status": "existing" },
+    { "id": "ci", "kind": "ci", "tech": "github-actions", "status": "existing" },
+    { "id": "database", "kind": "database", "tech": "postgres", "status": "existing" },
+    { "id": "e2e", "kind": "tooling", "tech": "playwright", "status": "existing" },
+    { "id": "email", "kind": "email", "tech": "resend", "status": "existing" },
+    { "id": "error-tracking", "kind": "observability", "tech": "sentry", "status": "existing" },
+    { "id": "git-hooks", "kind": "tooling", "tech": "lefthook", "status": "existing" },
+    { "id": "hosting", "kind": "hosting", "tech": "custom", "custom": { "name": "Deployment target" }, "status": "proposed" },
+    { "id": "lint-go", "kind": "tooling", "tech": "golangci-lint", "status": "existing" },
+    { "id": "lint-ts", "kind": "tooling", "tech": "biome", "status": "existing" },
+    { "id": "monorepo", "kind": "tooling", "tech": "task", "status": "existing" },
+    { "id": "pm-go", "kind": "tooling", "tech": "go-modules", "status": "existing" },
+    { "id": "pm-ts", "kind": "tooling", "tech": "pnpm", "status": "existing" },
+    { "id": "test-go", "kind": "tooling", "tech": "go-test", "status": "existing" },
+    { "id": "test-ts", "kind": "tooling", "tech": "vitest", "status": "existing" },
+    { "id": "typescript", "kind": "tooling", "tech": "typescript", "status": "existing", "settings": { "strict": "strict" } },
+    { "id": "web", "kind": "app", "tech": "nextjs", "status": "existing", "app": { "role": "web", "eco": "ts", "path": "apps/web" }, "settings": { "clientCache": "tanstack-query", "rendering": "hybrid" } }
+  ],
+  "connections": [
+    { "id": "api-authenticates-auth", "kind": "authenticates", "status": "existing", "from": "api", "to": "auth", "side": "server" },
+    { "id": "api-calls-email", "kind": "calls", "status": "existing", "from": "api", "to": "email" },
+    { "id": "api-publishes-error-tracking", "kind": "publishes", "status": "existing", "from": "api", "to": "error-tracking" },
+    { "id": "api-reads-writes-cache", "kind": "reads-writes", "status": "existing", "from": "api", "to": "cache" },
+    { "id": "api-reads-writes-database", "kind": "reads-writes", "status": "existing", "from": "api", "to": "database", "via": "sqlc" },
+    { "id": "cdn-proxies-web", "kind": "proxies", "status": "existing", "from": "cdn", "to": "web" },
+    { "id": "web-calls-api", "kind": "calls", "status": "existing", "from": "web", "to": "api", "via": "openapi" }
+  ],
+  "requirements": [],
+  "decisions": [
+    { "id": "choose-hosting", "subject": { "pieces": ["hosting"] }, "question": "Where is it deployed?", "reason": "Hosting is chosen once the first version runs end to end.", "outcome": "defer", "condition": "The first version is ready for real users." }
+  ],
+  "flows": []
+}
+```

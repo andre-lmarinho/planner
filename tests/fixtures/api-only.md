@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Architecture Planner (configuration 769cc1e4). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (configuration ce84f1a9). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -25,13 +25,20 @@ Bootstrap the new repository for **acme** according to the architecture decision
 
 ### Business requirements
 
-- [x] Users can sign up and sign in → addressed by `Clerk`
-- [x] Sign in with Google or GitHub → addressed by `Clerk`
-- [x] Data persists between sessions → addressed by `PostgreSQL`
-- [x] Fast reads under load → addressed by `Server cache`
-- [ ] Public marketing site with SEO → **unresolved**, see Architecture Decisions
-- [x] Know when something breaks in production → addressed by `Observability`
-- [x] Frequent, safe releases → addressed by `GitHub Actions`, `Go tests (go test)`
+- [x] **[SHOULD]** Users can sign up and sign in → addressed by Clerk
+  - Acceptance: Sign-up, sign-in and sign-out work, and a protected page redirects anonymous visitors to sign-in.
+- [x] **[SHOULD]** Sign in with Google or GitHub → addressed by Clerk
+  - Acceptance: A user can sign in with a Google or GitHub account and lands signed in.
+- [x] **[SHOULD]** Data persists between sessions → addressed by PostgreSQL
+  - Acceptance: Data saved by a user is the same after a reload and on another device.
+- [x] **[SHOULD]** Fast reads under load → addressed by Redis
+  - Acceptance: Repeated reads of the same data are served from a cache, and a write invalidates what it changed.
+- [ ] **[SHOULD]** Public marketing site with SEO → **unresolved**, see Architecture Decisions
+  - Acceptance: Public pages are rendered on the server or at build time and have titles, descriptions and a sitemap.
+- [x] **[SHOULD]** Know when something breaks in production → addressed by Sentry
+  - Acceptance: An unhandled error in production reaches the error tracker with the release and request context.
+- [x] **[SHOULD]** Frequent, safe releases → addressed by GitHub Actions, go test
+  - Acceptance: Every pull request runs lint, type checks and tests before it can be merged.
 
 ### Constraints
 
@@ -204,6 +211,8 @@ Outside the request:
 - Go apps parse their environment at startup with caarlos0/env and fail fast with a readable message.
 - Separate server-only variables from public ones; public variables never include secrets.
 - Every other scope registers its variables in the matching `.env.example` (names only).
+
+**Also in this PR:** Save the file in **Appendix: architecture.json** as `architecture.json` at the repository root, unchanged. In the repository's instructions for agents (`AGENTS.md` at the root; create it if there is none, and point any `CLAUDE.md` or similar file to it), add the rule: every PR that adds, removes or reconnects a piece of the architecture updates `architecture.json` in the same PR.
 
 **Validation:**
 - `go mod download` succeeds on a clean checkout.
@@ -397,6 +406,7 @@ Outside the request:
 - Do not introduce technologies that are not in Confirmed selections.
 - Implement cross-cutting strategies once, as shared modules; features must use them instead of re-implementing auth checks, caching, errors or logging.
 - Do not invent configuration values, credentials, tokens or URLs. Use `.env.example` with names only.
+- Keep `architecture.json` current: every PR that adds, removes or reconnects a piece updates it in the same PR. It already describes the finished system, so the PRs below change it only if they deviate from it.
 - Respect existing repository conventions when they conflict with defaults.
 - Report blockers and unresolved decisions instead of guessing.
 - Do not claim a PR was created or merged unless you actually performed that action.
@@ -436,9 +446,9 @@ Outside the request:
 - `REDIS_URL`
 - `CLERK_SECRET_KEY`
 - `CLERK_PUBLISHABLE_KEY`
+- `SENTRY_DSN`
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
-- `SENTRY_DSN`
 
 ### Required results
 
@@ -459,3 +469,49 @@ Finish with a report that covers:
 - Validation results for every required check.
 - Required secrets and environment variables.
 - Unresolved decisions, blockers and any deviation from this prompt, with the reason.
+
+## Appendix: architecture.json
+
+PR 1 saves this file at the repository root. It is the architecture as it will be when every PR in this prompt is merged: the pieces built here are `existing`; deferred and rejected pieces stay `proposed`, with their decisions. Architecture Planner opens it to plan later changes.
+
+```json
+{
+  "schemaVersion": 1,
+  "project": { "id": "acme", "name": "acme", "description": "A SaaS platform where teams manage projects and clients.", "mode": "existing" },
+  "strategies": { "authBoundary": "api-guard", "authSession": "managed", "authz": "ownership", "ciMode": "parallel", "env": "typed", "errors": "typed", "invalidation": "tags", "layout": "single", "prs": "grouped", "rateLimit": "redis", "repoType": "new", "tenancy": "single" },
+  "pieces": [
+    { "id": "api", "kind": "app", "tech": "gin", "status": "existing", "app": { "role": "api", "eco": "go", "path": "." }, "settings": { "logging": "structured", "orm": "sqlc", "rateLimit": "redis", "serverCache": "redis", "validation": "go-validator" } },
+    { "id": "auth", "kind": "auth", "tech": "clerk", "status": "existing", "provides": ["auth.sessions", "email.auth-messages", "auth.oauth"] },
+    { "id": "cache", "kind": "cache", "tech": "redis", "status": "existing" },
+    { "id": "ci", "kind": "ci", "tech": "github-actions", "status": "existing" },
+    { "id": "database", "kind": "database", "tech": "postgres", "status": "existing" },
+    { "id": "email", "kind": "email", "tech": "resend", "status": "existing" },
+    { "id": "error-tracking", "kind": "observability", "tech": "sentry", "status": "existing" },
+    { "id": "git-hooks", "kind": "tooling", "tech": "lefthook", "status": "existing" },
+    { "id": "hosting", "kind": "hosting", "tech": "custom", "custom": { "name": "Deployment target" }, "status": "proposed" },
+    { "id": "lint-go", "kind": "tooling", "tech": "golangci-lint", "status": "existing" },
+    { "id": "pm-go", "kind": "tooling", "tech": "go-modules", "status": "existing" },
+    { "id": "test-go", "kind": "tooling", "tech": "go-test", "status": "existing" }
+  ],
+  "connections": [
+    { "id": "api-authenticates-auth", "kind": "authenticates", "status": "existing", "from": "api", "to": "auth", "side": "server" },
+    { "id": "api-calls-email", "kind": "calls", "status": "existing", "from": "api", "to": "email" },
+    { "id": "api-publishes-error-tracking", "kind": "publishes", "status": "existing", "from": "api", "to": "error-tracking" },
+    { "id": "api-reads-writes-cache", "kind": "reads-writes", "status": "existing", "from": "api", "to": "cache" },
+    { "id": "api-reads-writes-database", "kind": "reads-writes", "status": "existing", "from": "api", "to": "database", "via": "sqlc" }
+  ],
+  "requirements": [
+    { "id": "auth", "text": "Users can sign up and sign in", "source": "catalog", "catalogId": "auth", "priority": "should", "acceptance": "Sign-up, sign-in and sign-out work, and a protected page redirects anonymous visitors to sign-in." },
+    { "id": "delivery", "text": "Frequent, safe releases", "source": "catalog", "catalogId": "delivery", "priority": "should", "acceptance": "Every pull request runs lint, type checks and tests before it can be merged." },
+    { "id": "marketing", "text": "Public marketing site with SEO", "source": "catalog", "catalogId": "marketing", "priority": "should", "acceptance": "Public pages are rendered on the server or at build time and have titles, descriptions and a sitemap." },
+    { "id": "observability", "text": "Know when something breaks in production", "source": "catalog", "catalogId": "observability", "priority": "should", "acceptance": "An unhandled error in production reaches the error tracker with the release and request context." },
+    { "id": "performance", "text": "Fast reads under load", "source": "catalog", "catalogId": "performance", "priority": "should", "acceptance": "Repeated reads of the same data are served from a cache, and a write invalidates what it changed." },
+    { "id": "persist", "text": "Data persists between sessions", "source": "catalog", "catalogId": "persist", "priority": "should", "acceptance": "Data saved by a user is the same after a reload and on another device." },
+    { "id": "social", "text": "Sign in with Google or GitHub", "source": "catalog", "catalogId": "social", "priority": "should", "acceptance": "A user can sign in with a Google or GitHub account and lands signed in." }
+  ],
+  "decisions": [
+    { "id": "choose-hosting", "subject": { "pieces": ["hosting"] }, "question": "Where is it deployed?", "reason": "Hosting is chosen once the first version runs end to end.", "outcome": "defer", "condition": "The first version is ready for real users." }
+  ],
+  "flows": []
+}
+```

@@ -1,6 +1,6 @@
 # Architecture change — Turistar
 
-> This is the single implementation prompt produced by Architecture Planner (architecture 734cf8ee). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (architecture d20c9d5d). Every PR described below is part of this one prompt.
 
 ## Objective
 

@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Architecture Planner (configuration 635ed235). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (configuration 9882e4e2). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -27,13 +27,20 @@ Bootstrap the existing repository for **acme** according to the architecture dec
 
 ### Business requirements
 
-- [x] Users can sign up and sign in → addressed by `Clerk`
-- [x] Sign in with Google or GitHub → addressed by `Clerk`
-- [x] Data persists between sessions → addressed by `PostgreSQL`
-- [x] Fast reads under load → addressed by `Server cache`, `Rendering & HTTP caching`
-- [ ] Public marketing site with SEO → **unresolved**, see Architecture Decisions
-- [x] Know when something breaks in production → addressed by `Observability`
-- [x] Frequent, safe releases → addressed by `GitHub Actions`, `TypeScript tests (Vitest)`, `Go tests (go test)`
+- [x] **[SHOULD]** Users can sign up and sign in → addressed by Clerk
+  - Acceptance: Sign-up, sign-in and sign-out work, and a protected page redirects anonymous visitors to sign-in.
+- [x] **[SHOULD]** Sign in with Google or GitHub → addressed by Clerk
+  - Acceptance: A user can sign in with a Google or GitHub account and lands signed in.
+- [x] **[SHOULD]** Data persists between sessions → addressed by PostgreSQL
+  - Acceptance: Data saved by a user is the same after a reload and on another device.
+- [x] **[SHOULD]** Fast reads under load → addressed by Redis, CDN / HTTP cache
+  - Acceptance: Repeated reads of the same data are served from a cache, and a write invalidates what it changed.
+- [ ] **[SHOULD]** Public marketing site with SEO → **unresolved**, see Architecture Decisions
+  - Acceptance: Public pages are rendered on the server or at build time and have titles, descriptions and a sitemap.
+- [x] **[SHOULD]** Know when something breaks in production → addressed by Sentry
+  - Acceptance: An unhandled error in production reaches the error tracker with the release and request context.
+- [x] **[SHOULD]** Frequent, safe releases → addressed by GitHub Actions, go test, Vitest
+  - Acceptance: Every pull request runs lint, type checks and tests before it can be merged.
 
 ### Constraints
 
@@ -573,9 +580,9 @@ Outside the request:
 - `REDIS_URL`
 - `CLERK_SECRET_KEY`
 - `CLERK_PUBLISHABLE_KEY`
+- `SENTRY_DSN`
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
-- `SENTRY_DSN`
 
 ### Required results
 

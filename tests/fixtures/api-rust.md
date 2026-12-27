@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Architecture Planner (configuration cc95fd06). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (configuration 6ec77b79). Every PR described below is part of this one prompt.
 
 ## Objective
 
@@ -27,21 +27,36 @@ Bootstrap the new repository for **acme** according to the architecture decision
 
 ### Business requirements
 
-- [x] Users can sign up and sign in → addressed by `axum-login`
-- [x] Sign in with Google or GitHub → addressed by `axum-login`
-- [ ] Roles and permissions → **unresolved**, see Architecture Decisions
-- [ ] Teams and organizations (multi-tenant) → **unresolved**, see Architecture Decisions
-- [x] Data persists between sessions → addressed by `PostgreSQL`
-- [x] Fast reads under load → addressed by `Server cache`, `Rendering & HTTP caching`
-- [ ] Users upload files → **unresolved**, see Architecture Decisions
-- [ ] Background processing → **unresolved**, see Architecture Decisions
-- [x] Transactional email → addressed by `Resend`
-- [ ] Billing and subscriptions → **unresolved**, see Architecture Decisions
-- [ ] Public marketing site with SEO → **unresolved**, see Architecture Decisions
-- [x] Partners consume an API → addressed by `api`
-- [ ] Mobile app → **unresolved**, see Architecture Decisions
-- [x] Know when something breaks in production → addressed by `Observability`
-- [x] Frequent, safe releases → addressed by `GitHub Actions`, `TypeScript tests (Vitest)`, `Rust tests (cargo test)`
+- [x] **[SHOULD]** Users can sign up and sign in → addressed by axum-login
+  - Acceptance: Sign-up, sign-in and sign-out work, and a protected page redirects anonymous visitors to sign-in.
+- [x] **[SHOULD]** Sign in with Google or GitHub → addressed by axum-login
+  - Acceptance: A user can sign in with a Google or GitHub account and lands signed in.
+- [ ] **[SHOULD]** Roles and permissions → **unresolved**, see Architecture Decisions
+  - Acceptance: An action outside a user's role is refused on the server, not only hidden in the interface.
+- [ ] **[SHOULD]** Teams and organizations (multi-tenant) → **unresolved**, see Architecture Decisions
+  - Acceptance: A member of one organization cannot read or change another organization's data through any endpoint.
+- [x] **[SHOULD]** Data persists between sessions → addressed by PostgreSQL
+  - Acceptance: Data saved by a user is the same after a reload and on another device.
+- [x] **[SHOULD]** Fast reads under load → addressed by Redis, CDN / HTTP cache
+  - Acceptance: Repeated reads of the same data are served from a cache, and a write invalidates what it changed.
+- [ ] **[SHOULD]** Users upload files → **unresolved**, see Architecture Decisions
+  - Acceptance: A user uploads a file and downloads the same file later; the server never streams it through its own memory.
+- [ ] **[SHOULD]** Background processing → **unresolved**, see Architecture Decisions
+  - Acceptance: A slow task runs outside the request, is retried on failure and its result is visible when it ends.
+- [x] **[SHOULD]** Transactional email → addressed by Resend
+  - Acceptance: A transactional email is sent from a real provider in production and captured locally in development.
+- [ ] **[SHOULD]** Billing and subscriptions → **unresolved**, see Architecture Decisions
+  - Acceptance: A test payment changes the subscription state through a verified webhook, and replaying the webhook changes nothing.
+- [ ] **[SHOULD]** Public marketing site with SEO → **unresolved**, see Architecture Decisions
+  - Acceptance: Public pages are rendered on the server or at build time and have titles, descriptions and a sitemap.
+- [x] **[SHOULD]** Partners consume an API → addressed by Axum
+  - Acceptance: The API has a published contract and rejects calls without valid credentials.
+- [ ] **[SHOULD]** Mobile app → **unresolved**, see Architecture Decisions
+  - Acceptance: The mobile app builds for iOS and Android and signs in against the same backend.
+- [x] **[SHOULD]** Know when something breaks in production → addressed by Sentry
+  - Acceptance: An unhandled error in production reaches the error tracker with the release and request context.
+- [x] **[SHOULD]** Frequent, safe releases → addressed by GitHub Actions, cargo test, Vitest
+  - Acceptance: Every pull request runs lint, type checks and tests before it can be merged.
 
 ### Constraints
 
@@ -273,6 +288,8 @@ Outside the request:
 - Rust apps parse their environment at startup with envy + serde and fail fast with a readable message.
 - Separate server-only variables from public ones; public variables never include secrets.
 - Every other scope registers its variables in the matching `.env.example` (names only).
+
+**Also in this PR:** Save the file in **Appendix: architecture.json** as `architecture.json` at the repository root, unchanged. In the repository's instructions for agents (`AGENTS.md` at the root; create it if there is none, and point any `CLAUDE.md` or similar file to it), add the rule: every PR that adds, removes or reconnects a piece of the architecture updates `architecture.json` in the same PR.
 
 **Validation:**
 - `pnpm install --frozen-lockfile` succeeds on a clean checkout.
@@ -531,6 +548,7 @@ Outside the request:
 - Do not introduce technologies that are not in Confirmed selections.
 - Implement cross-cutting strategies once, as shared modules; features must use them instead of re-implementing auth checks, caching, errors or logging.
 - Do not invent configuration values, credentials, tokens or URLs. Use `.env.example` with names only.
+- Keep `architecture.json` current: every PR that adds, removes or reconnects a piece updates it in the same PR. It already describes the finished system, so the PRs below change it only if they deviate from it.
 - Respect existing repository conventions when they conflict with defaults.
 - Report blockers and unresolved decisions instead of guessing.
 - Do not claim a PR was created or merged unless you actually performed that action.
@@ -584,9 +602,9 @@ Outside the request:
 - `GOOGLE_CLIENT_SECRET`
 - `GITHUB_CLIENT_ID`
 - `GITHUB_CLIENT_SECRET`
+- `SENTRY_DSN`
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
-- `SENTRY_DSN`
 
 ### Required results
 
@@ -608,3 +626,67 @@ Finish with a report that covers:
 - Validation results for every required check.
 - Required secrets and environment variables.
 - Unresolved decisions, blockers and any deviation from this prompt, with the reason.
+
+## Appendix: architecture.json
+
+PR 1 saves this file at the repository root. It is the architecture as it will be when every PR in this prompt is merged: the pieces built here are `existing`; deferred and rejected pieces stay `proposed`, with their decisions. Architecture Planner opens it to plan later changes.
+
+```json
+{
+  "schemaVersion": 1,
+  "project": { "id": "acme", "name": "acme", "description": "A SaaS platform where teams manage projects and clients.", "mode": "existing" },
+  "strategies": { "authBoundary": "api-guard", "authSession": "db-session", "authz": "ownership", "cdn": "swr", "ciMode": "parallel", "env": "typed", "errors": "typed", "invalidation": "tags", "layout": "monorepo", "prs": "grouped", "rateLimit": "redis", "rendering": "hybrid", "repoType": "new", "tenancy": "single" },
+  "pieces": [
+    { "id": "api", "kind": "app", "tech": "axum", "status": "existing", "app": { "role": "api", "eco": "rust", "path": "apps/api" }, "settings": { "apiLayer": "openapi", "logging": "structured", "orm": "sqlx", "rateLimit": "redis", "serverCache": "redis", "validation": "validator-rs" } },
+    { "id": "auth", "kind": "auth", "tech": "axum-login", "status": "existing", "provides": ["auth.sessions", "auth.oauth"] },
+    { "id": "cache", "kind": "cache", "tech": "redis", "status": "existing" },
+    { "id": "cdn", "kind": "cache", "tech": "http-cache", "status": "existing" },
+    { "id": "ci", "kind": "ci", "tech": "github-actions", "status": "existing" },
+    { "id": "database", "kind": "database", "tech": "postgres", "status": "existing" },
+    { "id": "e2e", "kind": "tooling", "tech": "playwright", "status": "existing" },
+    { "id": "email", "kind": "email", "tech": "resend", "status": "existing" },
+    { "id": "error-tracking", "kind": "observability", "tech": "sentry", "status": "existing" },
+    { "id": "git-hooks", "kind": "tooling", "tech": "lefthook", "status": "existing" },
+    { "id": "hosting", "kind": "hosting", "tech": "custom", "custom": { "name": "Deployment target" }, "status": "proposed" },
+    { "id": "lint-rust", "kind": "tooling", "tech": "clippy", "status": "existing" },
+    { "id": "lint-ts", "kind": "tooling", "tech": "biome", "status": "existing" },
+    { "id": "monorepo", "kind": "tooling", "tech": "task", "status": "existing" },
+    { "id": "pm-rust", "kind": "tooling", "tech": "cargo", "status": "existing" },
+    { "id": "pm-ts", "kind": "tooling", "tech": "pnpm", "status": "existing" },
+    { "id": "test-rust", "kind": "tooling", "tech": "cargo-test", "status": "existing" },
+    { "id": "test-ts", "kind": "tooling", "tech": "vitest", "status": "existing" },
+    { "id": "typescript", "kind": "tooling", "tech": "typescript", "status": "existing", "settings": { "strict": "strict" } },
+    { "id": "web", "kind": "app", "tech": "nextjs", "status": "existing", "app": { "role": "web", "eco": "ts", "path": "apps/web" }, "settings": { "clientCache": "tanstack-query", "rendering": "hybrid" } }
+  ],
+  "connections": [
+    { "id": "api-authenticates-auth", "kind": "authenticates", "status": "existing", "from": "api", "to": "auth", "side": "server" },
+    { "id": "api-calls-email", "kind": "calls", "status": "existing", "from": "api", "to": "email" },
+    { "id": "api-publishes-error-tracking", "kind": "publishes", "status": "existing", "from": "api", "to": "error-tracking" },
+    { "id": "api-reads-writes-cache", "kind": "reads-writes", "status": "existing", "from": "api", "to": "cache" },
+    { "id": "api-reads-writes-database", "kind": "reads-writes", "status": "existing", "from": "api", "to": "database", "via": "sqlx" },
+    { "id": "cdn-proxies-web", "kind": "proxies", "status": "existing", "from": "cdn", "to": "web" },
+    { "id": "web-calls-api", "kind": "calls", "status": "existing", "from": "web", "to": "api", "via": "openapi" }
+  ],
+  "requirements": [
+    { "id": "auth", "text": "Users can sign up and sign in", "source": "catalog", "catalogId": "auth", "priority": "should", "acceptance": "Sign-up, sign-in and sign-out work, and a protected page redirects anonymous visitors to sign-in." },
+    { "id": "background", "text": "Background processing", "source": "catalog", "catalogId": "background", "priority": "should", "acceptance": "A slow task runs outside the request, is retried on failure and its result is visible when it ends." },
+    { "id": "delivery", "text": "Frequent, safe releases", "source": "catalog", "catalogId": "delivery", "priority": "should", "acceptance": "Every pull request runs lint, type checks and tests before it can be merged." },
+    { "id": "email", "text": "Transactional email", "source": "catalog", "catalogId": "email", "priority": "should", "acceptance": "A transactional email is sent from a real provider in production and captured locally in development." },
+    { "id": "marketing", "text": "Public marketing site with SEO", "source": "catalog", "catalogId": "marketing", "priority": "should", "acceptance": "Public pages are rendered on the server or at build time and have titles, descriptions and a sitemap." },
+    { "id": "mobile", "text": "Mobile app", "source": "catalog", "catalogId": "mobile", "priority": "should", "acceptance": "The mobile app builds for iOS and Android and signs in against the same backend." },
+    { "id": "observability", "text": "Know when something breaks in production", "source": "catalog", "catalogId": "observability", "priority": "should", "acceptance": "An unhandled error in production reaches the error tracker with the release and request context." },
+    { "id": "partners", "text": "Partners consume an API", "source": "catalog", "catalogId": "partners", "priority": "should", "acceptance": "The API has a published contract and rejects calls without valid credentials." },
+    { "id": "payments", "text": "Billing and subscriptions", "source": "catalog", "catalogId": "payments", "priority": "should", "acceptance": "A test payment changes the subscription state through a verified webhook, and replaying the webhook changes nothing." },
+    { "id": "performance", "text": "Fast reads under load", "source": "catalog", "catalogId": "performance", "priority": "should", "acceptance": "Repeated reads of the same data are served from a cache, and a write invalidates what it changed." },
+    { "id": "persist", "text": "Data persists between sessions", "source": "catalog", "catalogId": "persist", "priority": "should", "acceptance": "Data saved by a user is the same after a reload and on another device." },
+    { "id": "roles", "text": "Roles and permissions", "source": "catalog", "catalogId": "roles", "priority": "should", "acceptance": "An action outside a user's role is refused on the server, not only hidden in the interface." },
+    { "id": "social", "text": "Sign in with Google or GitHub", "source": "catalog", "catalogId": "social", "priority": "should", "acceptance": "A user can sign in with a Google or GitHub account and lands signed in." },
+    { "id": "teams", "text": "Teams and organizations (multi-tenant)", "source": "catalog", "catalogId": "teams", "priority": "should", "acceptance": "A member of one organization cannot read or change another organization's data through any endpoint." },
+    { "id": "uploads", "text": "Users upload files", "source": "catalog", "catalogId": "uploads", "priority": "should", "acceptance": "A user uploads a file and downloads the same file later; the server never streams it through its own memory." }
+  ],
+  "decisions": [
+    { "id": "choose-hosting", "subject": { "pieces": ["hosting"] }, "question": "Where is it deployed?", "reason": "Hosting is chosen once the first version runs end to end.", "outcome": "defer", "condition": "The first version is ready for real users." }
+  ],
+  "flows": []
+}
+```

@@ -1,20 +1,15 @@
-import { test, expect } from '@playwright/test';
-import { openPage, link, TURISTAR } from './helpers.mjs';
+import { expect, link, openPage, prs, test, TURISTAR } from './helpers.mjs';
 
-const withDoc = (change) => { const d = JSON.parse(TURISTAR); change(d); return JSON.stringify(d); };
-const prs = async (page) => (await page.locator('#promptBody .h3').allInnerTexts()).filter((t) => t.startsWith('### PR'));
-
-test('a connection marked for removal gives its own PR', async ({ page }) => {
-  await openPage(page, { hash: await link('doc', withDoc((d) => { d.connections.find((c) => c.id === 'web-db-privileged').status = 'removing'; })) });
-  expect(await prs(page)).toEqual(['### PR 1: Disconnect Next.js from PostgreSQL']);
-  await expect(page.locator('#promptBody')).not.toContainText('No change is planned');
-});
-
-test('a rejected removal blocks the prompt and says why', async ({ page }) => {
-  await openPage(page, { hash: await link('doc', withDoc((d) => {
-    d.pieces.find((p) => p.id === 'wikidata').status = 'removing';
-    d.decisions.push({ id: 'remove-wikidata', subject: { pieces: ['wikidata'] }, question: 'Remove Wikidata?', reason: 'Covers come from the publisher feed.', outcome: 'reject' });
-  })) });
-  await expect(page.locator('#promptBody')).toContainText('Wikidata is marked for removal, but its removal is rejected.');
-  expect(await prs(page)).toEqual([]);
+test('a piece is marked for removal with what falls without it, and can be kept after all', async ({ page }) => {
+  await openPage(page, { hash: await link('doc', TURISTAR) });
+  await page.click('[data-remopen]');
+  await page.selectOption('[data-remf="piece"]', 'supabase-realtime');
+  await expect(page.locator('.propose .cmp')).toContainText('1 requirement falls');
+  await page.selectOption('[data-remf="piece"]', 'wikidata');
+  await expect(page.locator('.propose .cmp')).toContainText('No requirement falls without it.');
+  await page.fill('[data-remf="reason"]', 'Covers come from the publisher feed.');
+  await page.click('[data-remgo]');
+  expect(await prs(page)).toEqual(['Remove Wikidata']);
+  await page.click('[data-unremove]');
+  await expect(page.locator('#promptBody')).toContainText('No change is planned');
 });

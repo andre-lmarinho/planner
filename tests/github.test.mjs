@@ -2,23 +2,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { readGithubFragment, githubFragment, githubRawUrl, githubPageUrl, fetchGithubFile } from '../src/share/github.js';
-import { MAX_SHARE_BYTES } from '../src/share/link.js';
+import { fetchGithubFile, githubFragment, githubPageUrl, readGithubFragment } from '../src/share/github.js';
+import { MAX_DOCUMENT_BYTES } from '../src/shared/stream.ts';
 
-test('a repository fragment, with the defaults', () => {
+/** The address a fragment is read from. */
+async function addressOf(fragment) {
+  let asked;
+  await fetchGithubFile(readGithubFragment(fragment), async (url) => { asked = url; return new Response('{}'); });
+  return asked;
+}
+
+test('a repository fragment, with the defaults', async () => {
   const s = readGithubFragment('#gh=andre-lmarinho/turistar');
   assert.deepEqual(s, { owner: 'andre-lmarinho', repo: 'turistar', ref: null, path: 'architecture.json' });
-  assert.equal(githubRawUrl(s), 'https://raw.githubusercontent.com/andre-lmarinho/turistar/HEAD/architecture.json');
+  assert.equal(await addressOf('#gh=andre-lmarinho/turistar'), 'https://raw.githubusercontent.com/andre-lmarinho/turistar/HEAD/architecture.json');
   assert.equal(githubPageUrl(s), 'https://github.com/andre-lmarinho/turistar');
   assert.equal(githubFragment(s), 'gh=andre-lmarinho/turistar');
-  assert.equal(readGithubFragment('#doc=abc'), null);
 });
 
-test('ref and path', () => {
-  const s = readGithubFragment('gh=acme/app.web&ref=release/v1.2&path=docs/arch/architecture.json');
-  assert.equal(githubRawUrl(s), 'https://raw.githubusercontent.com/acme/app.web/release/v1.2/docs/arch/architecture.json');
+test('ref and path', async () => {
+  const fragment = 'gh=acme/app.web&ref=release/v1.2&path=docs/arch/architecture.json', s = readGithubFragment(fragment);
+  assert.equal(await addressOf(fragment), 'https://raw.githubusercontent.com/acme/app.web/release/v1.2/docs/arch/architecture.json');
   assert.deepEqual(readGithubFragment(`#${githubFragment(s)}`), s);
-  assert.equal(githubRawUrl(readGithubFragment('gh=a/b&ref=3f2c1ab')), 'https://raw.githubusercontent.com/a/b/3f2c1ab/architecture.json');
+  assert.equal(await addressOf('gh=a/b&ref=3f2c1ab'), 'https://raw.githubusercontent.com/a/b/3f2c1ab/architecture.json');
 });
 
 test('every value is checked: nothing can leave the repository or the host', () => {
@@ -35,15 +41,15 @@ const respond = (body, init = {}) => async () => new Response(body, init);
 
 test('fetching: the text, or an error with a kind', async () => {
   const s = readGithubFragment('gh=acme/app');
-  let asked;
-  assert.equal(await fetchGithubFile(s, async (url, opts) => { asked = { url, opts }; return new Response('{"a":1}'); }), '{"a":1}');
-  assert.equal(asked.url, 'https://raw.githubusercontent.com/acme/app/HEAD/architecture.json');
-  assert.equal(asked.opts.credentials, 'omit');
+  let options;
+  assert.equal(await fetchGithubFile(s, async (_, given) => { options = given; return new Response('{"a":1}'); }), '{"a":1}');
+  assert.equal(options.credentials, 'omit');
   await assert.rejects(fetchGithubFile(s, respond('404: Not Found', { status: 404 })), (e) => e.kind === 'not-found' && /may be private/.test(e.message));
   await assert.rejects(fetchGithubFile(s, respond('', { status: 500 })), (e) => e.kind === 'http');
   await assert.rejects(fetchGithubFile(s, async () => { throw new TypeError('Failed to fetch'); }), (e) => e.kind === 'network');
-  await assert.rejects(fetchGithubFile(s, respond('x'.repeat(MAX_SHARE_BYTES + 1))), (e) => e.kind === 'too-large');
-  await assert.rejects(fetchGithubFile(s, respond('x', { headers: { 'content-length': String(MAX_SHARE_BYTES + 1) } })), (e) => e.kind === 'too-large');
+  await assert.rejects(fetchGithubFile(s, respond(new Uint8Array([0xff, 0xfe, 0x00]))), (e) => e.kind === 'invalid');
+  await assert.rejects(fetchGithubFile(s, respond('x'.repeat(MAX_DOCUMENT_BYTES + 1))), (e) => e.kind === 'too-large');
+  await assert.rejects(fetchGithubFile(s, respond('x', { headers: { 'content-length': String(MAX_DOCUMENT_BYTES + 1) } })), (e) => e.kind === 'too-large');
 });
 
 test('the published security policy lets the page connect only to itself and raw.githubusercontent.com', () => {

@@ -1,18 +1,6 @@
-/* =========================================================================
-   model/types — the architecture document (docs/model-proposal.md)
-   Everything else (requirements met, issues, plan, prompt) is derived from it.
-   ========================================================================= */
+import type { AppRole, Capability, Condition, ConnectionKind, Eco, Outcome, PieceKind, Priority, Side, Status } from '../catalog/vocabulary.ts';
 
-export type Eco = 'ts' | 'python' | 'go' | 'rust' | 'php' | 'jvm' | 'dotnet' | 'ruby' | 'dart' | 'other';
-export type Status = 'existing' | 'proposed' | 'removing';
-export type Capability = string;
-
-export type PieceKind =
-  | 'app' | 'platform' | 'database' | 'analytics-db' | 'cache' | 'queue' | 'realtime'
-  | 'auth' | 'storage' | 'search' | 'email' | 'payments' | 'external'
-  | 'observability' | 'ci' | 'hosting' | 'tooling';
-
-export type AppRole = 'web' | 'site' | 'api' | 'worker' | 'mobile';
+/* The architecture document. Requirements met, issues, the plan and the prompt are derived from it. */
 
 export interface Piece {
   /** Stable, kebab-case: "web", "supabase-realtime". */
@@ -37,10 +25,6 @@ export interface Piece {
   notes?: string;
 }
 
-export type ConnectionKind =
-  | 'calls' | 'reads' | 'writes' | 'reads-writes' | 'subscribes'
-  | 'publishes' | 'consumes' | 'authenticates' | 'proxies' | 'deploys';
-
 export interface Connection {
   id: string;
   from: string;
@@ -49,12 +33,10 @@ export interface Connection {
   /** trpc, http, sql, websocket, rpc… */
   via?: string;
   /** For apps that run on both sides (Next.js). */
-  side?: 'client' | 'server';
+  side?: Side;
   status: Status;
   label?: string;
 }
-
-export type Priority = 'must' | 'should' | 'could';
 
 export interface Requirement {
   id: string;
@@ -68,8 +50,6 @@ export interface Requirement {
   /** Explicit link to pieces: removing one of them drops the requirement. */
   pieces?: string[];
 }
-
-export type Outcome = 'pending' | 'adopt' | 'defer' | 'reject';
 
 export interface Decision {
   id: string;
@@ -90,10 +70,10 @@ export interface Decision {
   cost?: string;
 }
 
-export interface FlowStep { piece: string; side?: 'client' | 'server'; via?: string; checks?: string[] }
-export interface Flow { id: string; title: string; steps: FlowStep[] }
+interface FlowStep { piece: string; side?: Side; via?: string; checks?: string[] }
+interface Flow { id: string; title: string; steps: FlowStep[] }
 
-export interface Project {
+interface Project {
   id: string;
   name: string;
   description?: string;
@@ -104,42 +84,15 @@ export interface Project {
 
 export interface ArchitectureDocument {
   schemaVersion: 1;
-  catalogVersion: string;
   project: Project;
   /** Cross-cutting policies (session, authorization, invalidation…). */
-  strategies: Record<string, unknown>;
+  strategies: Record<string, string | Record<string, string>>;
   pieces: Piece[];
   connections: Connection[];
   requirements: Requirement[];
   decisions: Decision[];
   flows: Flow[];
 }
-
-/* ---------- catalog ---------- */
-
-export type Condition =
-  | { capability: Capability; reason?: string }
-  | { piece: { tech?: string; kind?: PieceKind }; reason?: string }
-  | {
-      connection: ConnectionKind;
-      /** in: another piece connects to this one; out: this piece connects to another. */
-      direction: 'in' | 'out';
-      peer?: { kind?: PieceKind; role?: AppRole; eco?: Eco };
-      reason?: string;
-    };
-
-export interface TechSpec {
-  kind: PieceKind;
-  label: string;
-  eco?: Eco;
-  provides?: Capability[];
-  requires?: Condition[];
-  docs?: string;
-  /** Simple Icons slug. */
-  icon?: string;
-}
-
-/* ---------- derived ---------- */
 
 export type IssueLevel = 'block' | 'warn' | 'info';
 
@@ -159,4 +112,6 @@ export interface Issue {
   /** Ids of the pieces, connections, requirements or decisions involved; the first is the subject. */
   refs: string[];
   params?: Record<string, string>;
+  /** For piece.requires-unmet: what is missing. */
+  condition?: Condition;
 }

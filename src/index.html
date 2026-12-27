@@ -30,7 +30,7 @@
   </header>
   <div class="savedbar" id="savedbar" role="alert" hidden></div>
   <div class="prevbar" id="prevbar" role="status" hidden></div>
-  <div class="readbar" id="readbar" hidden><span id="readwhat">Read-only view of a shared architecture: nothing here can be changed or is saved in this browser.</span> <button class="btn sm" data-editcopy="1">Make an editable copy</button></div>
+  <div class="readbar" id="readbar" hidden><span id="readwhat"></span> <button class="btn sm" data-editcopy="1">Make an editable copy</button></div>
   <div class="pipe" id="pipeline"></div>
   <div class="main" id="main">
     <aside class="side" id="railPanel">
@@ -41,10 +41,10 @@
       <div class="rail" id="rail"></div>
     </aside>
     <div class="gutter" data-gutter="rail" title="Drag to resize · double-click to hide"></div>
-    <section class="stagewrap arch" id="stage">
+    <section class="stagewrap" id="stage">
       <div class="lens" id="lens">
         <button data-lens="system">System <kbd>S</kbd></button>
-        <button data-lens="arch" class="on">Architecture <kbd>A</kbd></button>
+        <button data-lens="arch">Architecture <kbd>A</kbd></button>
         <button data-lens="flow">Flows <kbd>F</kbd></button>
         <button data-lens="plan">Execution plan <kbd>P</kbd></button>
       </div>
@@ -67,6 +67,7 @@
             <g id="gEdges"></g>
             <g id="gNodes"></g>
             <g id="gFlow" style="opacity:0;pointer-events:none"></g>
+            <g id="gSystem"><g class="lay guide"></g><g></g><g></g></g>
           </g>
         </g>
       </svg>
@@ -96,9 +97,11 @@
   </div>
 </div>
 <div class="ghload" id="ghload" role="status" aria-live="polite" hidden></div>
-<div id="tip"></div>
+<div id="tip" class="card"></div>
 <div class="toast" id="toast"></div>
 
+<script>
+'use strict';
 /*@SCRIPT*/
 </script>
 </body>
