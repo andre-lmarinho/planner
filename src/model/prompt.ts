@@ -137,7 +137,7 @@ export function generateDocumentPrompt(input: ArchitectureDocument, analysis: An
 
   /* header */
   push(`# ${existingMode ? 'Architecture change' : 'Implementation'} — ${doc.project.name}`);
-  push(`> This is the single implementation prompt produced by Bootstrap Planner (catalog v${doc.catalogVersion}, architecture ${documentFingerprint(doc)}). Every PR described below is part of this one prompt.`);
+  push(`> This is the single implementation prompt produced by Bootstrap Planner (architecture ${documentFingerprint(doc)}). Every PR described below is part of this one prompt.`);
   push('## Objective');
   push(existingMode
     ? (changes.length

@@ -1,6 +1,6 @@
 # Architecture change — Turistar
 
-> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.4.0, architecture 734cf8ee). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Bootstrap Planner (architecture 734cf8ee). Every PR described below is part of this one prompt.
 
 ## Objective
 

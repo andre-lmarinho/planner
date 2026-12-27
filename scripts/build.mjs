@@ -40,6 +40,7 @@ function wrap(file) {
 
 const script = modules.map(wrap).join('\n');
 const html = read('src/index.html')
+  .replace('/*@VERSION*/', () => JSON.parse(read('package.json')).version)
   .replace('/*@STYLES*/', () => read('src/ui/styles.css').replace(/\n$/, ''))
   .replace('/*@SCRIPT*/', () => `<script>\n'use strict';\n${script}`);
 

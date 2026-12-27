@@ -108,7 +108,7 @@ function generatePrompt(c, e, units, plan, an, flows, view = null){
   const repo = `${c.repoType === 'new' ? 'New' : 'Existing'} ${e.isMono ? 'monorepo' : 'single-package repository'}`;
 
   P(`# Bootstrap Implementation — ${c.name}`); gap();
-  P(`> This is the single implementation prompt produced by Bootstrap Planner (catalog v${CATALOG_VERSION}, configuration ${fingerprint(c)}). Every PR described below is part of this one prompt.`); gap();
+  P(`> This is the single implementation prompt produced by Bootstrap Planner (configuration ${fingerprint(c)}). Every PR described below is part of this one prompt.`); gap();
   P('## Objective'); gap();
   if (present.length) P(`Change the existing repository for **${c.name}**: build only the scopes in the PRs below. Everything listed as already in the repository exists; build on it and do not re-create, replace or reconfigure it. Deliver infrastructure and wiring only: no product features, sample domains, or placeholder business logic.`, plan.work.map(u => u.id));
   else P(`Bootstrap the ${c.repoType === 'new' ? 'new' : 'existing'} repository for **${c.name}** according to the architecture decisions, the cross-cutting strategies and the ${/^[A-Z][a-z]/.test(S.en) ? S.en[0].toLowerCase() + S.en.slice(1) : S.en} strategy below. Deliver infrastructure and wiring only: no product features, sample domains, or placeholder business logic.`); gap();

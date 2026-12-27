@@ -1,6 +1,6 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Bootstrap Planner (catalog v0.3.0, configuration 6db13ff1). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Bootstrap Planner (configuration 6db13ff1). Every PR described below is part of this one prompt.
 
 ## Objective
 

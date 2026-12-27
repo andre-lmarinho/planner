@@ -69,7 +69,6 @@ function syncSeqs(){
   reqSeq = 1 + Math.max(0, ...config.customRequirements.map(r => +String(r.id).replace(/\D/g,'') || 0));
 }
 syncSeqs();
-document.getElementById('catalogVersion').textContent = 'catalog v' + CATALOG_VERSION;
 
 function compute(){
   if (source === 'document'){ plan = planFromDocument(doc); model = null; return; }
@@ -1149,7 +1148,6 @@ function renderPipeline(){
   ];
   document.getElementById('pipeline').innerHTML = st.map(([s, l, v], i) => `${i ? '<span class="arrow"></span>' : ''}<span class="stage ${s}"><i></i>${l} <em>${v}</em></span>`).join('') + `<span class="final">one configuration → <b>one prompt</b></span>`;
   document.getElementById('projectName').textContent = config.name || '—';
-  document.getElementById('catalogVersion').textContent = 'catalog v' + CATALOG_VERSION;
   document.getElementById('projectEcos').innerHTML = m.e.ecos.map(x => x === 'other' ? '<i class="ico mono custom" style="--mc:#9aa1ac" title="Other">+</i>' : `<span title="${ECOSYSTEMS[x].label}">${iconHTML(x)}</span>`).join('');
 }
 
@@ -1171,7 +1169,6 @@ function renderDocPipeline(){
   ];
   document.getElementById('pipeline').innerHTML = st.map(([s, l, v], i) => `${i ? '<span class="arrow"></span>' : ''}<span class="stage ${s}"><i></i>${l} <em>${v}</em></span>`).join('') + `<span class="final">one document → <b>one prompt</b></span>`;
   document.getElementById('projectName').textContent = d.project.name || '—';
-  document.getElementById('catalogVersion').textContent = 'catalog v' + (d.catalogVersion || '?');
   const ecos = [...new Set(d.pieces.filter(p => p.app && ev.pieces[p.id].active).map(p => p.app.eco))];
   document.getElementById('projectEcos').innerHTML = ecos.map(x => x === 'other' || !ECOSYSTEMS[x] ? '<i class="ico mono custom" style="--mc:#9aa1ac" title="Other">+</i>' : `<span title="${ECOSYSTEMS[x].label}">${iconHTML(x)}</span>`).join('');
 }
@@ -1287,7 +1284,7 @@ document.getElementById('fileInput').addEventListener('change', async ev => {
       return openDocument(d, `Document opened: ${d.project.name}`, `Importing ${f.name}`);
     }
     let c; try { c = readConfig(j && j.config || j); } catch (e){ return toast(`Invalid configuration: ${e.message}`); }
-    replaceWork({source:'form', config:c}, j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? `Imported (catalog ${j.catalogVersion} → ${CATALOG_VERSION})` : 'Configuration imported', `Importing ${f.name}`);
+    replaceWork({source:'form', config:c}, j.catalogVersion && j.catalogVersion !== CATALOG_VERSION ? 'Imported from another version of the catalog' : 'Configuration imported', `Importing ${f.name}`);
   } catch (e){ toast(`Could not read ${f.name}: ${e.message}`); }
 });
 document.getElementById('btnReset').addEventListener('click', () => replaceWork({source:'form', config:normalize(clone(DEFAULT))}, 'Example restored', 'Restoring the example'));

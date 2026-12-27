@@ -1,8 +1,11 @@
 {
   "name": "bootstrap-planner",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Visual planner for architecture decisions that produces one implementation prompt.",
+  "license": "MIT",
+  "repository": "https://github.com/andre-lmarinho/planner",
   "engines": {
     "node": "24.x"
   },
