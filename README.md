@@ -26,7 +26,7 @@ You can put a link like Turistar's in the README of any public repository.
 
 1. **Create `architecture.json`.** For a new project, plan it in the [planner](https://planner.andremarinho.me). For a codebase you already have, choose **Existing repository** as the starting point and mark what is **Already in the repository**. Then click **architecture.json** at the top to download the file.
 
-   You can also ask a coding agent to write it from your code. Point it to the [data model](docs/model-proposal.md) and to [Turistar's file](https://github.com/andre-lmarinho/turistar/blob/main/architecture.json) as an example, then use **Import** in the planner to check the result. If something is wrong, the planner names the field.
+   You can also ask a coding agent to write it from your code. Point it to the [file format](docs/architecture-file.md) and to [Turistar's file](https://github.com/andre-lmarinho/turistar/blob/main/architecture.json) as an example, then use **Import** in the planner to check the result. If something is wrong, the planner names the field.
 
 2. **Commit the file** to the root of the repository, on the default branch.
 
@@ -65,7 +65,7 @@ npm run test:e2e
 
 - [Guide](docs/guide.md): decisions, requirements, existing systems, flows, sharing and the interface.
 - [Development](docs/development.md): how the code is organized and tested.
-- [Data model](docs/model-proposal.md): the `architecture.json` format and the reasons behind it.
+- [Architecture file](docs/architecture-file.md): the `architecture.json` format.
 
 ## Contributing
 

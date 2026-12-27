@@ -4,7 +4,7 @@ How the planner works in detail. For what it is and how to run it, see the [READ
 
 ## Two sources, one prompt
 
-- **The form** (left rail): answers become an architecture document (`fromLegacyConfig`). The prompt is the legacy one, except that each requirement carries its priority and acceptance criterion, and the architecture rules can block it (a queue nobody consumes) and their warnings show above the prompt.
+- **The form** (left rail): answers become an architecture document, judged by the same rules: they can block the prompt (a queue nobody consumes), and their warnings show above it. Each requirement in the prompt carries its priority and acceptance criterion.
 - **An `architecture.json`** (Import, or a shared link): the document is the source. Existing pieces are context and the prompt covers only what changes: adopted pieces, pieces being removed and new connections, one PR each in dependency order. The rail shows the decisions, requirements and flows; requirements and decisions are edited there and saved in the browser, and new pieces are proposed there; existing pieces and connections are still edited in the file.
 
 ## Requirements
@@ -97,20 +97,20 @@ Most questions offer **"Other…"**. Give it a name and, optionally, a docs URL.
 
 The decisions that connect apps, data and infrastructure have their own group in the rail and their own band on the map:
 
-- **Authentication & access**: identity provider, sign-in methods (multiple choice), session model (database, JWT, managed), where the request is blocked (route, middleware + recheck, API guard), authorization (ownership, RBAC, organizations) and tenant isolation (tenantId, RLS, schema).
+- **Authentication & access**: identity provider, sign-in methods (multiple choice), session model (database, JWT, managed), where the request is blocked (route, middleware + recheck, API guard) and authorization (ownership, RBAC, organizations).
 - **Rendering & cache**: rendering (hybrid, SSR, SPA), CDN/HTTP cache, server cache (Redis, memory, framework cache), client cache and **invalidation** (TTL, tags, events).
 - **Integrations & async**: jobs, files, email, payments.
 - **Operations & resilience**: typed env, validation, typed errors at the boundary, structured logs, Sentry, OpenTelemetry, rate limiting.
 
-Infrastructure that several features share shows up once. For example, a single **Redis** node lists everyone who uses it (cache, rate limit, queues). Inconsistent combinations block the prompt and offer a fix: magic link without email (self-hosted auth), a queue library without a worker in the right language, Postgres-backed queues without Postgres, multi-tenant without organizations, payments without a database.
+Infrastructure that several features share shows up once. For example, a single **Redis** node lists everyone who uses it (cache, rate limit, queues). Inconsistent combinations block the prompt and offer a fix: magic link without email (self-hosted auth), a queue library without a worker in the right language, multi-tenant without organizations, payments without a database.
 
 ## Replacing your work asks first
 
-Importing a file, opening an editable link, **Restore example**, **Back to the form** and **Make an editable copy** each replace the work saved in this browser. When that work would be lost, the page asks first; cancelling leaves everything as it was. Confirming keeps a copy of what was replaced, and a corner bar offers to **Restore it** (the two swap, so restoring loses nothing either) or to forget it. Nothing is asked when there is nothing to lose: the untouched example, or the same work again. A read-only view never saves, so it never asks.
+Importing a file, opening an editable link, **Restore example**, **Back to the form** and **Make an editable copy** each replace the work saved in this browser. When that work would be lost, the page asks first; cancelling leaves everything as it was. A form that replaces an open document replaces the form under it too: the question names both, and both are kept. Confirming keeps a copy of what was replaced, and a corner bar offers to **Restore it** (the two swap, so restoring loses nothing either) or to forget it. Nothing is asked when there is nothing to lose: the untouched example, or the same work again. A read-only view never saves, so it never asks.
 
 ## Saved work is never lost to a bad file
 
-A file, a link and the copy saved in the browser go through the same check (`model/schema.ts` for documents, `configuration/input.js` for configurations), and the plan is computed before anything replaces the current work. A bad one is refused with the field that is wrong and where it is, and what was there stays. Work is saved only after the page has drawn it. If the copy saved in the browser cannot be read (a file edited by hand, an older version), the page opens the form instead and keeps that copy: a banner offers to download it, or to discard it.
+A file, a link and the copy saved in the browser go through the same check (`model/schema.ts` for documents, `form/input.js` for configurations), and the plan is computed before anything replaces the current work. A bad one is refused with the field that is wrong and where it is, and what was there stays. Work is saved only after the page has drawn it. If the copy saved in the browser cannot be read (a file edited by hand, an older version), the page opens the form instead and keeps that copy: a banner offers to download it, or to discard it.
 
 ## Sharing by link
 
@@ -123,7 +123,7 @@ The architecture travels compressed in the part of the link after `#`, which bro
 
 ## Keeping architecture.json in the repository
 
-The prompt of a new project, from the form or from a document, ends with **Appendix: architecture.json**: the file itself, as the system will be once every PR is merged. The pieces it builds are `existing`; deferred and rejected pieces stay `proposed` with their decisions, so they are never built by mistake. PR 1 saves it at the repository root and adds a rule to the repository's instructions for agents (`AGENTS.md`, created if missing): every PR that adds, removes or reconnects a piece updates `architecture.json` in the same PR. The prompt's own rules say the same. Opened in the planner, the file plans no further change; its `#gh=` link (below) shows it. An existing system's prompt already tells the agent to update the file as each change lands.
+The prompt of a new project, from the form or from a document, ends with **Appendix: architecture.json**: the file itself, as the system will be once every PR is merged. The pieces it builds are `existing`; deferred and rejected pieces stay `proposed` with their decisions, so they are never built by mistake. PR 1 saves it at the repository root and adds a rule to the repository's instructions for agents (`AGENTS.md`, created if missing): every PR that adds, removes or reconnects a piece updates `architecture.json` in the same PR. The prompt's own rules say the same. Opened in the planner, the file plans no further change; its `#gh=` link (below) shows it. The prompt of a document of an existing system tells the agent to update the file as each change lands.
 
 ## Linking a repository's architecture
 
@@ -133,7 +133,7 @@ Keep `architecture.json` at the root of a public repository and put this link in
 [Open the architecture in Architecture Planner](https://planner.andremarinho.me/#gh=owner/repo)
 ```
 
-The link always opens the file as it is on the repository's default branch, read-only. `&ref=` picks a branch, tag or commit and `&path=` another file in the repository, for example `#gh=owner/repo&ref=v2.0&path=docs/architecture.json`. The page reads the file straight from `raw.githubusercontent.com`, the only other host its security policy lets it connect to; there is still no server of its own. Every value is checked before the address of the file is built, the file goes through the same validation and 2 MB limit as a link, and nothing is saved in the browser: work already there stays as it was. While the file is on its way, the page shows that it is loading; a missing file (or a private repository), an invalid file (with the field at fault) and a network failure each say so, the last with **Try again**. The bar at the bottom names the repository and links to it, and **Share** offers the `#gh=` link and a Markdown line for the README.
+The link always opens the file as it is on the repository's default branch, read-only. `&ref=` picks a branch, tag or commit and `&path=` another file in the repository, for example `#gh=owner/repo&ref=v2.0&path=docs/architecture.json`. The page reads the file straight from `raw.githubusercontent.com`, the only other host its security policy lets it connect to; there is still no server of its own. Every value is checked before the address of the file is built, the file goes through the same validation and 2 MB limit as a link, and nothing is saved in the browser: work already there stays as it was. While the file is on its way, the page shows that it is loading; a missing file (or a private repository), an invalid file (with the field at fault) and a network failure each say so, the last with **Try again**. The bar above the map names the repository and links to it, and **Share** offers the `#gh=` link and a Markdown line for the README.
 
 ## Presentation
 
@@ -145,7 +145,7 @@ On a phone, from 360 px wide, the presentation fits the screen without sideways 
 
 - **Side panels**: drag the edge of either panel to resize it. Dragging it far enough, double-clicking the edge, the header button or the `[` / `]` keys collapse it into a thin strip. The layout persists between visits.
 - **Icons**: every technology has its official icon ([Simple Icons](https://simpleicons.org), CC0), embedded in the file. Technologies without one get a monogram.
-- **Canvas**: zoom with the wheel or + and −, pan by dragging, double-click to reframe. The keys A / F / P switch views.
+- **Canvas**: zoom with the wheel or + and −, pan by dragging, double-click to reframe. The keys S / A / F / P switch views.
 - **Requirement chips**: green when a selected technology covers the requirement, amber when it doesn't. An unmet requirement creates a dashed **pending** node, which goes into *Unresolved decisions* in the prompt.
 - **Explicit exclusions** (anything set to "None") appear struck through in a corner and are listed in the prompt.
 - **Cross-highlighting**: hovering a node highlights the prompt lines it generated. Hovering a prompt block highlights its nodes. Clicking a node or a flow check opens the decision behind it.
