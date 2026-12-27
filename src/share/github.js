@@ -29,7 +29,7 @@ export function readGithubFragment(fragment){
   const ref = params.has('ref') ? params.get('ref') : null;
   if (ref !== null && (!safePath(ref, 255) || /\.lock(\/|$)/.test(ref))) throw new Error(`“${ref}” is not a branch, tag or commit`);
   const path = params.has('path') ? params.get('path') : DEFAULT_PATH;
-  if (!safePath(path, 1024) || !/\.json$/.test(path)) throw new Error(`“${path}” is not a path to a .json file in the repository`);
+  if (!safePath(path, 1024) || !path.endsWith('.json')) throw new Error(`“${path}” is not a path to a .json file in the repository`);
   return {owner, repo, ref, path};
 }
 
@@ -57,7 +57,7 @@ export async function fetchGithubFile(spec, fetchImpl = fetch){
   const url = githubRawUrl(spec), where = `${spec.path} in ${spec.owner}/${spec.repo}${spec.ref ? ` at ${spec.ref}` : ''}`;
   let res;
   try { res = await fetchImpl(url, {credentials:'omit', cache:'no-cache', referrerPolicy:'no-referrer'}); }
-  catch (_){ throw githubError('network', `GitHub could not be reached to read ${where}`); }
+  catch { throw githubError('network', `GitHub could not be reached to read ${where}`); }
   if (res.url && !res.url.startsWith(GITHUB_RAW + '/')) throw githubError('http', 'GitHub answered from another address');
   if (res.status === 404) throw githubError('not-found', `${where} was not found. The repository may be private, or the file may not exist on that branch.`);
   if (!res.ok) throw githubError('http', `GitHub answered ${res.status} for ${where}`);

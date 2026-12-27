@@ -97,7 +97,7 @@ export function buildUnits(e){
     if (a.eco === 'ts') act.push(`Extend the shared TypeScript preset and register ${C('dev')}, ${C('build')}, ${C('typecheck')} scripts${hasMono ? ' in the task graph' : ''}.`);
     else if (hasMono) act.push(`Expose ${C('dev')}, ${C('build')}, ${C('lint')} and ${C('test')} tasks for ${C(a.name)} through ${nameOf(e.mono)}.`);
     if (a.port) act.push(`Use dev port ${C(String(a.port))}.`);
-    add({id:'app:'+a.id, cat:'app', tech:a.fw, area:k.en, kind:a.kind, eco:a.eco, label:a.name, sub:nameOf(a.fw), deps:appBase(a), app:a, act, files:[...(manifest ? [manifest] : []).concat(a.eco === 'ts' && e.isMono ? ['tsconfig.json'] : [], '.env.example')].map(f => prefix(a) + f),
+    add({id:'app:'+a.id, cat:'app', tech:a.fw, area:k.en, kind:a.kind, eco:a.eco, label:a.name, sub:nameOf(a.fw), deps:appBase(a), app:a, act, files:(manifest ? [manifest] : []).concat(a.eco === 'ts' && e.isMono ? ['tsconfig.json'] : [], '.env.example').map(f => prefix(a) + f),
       val: a.kind === 'worker' ? [`${C(a.name)} starts and stops cleanly.`] : a.kind === 'mobile' ? [`${C(a.name)} dev server starts and its checks pass.`]
         : [`${C(a.name)} builds.`, `${C(a.name)} starts on port ${a.port}${a.kind === 'api' ? ' and `/health` returns 200' : ''}.`]});
   }

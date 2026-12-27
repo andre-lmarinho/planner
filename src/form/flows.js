@@ -142,7 +142,7 @@ function buildAuthFlow(e, has){
   S.push({id:'signout', kicker:'Sign-out', label:'Sign-out', sub:'revocation', checks:[chk('info', ...session.signOut, 'auth')]});
   return {id:'auth', stations:S};
 }
-function buildJobsFlow(e, has, unit){
+function buildJobsFlow(e, has){
   if (!has('jobs')) return null;
   const t = T(e.jobs), worker = e.queueWorker, S = [];
   const prod = serverStation(e, 'Producer');
@@ -176,7 +176,7 @@ function buildWebhookFlow(e, has){
   S.push({id:'process', kicker:'Processing', label:'Subscription', sub:'answers 2xx fast', checks:proc});
   return {id:'webhook', stations:S};
 }
-function buildDeliveryFlow(e, has, unit){
+function buildDeliveryFlow(e, has){
   const S = [];
   S.push({id:'commit', kicker:'Local', label:'Commit', sub: has('hooks') ? nameOf(e.hooks) : 'no hooks', icon: has('hooks') ? e.hooks : null,
     checks: has('hooks') ? [chk('guard', 'Lint on staged files', 'Pre-commit hooks lint staged files.', 'hooks', {code:'blocked'})] : []});

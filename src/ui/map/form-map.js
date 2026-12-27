@@ -125,7 +125,7 @@ export function drawForm(lens){
     nextFrame(() => { draw(); el.style.opacity = lens === 'arch' ? '' : 0; });
   }
   const boxes = stages ? stages.boxes : [];
-  keyed(boxEls, boxesLayer, boxes, b => {
+  keyed(boxEls, boxesLayer, boxes, () => {
     const el = mk('g', {class:'box'});
     el.append(mk('rect', {class:'frame', rx:14}), mk('text', {class:'pnum'}), mk('text', {class:'ptitle'}), mk('text', {class:'pmeta'}));
     return el;

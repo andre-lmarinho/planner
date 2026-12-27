@@ -10,7 +10,7 @@ import { drawForm, FORM_TARGETS, formLegend, lightForm, showForm } from './form-
 import { aroundPiece, drawSystem, lightSystem, showSystem, SYSTEM_TARGETS, systemLegend } from './system-map.js';
 
 /* The map: one lens at a time over the open work. */
-const svg = byId('cv'), stage = byId('stage'), lensBar = byId('lens'), flowBar = byId('flowbar'), hud = byId('hud'), leftOut = byId('exclusions');
+const svg = byId('cv'), lensBar = byId('lens'), flowBar = byId('flowbar'), hud = byId('hud'), leftOut = byId('exclusions');
 
 function planLegend(){
   const {order, units} = state.plan, stages = Math.max(...order.prs.map(p => p.level)) + 1;

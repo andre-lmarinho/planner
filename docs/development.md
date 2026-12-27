@@ -31,7 +31,7 @@ There are two ways in, one per source: `planFromConfig` (`form/plan.ts`) and `pl
 
 ## Tests
 
-`npm run check` runs the unit tests:
+`npm run check` runs Oxlint (`.oxlintrc.json`), which also catches a name used without its import, then the build, the types and the unit tests:
 
 - **Stacks** (`stacks.test.ts`): what each language brings, what one choice asks of the others, and what must hold for every technology and option of the catalog. A new entry is covered by the last one without a new test.
 - **Golden** (`golden.test.ts`): five whole prompts in `tests/fixtures/`, for how the parts come together. After a change meant to alter them, `npm run test:goldens` writes them again; read the diff before you commit it. What a part says is tested on that part, not with another golden.

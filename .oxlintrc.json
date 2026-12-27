@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error" },
+  "env": { "builtin": true },
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": ["error", { "ignoreRestSiblings": true }],
+    "no-unused-expressions": ["error", { "allowTernary": true }]
+  },
+  "overrides": [
+    { "files": ["src/shared/**"], "env": { "shared-node-browser": true } },
+    { "files": ["src/ui/**", "src/share/**"], "env": { "browser": true } },
+    { "files": ["scripts/**", "tests/**", "*.config.mjs"], "env": { "node": true } },
+    { "files": ["e2e/**"], "env": { "node": true, "browser": true } }
+  ]
+}
