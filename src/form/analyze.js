@@ -1,6 +1,6 @@
 import { REQUIREMENTS } from '../catalog/requirements.ts';
 import { isCustom } from './answers.js';
-import { QUESTIONS } from './questions.js';
+import { Q_BY_ID, QUESTIONS } from './questions.js';
 
 /** What the form leaves out on purpose: question, name and line of the prompt, for the answer that says so ("none" unless given). */
 const LEFT_OUT = [
@@ -41,6 +41,9 @@ function userSpecified(e, units){
     ])];
 }
 
+/** A pending decision, with the section that solves it and where the map shows it: those of its question, or of the applications. */
+const pending = gap => { const {s, cat} = Q_BY_ID[gap.q] || {s:'apps', cat:'app'}; return {...gap, s, cat}; };
+
 /**
  * Requirements, gaps and exclusions. `answered`: the ids of the requirements some answer responds to; `sat`: the
  * scopes that do, null for a gap.
@@ -48,7 +51,7 @@ function userSpecified(e, units){
 export function analyze(e, units, answered){
   const exists = new Set(units.map(u => u.id));
   const reqs = REQUIREMENTS.filter(r => e.requirements.includes(r.id)).map(r => ({r, sat: answered.has(r.id) ? r.scopes(e).filter(id => exists.has(id)) : null}));
-  const gaps = reqs.filter(x => !x.sat).map(({r}) => ({id:'gap:'+r.id, req:r, ...r.gap}));
-  if (e.deploy === 'undecided') gaps.push({id:'gap:deploy', label:'Deployment target', en:'Deployment target', band:'deliv', s:'delivery', q:'deploy', hint:'Marked as “decide later”.'});
+  const gaps = reqs.filter(x => !x.sat).map(({r}) => pending({id:'gap:'+r.id, req:r, ...r.gap}));
+  if (e.deploy === 'undecided') gaps.push(pending({id:'gap:deploy', label:'Deployment target', en:'Deployment target', q:'deploy', hint:'Marked as “decide later”.'}));
   return {reqs, gaps, ex:exclusions(e), customs:userSpecified(e, units), free:e.customRequirements};
 }

@@ -68,3 +68,18 @@ test('a read-only document link at 360 px has no sideways scroll either', async 
   await page.locator('#promptPanel [data-collapse]').tap();
   await expect(page.locator('#about')).toBeVisible();
 });
+
+test('a tap works straight from the field that was being typed in, and an editable copy goes back to the page width', async ({ page }) => {
+  await openPage(page, { hash: await link('doc', TURISTAR, true) });
+  await page.locator('#btnShare').tap();
+  await expect(page.locator('#share')).toBeVisible();
+  await page.evaluate(() => document.querySelector('[data-editcopy]').click());
+  await expect(page.locator('html')).not.toHaveClass(/fits-phone/);
+  await expect(page.locator('#share')).toBeHidden();
+  await page.locator('[data-propopen]').tap();
+  await page.fill('[data-prop="question"]', 'Search places by name?');
+  await page.locator('[data-propgo]').tap();
+  await page.fill('.deced [data-decf="reason"]', 'Most requested.');
+  await page.locator('.deced [data-v="adopt"]').tap();
+  await expect.poll(() => page.evaluate(() => window.__planner.state.doc.decisions.at(-1).outcome)).toBe('adopt');
+});

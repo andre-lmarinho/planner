@@ -2,7 +2,7 @@ import { byPriority, KIND_LABEL } from '../catalog/vocabulary.ts';
 import { code as C } from '../shared/text.ts';
 import { architectureAppendix, KEEP_CURRENT } from './architecture-file.ts';
 import { connectionText, techText, type Change } from './changes.ts';
-import { nameOfPiece, requirementNeeds } from './document.ts';
+import { nameOfPiece } from './document.ts';
 import type { Evaluation } from './evaluate.ts';
 import { documentFingerprint } from './serialize.ts';
 import type { ArchitectureDocument } from './types.ts';
@@ -44,7 +44,7 @@ export function generateDocumentPrompt(doc: ArchitectureDocument, ev: Evaluation
   for (const r of [...doc.requirements].sort(byPriority)) {
     const st = ev.requirements[r.id]!;
     const by = st.by.map(label).join(', ');
-    push(`- **[${r.priority.toUpperCase()}] ${r.text}**${r.acceptance ? ` — ${r.acceptance}` : ''}${st.met ? (by ? ` *(met by ${by})*` : '') : ` *(not met${st.missingPieces.length ? `: depends on ${st.missingPieces.map(C).join(', ')}, which is not in this architecture` : requirementNeeds(r).length ? `: needs ${st.missing.map(C).join(', ') || 'linked pieces'}` : ''}; out of scope for this prompt)*`}`, [...st.by]);
+    push(`- **[${r.priority.toUpperCase()}] ${r.text}**${r.acceptance ? ` — ${r.acceptance}` : ''}${st.met ? (by ? ` *(met by ${by})*` : '') : ` *(not met${st.missingPieces.length ? `: depends on ${st.missingPieces.map(C).join(', ')}, which is not in this architecture` : st.missing.length ? `: needs ${st.missing.map(C).join(', ')}` : ''}; out of scope for this prompt)*`}`, [...st.by]);
   }
   if (!doc.requirements.length) push('No requirements are declared.');
 

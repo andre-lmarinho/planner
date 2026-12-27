@@ -39,7 +39,7 @@ function nodes(){
       return {...CARD, id:u.id, band:bandOf(u.cat), cls:`unit${wrong.has(u.id) ? ' err' : ''}${u.custom ? ' custom' : ''}${exists ? ' present' : ''}`,
         color, stroke:color + '55', kicker:what + (exists ? ' · exists' : ''), label:u.label, sub:trunc(u.sub || '', 26), icon:u.tech || u.eco};
     }),
-    ...an.gaps.map(g => ({...CARD, id:g.id, band:bandOf(g.band), cls:'gap', color:PENDING.color, kicker:'◌ pending', label:g.label, sub:'pending decision'})),
+    ...an.gaps.map(g => ({...CARD, id:g.id, band:bandOf(g.cat), cls:'gap', color:PENDING.color, kicker:'◌ pending', label:g.label, sub:'pending decision'})),
   ];
 }
 function edges(){
@@ -76,7 +76,7 @@ function drawBox({item:b, el, fresh}){
   const [outline, number, title, meta] = el.children, px = {x:b.x, y:b.y, width:b.w, height:b.h};
   for (const k in px) outline.style[k] = px[k] + 'px';
   if (fresh) set(outline, px);
-  outline.setAttribute('stroke', color + '88');
+  outline.setAttribute('stroke', color + '88'); el.dataset.units = b.pr.units.map(u => u.id).join(' ');
   const titleAt = (only ? 8 : String(b.pr.n).length + 3) * 7.2 + 22;
   set(number, {x:b.x + 14, y:b.y + 22, fill:color}).textContent = only ? 'SINGLE PR' : `PR ${b.pr.n}`;
   set(title, {x:b.x + titleAt, y:b.y + 22}).textContent = trunc(b.pr.title, Math.floor((b.w - titleAt - 10) / 7));
@@ -126,7 +126,7 @@ export function drawForm(lens){
   }
   const boxes = stages ? stages.boxes : [];
   keyed(boxEls, boxesLayer, boxes, b => {
-    const el = mk('g', {class:'box', 'data-pr':b.id});
+    const el = mk('g', {class:'box'});
     el.append(mk('rect', {class:'frame', rx:14}), mk('text', {class:'pnum'}), mk('text', {class:'ptitle'}), mk('text', {class:'pmeta'}));
     return el;
   }).forEach(drawBox);
@@ -141,10 +141,10 @@ export function drawForm(lens){
 }
 export function showForm(on){ for (const g of [nodesLayer, edgesLayer, boxesLayer, bandsGuide, stagesGuide]){ g.style.opacity = on ? '' : 0; g.style.pointerEvents = on ? '' : 'none'; } }
 
-const unitsOf = prId => state.plan.order.pById.get(prId).units.map(u => u.id);
+const unitsIn = box => box.dataset.units.split(' ');
 export function lightForm(ids){
   const some = graph.light(ids);
-  boxEls.forEach((el, id) => el.classList.toggle('hl', unitsOf(id).some(u => ids.has(u))));
+  boxEls.forEach(el => el.classList.toggle('hl', unitsIn(el).some(u => ids.has(u))));
   return some;
 }
 
@@ -177,7 +177,7 @@ function tip(id){
 /** What the pointer can be over in these lenses: see `hoverable` in map.js. */
 export const FORM_TARGETS = [
   {layer:nodesLayer, selector:'.n', read:({dataset:{id}}) => ({lit:graph.around(id), tip:tip(id), about:[id], pick:id})},
-  {layer:boxesLayer, selector:'.box', read:el => ({lit:unitsOf(el.dataset.pr), about:unitsOf(el.dataset.pr), wide:true})},
+  {layer:boxesLayer, selector:'.box', read:el => ({lit:unitsIn(el), about:unitsIn(el), wide:true})},
 ];
 
 export const formLegend = () => [...[{label:'Requirement', color:'#e9dfc6'}, ...Object.values(CATEGORIES)].map(({label, color}) => `<span><i style="background:${color}"></i>${label}</span>`), `<span><i class="dash"></i>${PENDING.label}</span>`].join('');

@@ -1,10 +1,10 @@
 # Bootstrap Implementation — acme
 
-> This is the single implementation prompt produced by Architecture Planner (configuration 9882e4e2). Every PR described below is part of this one prompt.
+> This is the single implementation prompt produced by Architecture Planner (configuration 2477515e). Every PR described below is part of this one prompt.
 
 ## Objective
 
-Bootstrap the existing repository for **acme** according to the architecture decisions, the cross-cutting strategies and the PRs grouped by responsibility and dependencies strategy below. Deliver infrastructure and wiring only: no product features, sample domains, or placeholder business logic.
+Change the existing repository for **acme**: build only the scopes in the PRs below. Everything listed as already in the repository exists; build on it and do not re-create, replace or reconfigure it. Deliver infrastructure and wiring only: no product features, sample domains, or placeholder business logic.
 
 ## 1. Project Context
 
@@ -47,20 +47,21 @@ Bootstrap the existing repository for **acme** according to the architecture dec
 - TypeScript with strict settings plus `noUncheckedIndexedAccess` in every TypeScript package.
 - Follow each ecosystem's idiomatic project layout and tooling; do not force one language's conventions onto another.
 - The repository already exists. Inspect its structure, conventions and tooling first; adapt what is there instead of re-scaffolding, and never delete existing work to make room for the bootstrap.
+- Already in the repository, not to rebuild: TypeScript toolchain (pnpm), Go toolchain (Go modules), TypeScript, web, api, PostgreSQL.
 - Only the technologies listed under Confirmed selections may be added.
 
 ## 2. Architecture Decisions
 
 ### Confirmed selections
 
-- **TypeScript toolchain:** pnpm
-- **Go toolchain:** Go modules
+- **TypeScript toolchain:** pnpm *(already in the repository)*
+- **Go toolchain:** Go modules *(already in the repository)*
 - **Task orchestration:** Task / just
-- **TypeScript configuration:** TypeScript
+- **TypeScript configuration:** TypeScript *(already in the repository)*
 - **Configuration:** —
-- **Web application (web):** Next.js
-- **API service (api):** Gin
-- **Database:** PostgreSQL via sqlc
+- **Web application (web):** Next.js *(already in the repository)*
+- **API service (api):** Gin *(already in the repository)*
+- **Database:** PostgreSQL via sqlc *(already in the repository)*
 - **Shared in-memory store:** Redis
 - **Authentication:** Clerk
 - **Authorization:** Ownership checks
@@ -204,18 +205,17 @@ Outside the request:
 
 ## 3. Implementation Strategy
 
-- **Strategy:** PRs grouped by responsibility and dependencies, 7 PRs in total.
-- **Sequence:** PR 1 → PR 2 → {PR 3, PR 5, PR 6} → {PR 4, PR 7}
+- **Strategy:** PRs grouped by responsibility and dependencies, 6 PRs in total.
+- **Sequence:** {PR 1, PR 4, PR 5} → {PR 2, PR 6} → PR 3
 - **Dependencies:**
   - PR 1 — Repository Foundation: no prerequisites
-  - PR 2 — Applications: depends on PR 1
-  - PR 3 — Data, Identity & Access: depends on PR 2
-  - PR 4 — Cross-cutting Runtime: depends on PR 3
-  - PR 5 — Integrations: depends on PR 2
-  - PR 6 — Quality & Testing: depends on PR 2
-  - PR 7 — CI & Delivery: depends on PR 6
-- **Parallelization:** PR 3, PR 5, PR 6 share their prerequisites and may be developed in parallel on separate branches. Merge them in numeric order and rebase the later ones before merging.
-- **Parallelization:** PR 4, PR 7 share their prerequisites and may be developed in parallel on separate branches. Merge them in numeric order and rebase the later ones before merging.
+  - PR 2 — Data, Identity & Access: depends on PR 1
+  - PR 3 — Cross-cutting Runtime: depends on PR 2
+  - PR 4 — Integrations: no prerequisites
+  - PR 5 — Quality & Testing: no prerequisites
+  - PR 6 — CI & Delivery: depends on PR 5
+- **Parallelization:** PR 1, PR 4, PR 5 share their prerequisites and may be developed in parallel on separate branches. Merge them in numeric order and rebase the later ones before merging.
+- **Parallelization:** PR 2, PR 6 share their prerequisites and may be developed in parallel on separate branches. Merge them in numeric order and rebase the later ones before merging.
 - **Boundaries:** each PR contains only its listed scope. Work that belongs to another PR stays out, even if it is small.
 
 ## 4. Implementation Instructions
@@ -230,23 +230,8 @@ Outside the request:
 ### PR 1 — Repository Foundation
 
 **Depends on:** nothing, start here
-**Scope:** TypeScript toolchain (pnpm), Go toolchain (Go modules), Task / just, TypeScript, Typed environment
+**Scope:** Task / just, Typed environment
 **Out of scope:** everything assigned to other PRs.
-
-#### TypeScript toolchain (pnpm)
-
-- Reuse existing manifests and lockfiles; add only what is missing.
-- Configure pnpm workspaces for `apps/*` and `packages/*`.
-- Pin the Node.js version (`.nvmrc` and the `engines` field) and set the `packageManager` field.
-- Commit the lockfile.
-- Docs: https://pnpm.io/workspaces
-
-#### Go toolchain (Go modules)
-
-- Reuse existing manifests and lockfiles; add only what is missing.
-- Initialize one Go module per Go app (`apps/api`) with a meaningful module path.
-- Pin the Go version with the `go` and `toolchain` directives.
-- Docs: https://go.dev/ref/mod
 
 #### Task / just
 
@@ -254,13 +239,6 @@ Outside the request:
 - Expose those tasks from the repository root so every app runs through the orchestrator, whatever its language.
 - Leave remote caching disconnected unless credentials are provided; do not invent tokens.
 - Docs: https://taskfile.dev
-
-#### TypeScript
-
-- Create a shared `packages/tsconfig` package with base, library and app presets.
-- Enable `strict`, `noUncheckedIndexedAccess` and `noImplicitOverride`.
-- Add a `typecheck` script to every TypeScript app.
-- Docs: https://www.typescriptlang.org/tsconfig/
 
 #### Typed environment
 
@@ -270,53 +248,14 @@ Outside the request:
 - Every other scope registers its variables in the matching `.env.example` (names only).
 
 **Validation:**
-- `pnpm install --frozen-lockfile` succeeds on a clean checkout.
-- `go mod download` succeeds on a clean checkout.
 - Running the root build task builds every app.
-- Typecheck passes in every TypeScript app.
 - Starting an app with a missing required variable fails with a clear message.
 
-### PR 2 — Applications
+### PR 2 — Data, Identity & Access
 
 **Depends on:** PR 1 (must be merged first)
-**Scope:** web, api
+**Scope:** Redis, Clerk, Authorization, REST + OpenAPI
 **Out of scope:** everything assigned to other PRs.
-
-#### web — Next.js
-
-- Scaffold `apps/web` as a Next.js web application using its official generator (`npx create-next-app@latest`), then remove generated sample content.
-- Keep a minimal home screen; no product features.
-- Extend the shared TypeScript preset and register `dev`, `build`, `typecheck` scripts in the task graph.
-- Use dev port `3000`.
-- Docs: https://nextjs.org/docs
-
-#### api — Gin
-
-- Scaffold `apps/api` as a Gin api service using its official generator, then remove generated sample content.
-- Expose a single `GET /health` endpoint; no domain endpoints.
-- Expose `dev`, `build`, `lint` and `test` tasks for `api` through Task / just.
-- Use dev port `8080`.
-- Docs: https://gin-gonic.com/docs/
-
-**Validation:**
-- `web` builds.
-- `web` starts on port 3000.
-- `api` builds.
-- `api` starts on port 8080 and `/health` returns 200.
-
-### PR 3 — Data, Identity & Access
-
-**Depends on:** PR 2 (must be merged first)
-**Scope:** PostgreSQL, Redis, Clerk, Authorization, REST + OpenAPI
-**Out of scope:** everything assigned to other PRs.
-
-#### PostgreSQL
-
-- Set up sqlc for PostgreSQL (`apps/api/sqlc.yaml`) with one shared client/connection pool.
-- Manage schema changes with goose; add an empty initial migration and do not invent domain tables.
-- Read `DATABASE_URL` from the environment; document it in `.env.example` without a value.
-- Do not provision a hosted database. A local instance (e.g. Docker Compose) may be documented, not required.
-- Docs: https://www.postgresql.org/docs/current/
 
 #### Redis
 
@@ -347,16 +286,15 @@ Outside the request:
 - Docs: https://spec.openapis.org/oas/latest.html
 
 **Validation:**
-- The data layer connects to a local database when one is available; otherwise report the check as skipped.
 - The client connects to a local Redis when available; otherwise report the check as skipped.
 - A local sign-up → sign-in → sign-out round trip works when credentials are present.
 - An anonymous request to a protected route is rejected with 401 or a redirect.
 - A unit test proves a user cannot read a resource they do not own or are not allowed to access.
 - `web` calls the `health` contract with full type checking.
 
-### PR 4 — Cross-cutting Runtime
+### PR 3 — Cross-cutting Runtime
 
-**Depends on:** PR 3 (must be merged first)
+**Depends on:** PR 2 (must be merged first)
 **Scope:** Rendering & HTTP caching, Server cache, Client data cache, Errors & input validation, Structured logging, Observability, Rate limiting
 **Out of scope:** everything assigned to other PRs.
 
@@ -414,9 +352,9 @@ Outside the request:
 - Apps start normally with observability variables unset.
 - A test proves the limiter returns 429 after the limit is exceeded.
 
-### PR 5 — Integrations
+### PR 4 — Integrations
 
-**Depends on:** PR 2 (must be merged first)
+**Depends on:** nothing, start here
 **Scope:** Resend
 **Out of scope:** everything assigned to other PRs.
 
@@ -427,9 +365,9 @@ Outside the request:
 **Validation:**
 - A unit test asserts the development fallback logs instead of sending.
 
-### PR 6 — Quality & Testing
+### PR 5 — Quality & Testing
 
-**Depends on:** PR 2 (must be merged first)
+**Depends on:** nothing, start here
 **Scope:** TypeScript lint & format (Biome), TypeScript tests (Vitest), Go lint & format (golangci-lint), Go tests (go test), Lefthook, Playwright
 **Out of scope:** everything assigned to other PRs.
 
@@ -477,9 +415,9 @@ Outside the request:
 - A commit with a lint error is blocked locally.
 - End-to-end tests pass in headless mode.
 
-### PR 7 — CI & Delivery
+### PR 6 — CI & Delivery
 
-**Depends on:** PR 6 (must be merged first)
+**Depends on:** PR 5 (must be merged first)
 **Scope:** GitHub Actions
 **Out of scope:** everything assigned to other PRs.
 

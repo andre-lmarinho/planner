@@ -1,5 +1,5 @@
 import { ECOSYSTEMS } from '../catalog/ecosystems.js';
-import { decisionsFor } from '../model/document.ts';
+import { decisionOn } from '../model/document.ts';
 import { unique } from '../shared/data.ts';
 import { byId } from './dom.js';
 import { ecoIcon } from './icons.js';
@@ -23,7 +23,7 @@ function formSteps({units, an, errs, blockers, order, flows, prompt}){
 }
 function documentSteps({doc, analysis:{evaluation, issues}, prs, prompt}){
   const unmet = doc.requirements.filter(r => !evaluation.requirements[r.id].met);
-  const undecided = doc.pieces.filter(p => p.status === 'proposed' && (decisionsFor(doc, p.id)[0] || {outcome:'pending'}).outcome === 'pending').length;
+  const undecided = doc.pieces.filter(p => p.status === 'proposed' && (decisionOn(doc, p.id) || {outcome:'pending'}).outcome === 'pending').length;
   const count = level => issues.filter(i => i.level === level).length, blocks = count('block'), warnings = count('warn');
   return [
     ['ok', 'Document', `${doc.pieces.length} pieces`],

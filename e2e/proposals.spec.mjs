@@ -86,3 +86,27 @@ test('a button works at the first click, straight from the field that was being 
   await page.click('.deced [data-v="adopt"]');
   expect(await prs(page)).toEqual(['Add Meilisearch']);
 });
+
+test('the keyboard goes on from the field it leaves and the button it presses', async ({ page }) => {
+  await openTuristar(page);
+  await page.click('[data-propopen]');
+  await page.click('[data-propgo]');
+  const focused = () => page.evaluate(() => { const el = document.activeElement; return { ...el.dataset }; });
+  await page.locator('.deced [data-decf="question"]').focus();
+  await page.keyboard.type('Search?');
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(50); // the redraw comes after the focus moves
+  const next = await focused();
+  expect(Object.keys(next)).not.toEqual([]);
+  expect(next).not.toHaveProperty('decf', 'question');
+  // A click in the middle of another field writes there.
+  await page.fill('.deced [data-decf="reason"]', 'x'.repeat(40));
+  await page.locator('.deced [data-decf="question"]').pressSequentially('!');
+  await page.locator('.deced [data-decf="reason"]').click({ position: { x: 90, y: 14 } });
+  await page.waitForTimeout(50);
+  await page.keyboard.type('Z');
+  await expect(page.locator('.deced [data-decf="reason"]')).toHaveValue(/^x+Zx*$/);
+  await page.locator('.deced [data-v="adopt"]').focus();
+  await page.keyboard.press('Enter');
+  expect(await focused()).toMatchObject({ v: 'adopt' });
+});

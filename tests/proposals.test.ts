@@ -66,3 +66,10 @@ test('an application can be proposed, and connected to an existing piece; a prop
   dropConnection(doc, 'web-db-privileged');
   assert.ok(doc.connections.some((x) => x.id === 'web-db-privileged'), 'an existing connection is never dropped this way');
 });
+
+test('a connection being removed can be proposed again', () => {
+  const doc = turistar(), { from, to, kind, id } = doc.connections[0]!;
+  assert.equal(addConnection(doc, from, to, kind), id, 'one that stays is not repeated');
+  doc.connections[0]!.status = 'removing';
+  assert.notEqual(addConnection(doc, from, to, kind), id);
+});

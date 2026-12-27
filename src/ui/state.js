@@ -23,7 +23,9 @@ function readSaved(source){
 const noEditors = () => ({reqEdit:null, decEdit:null, justify:null, proposal:null, removal:null, connection:{}});
 
 const HASH = new URLSearchParams(location.hash.slice(1));
-const config = readSaved('form') || example().value, doc = readSaved('document');
+/** The form saved in this browser, or the example. */
+export const ownForm = () => readSaved('form') || example().value;
+const config = ownForm(), doc = readSaved('document');
 if (STRATEGIES[HASH.get('strategy')]) config.strategy = HASH.get('strategy');
 
 export const state = {

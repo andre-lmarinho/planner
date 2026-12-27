@@ -41,3 +41,11 @@ test('hovering a block of the prompt lights what it is about, in every lens that
     await expect(page.locator('#cv')).not.toHaveClass(/focus/);
   }
 });
+
+test('lighting one piece dims every other, the deferred ones too', async ({ page }) => {
+  await openPage(page, { hash: await link('doc', TURISTAR, true) });
+  await page.locator('#gSystem .n[data-id="posthog"]').click();
+  const opacity = (id) => page.locator(`#gSystem .n[data-id="${id}"]`).evaluate((el) => +getComputedStyle(el).opacity);
+  await expect.poll(() => opacity('wikidata')).toBeCloseTo(0.16);
+  await expect.poll(() => opacity('offline-store')).toBeCloseTo(0.16);
+});

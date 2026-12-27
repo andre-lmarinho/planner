@@ -11,6 +11,8 @@ interface Runner { pm: string; run: string }
  */
 export interface Technology {
   label: string;
+  /** What a map with little room calls it. */
+  short?: string;
   /** Simple Icons slug. */
   icon?: string;
   desc?: string;
@@ -32,9 +34,12 @@ export interface Technology {
   roles?: AppRole[]; server?: boolean; ssg?: boolean; react?: boolean; cache?: string; port?: number;
   /** Toolchains: how it installs, and what goes before a command it runs. Tools: the check, a function when it runs through the package manager. */
   install?: string; run?: string; cmd?: string | ((x: Runner) => string);
-  db?: 'any' | 'sql' | 'mongo'; migrate?: string;
-  /** Identity: an identity provider outside the app, one that stores users in the database. */
-  managed?: boolean; needsDb?: boolean;
+  /** Databases: the language they speak. Data access: the ones it works with. */
+  speaks?: 'sql' | 'mongo'; db?: 'any' | 'sql' | 'mongo'; migrate?: string;
+  /** Identity: it stores users in the database. */
+  needsDb?: boolean;
+  /** Hosting: it serves through its own CDN. Error tracking: each deployment is a release in it. */
+  cdn?: boolean; releases?: boolean;
   /** Jobs: consumed by a worker application of the same language, and where the queue lives. */
   worker?: boolean; backend?: 'redis' | 'postgres' | 'db' | 'temporal' | 'managed';
 }
@@ -141,10 +146,10 @@ const TECH: Entries = {
   }),
 
   ...slot('db', {
-    postgres: { label: 'PostgreSQL', icon: 'postgresql', desc: 'Relational, server', docs: 'https://www.postgresql.org/docs/current/' },
-    mysql: { label: 'MySQL', icon: 'mysql', desc: 'Relational, server', docs: 'https://dev.mysql.com/doc/' },
-    sqlite: { label: 'SQLite', icon: 'sqlite', desc: 'Local file', runBy: 'in-app', upkeep: ['migrations', 'backups of the database file'], docs: 'https://www.sqlite.org/docs.html' },
-    mongodb: { label: 'MongoDB', icon: 'mongodb', desc: 'Documents', upkeep: ['indexes', 'backups'], docs: 'https://www.mongodb.com/docs/' },
+    postgres: { label: 'PostgreSQL', icon: 'postgresql', desc: 'Relational, server', speaks: 'sql', docs: 'https://www.postgresql.org/docs/current/' },
+    mysql: { label: 'MySQL', icon: 'mysql', desc: 'Relational, server', speaks: 'sql', docs: 'https://dev.mysql.com/doc/' },
+    sqlite: { label: 'SQLite', icon: 'sqlite', desc: 'Local file', speaks: 'sql', runBy: 'in-app', upkeep: ['migrations', 'backups of the database file'], docs: 'https://www.sqlite.org/docs.html' },
+    mongodb: { label: 'MongoDB', icon: 'mongodb', desc: 'Documents', speaks: 'mongo', upkeep: ['indexes', 'backups'], docs: 'https://www.mongodb.com/docs/' },
   }, { runBy: 'either', env: ['DATABASE_URL'], upkeep: ['migrations', 'backups'] }),
 
   // Data access of the main server. `db`: the databases it works with.
@@ -198,7 +203,7 @@ const TECH: Entries = {
     workos: { label: 'WorkOS AuthKit', desc: 'Managed, enterprise SSO', ecos: ['ts', 'python', 'go', 'ruby', 'php', 'jvm', 'dotnet'], env: ['WORKOS_API_KEY', 'WORKOS_CLIENT_ID'], docs: 'https://workos.com/docs' },
     auth0: { label: 'Auth0', icon: 'auth0', desc: 'Managed, OIDC', env: ['AUTH0_DOMAIN', 'AUTH0_CLIENT_ID', 'AUTH0_CLIENT_SECRET'], docs: 'https://auth0.com/docs' },
     keycloak: { label: 'Keycloak', icon: 'keycloak', desc: 'IdP OIDC self-hosted', env: ['OIDC_ISSUER_URL', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET'], runBy: 'self-hosted', upkeep: ['an identity server to run and upgrade', 'realm and client settings'], docs: 'https://www.keycloak.org/documentation' },
-  }, { managed: true, runBy: 'managed', provides: ['email.auth-messages'], upkeep: VENDOR_AUTH }),
+  }, { runBy: 'managed', provides: ['email.auth-messages'], upkeep: VENDOR_AUTH }),
 
   ...slot('apiLayer', {
     openapi: { label: 'REST + OpenAPI', icon: 'openapiinitiative', desc: 'Contract + generated client', docs: 'https://spec.openapis.org/oas/latest.html' },
@@ -253,10 +258,10 @@ const TECH: Entries = {
   serilog: { label: 'Serilog', icon: 'dotnet', docs: 'https://serilog.net/' },
   'semantic-logger': { label: 'Semantic Logger', icon: 'ruby', docs: 'https://logger.rocketjob.io/' },
   ...slot('errorTracking', {
-    sentry: { label: 'Sentry', icon: 'sentry', desc: 'Errors + releases', env: ['SENTRY_DSN'], runBy: 'managed', upkeep: ['release and source map uploads', 'alert rules'], setup: 'Initialize Sentry in every app with its official SDK for that language; read `SENTRY_DSN` and stay disabled when it is unset.', docs: 'https://docs.sentry.io' },
+    sentry: { label: 'Sentry', releases: true, icon: 'sentry', desc: 'Errors + releases', env: ['SENTRY_DSN'], runBy: 'managed', upkeep: ['release and source map uploads', 'alert rules'], setup: 'Initialize Sentry in every app with its official SDK for that language; read `SENTRY_DSN` and stay disabled when it is unset.', docs: 'https://docs.sentry.io' },
   }),
   ...slot('tracing', {
-    opentelemetry: { label: 'OpenTelemetry', icon: 'opentelemetry', desc: 'HTTP + database, OTLP', env: ['OTEL_EXPORTER_OTLP_ENDPOINT'], runBy: 'either', upkeep: ['a collector or backend that receives the traces'], setup: 'Add OpenTelemetry instrumentation for HTTP and the database in server apps; export via OTLP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.', docs: 'https://opentelemetry.io/docs/' },
+    opentelemetry: { label: 'OpenTelemetry', short: 'OTel', icon: 'opentelemetry', desc: 'HTTP + database, OTLP', env: ['OTEL_EXPORTER_OTLP_ENDPOINT'], runBy: 'either', upkeep: ['a collector or backend that receives the traces'], setup: 'Add OpenTelemetry instrumentation for HTTP and the database in server apps; export via OTLP only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.', docs: 'https://opentelemetry.io/docs/' },
   }),
 
   ...slot('jobs', {
@@ -340,8 +345,8 @@ const TECH: Entries = {
     'gitlab-ci': { label: 'GitLab CI', icon: 'gitlab', desc: 'GitLab pipelines', file: '.gitlab-ci.yml', docs: 'https://docs.gitlab.com/ci/' },
   }),
   ...slot('deploy', {
-    vercel: { label: 'Vercel', icon: 'vercel', desc: 'One project per app', docs: 'https://vercel.com/docs' },
-    cloudflare: { label: 'Cloudflare', icon: 'cloudflare', desc: 'Workers / Pages', docs: 'https://developers.cloudflare.com/workers/' },
+    vercel: { label: 'Vercel', cdn: true, icon: 'vercel', desc: 'One project per app', docs: 'https://vercel.com/docs' },
+    cloudflare: { label: 'Cloudflare', cdn: true, icon: 'cloudflare', desc: 'Workers / Pages', docs: 'https://developers.cloudflare.com/workers/' },
     fly: { label: 'Fly.io', icon: 'flydotio', desc: 'Machines close to users', docs: 'https://fly.io/docs/' },
     railway: { label: 'Railway', icon: 'railway', desc: 'Services + databases', docs: 'https://docs.railway.com' },
     render: { label: 'Render', icon: 'render', desc: 'Web services + workers', docs: 'https://render.com/docs' },

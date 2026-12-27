@@ -1,7 +1,7 @@
 import type { AppRole, Capability, ConnectionKind, Eco, Outcome, PieceKind } from '../catalog/vocabulary.ts';
 import { frameworksFor, pieceTech } from '../catalog/tech.ts';
 import { slug, uniqueName } from '../shared/text.ts';
-import { decisionsFor, nameOfPiece, pieceById, removalDecisionId } from './document.ts';
+import { decisionOn, nameOfPiece, pieceById, removalDecisionId } from './document.ts';
 import { evaluate } from './evaluate.ts';
 import type { ArchitectureDocument, Requirement } from './types.ts';
 
@@ -94,7 +94,7 @@ export function fixesFor(doc: ArchitectureDocument, pieceId: string): Fix[] {
   const p = pieceById(doc, pieceId);
   if (!p || p.status === 'removing') return [];
   // A proposal is looked at as if its decision were adopted: what it would still miss.
-  const on = Object.fromEntries((p.status === 'proposed' ? decisionsFor(doc, pieceId)[0]?.subject.pieces || [pieceId] : []).map((id) => [id, true]));
+  const on = Object.fromEntries((p.status === 'proposed' ? decisionOn(doc, pieceId)?.subject.pieces || [pieceId] : []).map((id) => [id, true]));
   const ev = evaluate(doc, on), st = ev.pieces[pieceId];
   if (!st?.active) return [];
   const fixes: Fix[] = [];
@@ -118,7 +118,7 @@ export function fixesFor(doc: ArchitectureDocument, pieceId: string): Fix[] {
 /** Applies a fix. A piece it adds joins the open decision of the piece being fixed, if it has one. Returns the new piece or connection id. */
 export function applyFix(doc: ArchitectureDocument, fix: Fix, choice?: string): string | null {
   const p = pieceById(doc, fix.piece);
-  const open = p?.status === 'proposed' ? decisionsFor(doc, fix.piece)[0] : undefined;
+  const open = p?.status === 'proposed' ? decisionOn(doc, fix.piece) : undefined;
   const decision = open && open.outcome !== 'reject' ? open.id : undefined;
   if (fix.type === 'connect-app') return choice && fix.candidates.includes(choice) ? addConnection(doc, choice, fix.piece, fix.connection) : null;
   if (fix.type === 'add-worker') {
@@ -130,7 +130,7 @@ export function applyFix(doc: ArchitectureDocument, fix: Fix, choice?: string): 
 
 /** A pending decision for a proposed piece that has none. Returns its id. */
 export function openDecision(doc: ArchitectureDocument, pieceId: string): string {
-  const existing = decisionsFor(doc, pieceId)[0];
+  const existing = decisionOn(doc, pieceId);
   return existing ? existing.id : addBringDecision(doc, pieceId);
 }
 

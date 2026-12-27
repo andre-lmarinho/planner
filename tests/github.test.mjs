@@ -47,6 +47,8 @@ test('fetching: the text, or an error with a kind', async () => {
   await assert.rejects(fetchGithubFile(s, respond('404: Not Found', { status: 404 })), (e) => e.kind === 'not-found' && /may be private/.test(e.message));
   await assert.rejects(fetchGithubFile(s, respond('', { status: 500 })), (e) => e.kind === 'http');
   await assert.rejects(fetchGithubFile(s, async () => { throw new TypeError('Failed to fetch'); }), (e) => e.kind === 'network');
+  const elsewhere = Object.defineProperty(new Response('{}'), 'url', { value: 'https://evil.example/architecture.json' });
+  await assert.rejects(fetchGithubFile(s, async () => elsewhere), (e) => e.kind === 'http', 'an answer from another host');
   await assert.rejects(fetchGithubFile(s, respond(new Uint8Array([0xff, 0xfe, 0x00]))), (e) => e.kind === 'invalid');
   await assert.rejects(fetchGithubFile(s, respond('x'.repeat(MAX_DOCUMENT_BYTES + 1))), (e) => e.kind === 'too-large');
   await assert.rejects(fetchGithubFile(s, respond('x', { headers: { 'content-length': String(MAX_DOCUMENT_BYTES + 1) } })), (e) => e.kind === 'too-large');

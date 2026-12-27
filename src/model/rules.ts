@@ -1,6 +1,6 @@
 import type { PieceKind } from '../catalog/vocabulary.ts';
 import { pieceTech } from '../catalog/tech.ts';
-import { claimedCapabilities, decisionsFor, pieceById, removalDecision, removalDecisionId, requirementNeeds, requirementRef } from './document.ts';
+import { claimedCapabilities, decisionOn, pieceById, removalDecision, removalDecisionId, requirementNeeds, requirementRef } from './document.ts';
 import { compare, evaluate, type Evaluation } from './evaluate.ts';
 import type { ArchitectureDocument, Issue, IssueLevel } from './types.ts';
 
@@ -16,7 +16,7 @@ function structureIssues(doc: ArchitectureDocument): Issue[] {
   const lists = { pieces: doc.pieces, connections: doc.connections, requirements: doc.requirements, decisions: doc.decisions, flows: doc.flows };
   for (const [list, items] of Object.entries(lists)) {
     const seen = new Set<string>();
-    for (const x of items as { id: string }[]) { if (seen.has(x.id)) block('doc.duplicate-id', [x.id], { list }); seen.add(x.id); }
+    for (const x of items as { id: string }[]) { if (seen.has(x.id)) block('doc.duplicate-id', [list === 'requirements' ? requirementRef(x.id) : x.id], { list, id: x.id }); seen.add(x.id); }
   }
   const pieceIds = new Set(doc.pieces.map((p) => p.id));
   const reqIds = new Set(doc.requirements.map((r) => r.id));
@@ -66,7 +66,7 @@ export function analyze(doc: ArchitectureDocument): Analysis {
   for (const p of doc.pieces) {
     const st = ev.pieces[p.id]!;
     if (p.status === 'proposed') {
-      const d = decisionsFor(doc, p.id)[0];
+      const d = decisionOn(doc, p.id);
       if (!d) add('block', 'decision.missing', [p.id]);
       else if (d.outcome === 'pending') add('block', 'decision.pending', [p.id, d.id]);
       // Before deciding: what the piece would bring, compared with the system as it is.
@@ -98,7 +98,7 @@ export function analyze(doc: ArchitectureDocument): Analysis {
     const claimed = claimedCapabilities(p);
     const askedFor = doc.requirements.some((r) => r.pieces?.includes(p.id) || requirementNeeds(r).some((n) => claimed.includes(n)));
     // An adopted decision with a reason is the justification the rule asks for.
-    const justified = decisionsFor(doc, p.id).some((d) => d.outcome === 'adopt' && d.reason.trim());
+    const justified = doc.decisions.some((d) => d.subject.pieces.includes(p.id) && d.outcome === 'adopt' && d.reason.trim());
     if (planned && !askedFor) { if (!justified) add('warn', 'piece.unjustified', [p.id]); continue; }
     if (planned && !doc.requirements.some((r) => ev.requirements[r.id]!.met && ev.requirements[r.id]!.by.includes(p.id))) continue;
     const cmp = compare(doc, [p.id]);
@@ -112,7 +112,7 @@ export function analyze(doc: ArchitectureDocument): Analysis {
 
   for (const r of doc.requirements) {
     const st = ev.requirements[r.id]!;
-    if (!requirementNeeds(r).length && !r.pieces?.length) { add('warn', 'requirement.unlinked', [requirementRef(r.id)]); continue; }
+    if (!st.linked) { add('warn', 'requirement.unlinked', [requirementRef(r.id)]); continue; }
     if (!st.met) add(PRIORITY_LEVEL[r.priority], 'requirement.unmet', [requirementRef(r.id), ...st.missingPieces], { priority: r.priority });
   }
   if (!doc.requirements.length) add('warn', 'project.no-requirements', [doc.project.id]);

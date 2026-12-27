@@ -6,7 +6,6 @@ import type { Analysis } from '../src/model/rules.ts';
 import { parseDocument } from '../src/model/serialize.ts';
 import type { ArchitectureDocument } from '../src/model/types.ts';
 import { clone } from '../src/shared/data.ts';
-import { scenario } from './scenarios.mjs';
 
 const fixture = (name: string) => fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 
@@ -14,13 +13,14 @@ const fixture = (name: string) => fs.readFileSync(new URL(`./fixtures/${name}`, 
 export const turistarText = fixture('turistar.architecture.json');
 export const turistar = (): ArchitectureDocument => parseDocument(turistarText);
 
-/** The plan of a scenario of the form, after an edit of its answers. */
-export function planScenario(name: string, edit: (c: any) => void = () => {}) {
-  const c = scenario(name);
-  edit(c);
-  return planFromConfig(c);
-}
-export const defaults = (extra: object = {}): Record<string, any> => ({ ...clone(DEFAULT), ...extra });
+export type Config = Record<string, any>;
+export type Plan = ReturnType<typeof planFromConfig>;
+/** The example of the form, with other answers. */
+export const defaults = (answers: Config = {}): Config => ({ ...clone(DEFAULT), ...answers });
+export const planOf = (answers: Config = {}): Plan => planFromConfig(defaults(answers));
+/** An application of the form. */
+export const app = (id: string, name: string, kind: string, eco: string, framework: string, extra: object = {}) => ({ id, name, kind, eco, framework, ...extra });
+export const GO_WORKER = app('a3', 'worker', 'worker', 'go', 'go-worker');
 
 export const promptOf = (doc: ArchitectureDocument): string | null => planFromDocument(doc).prompt?.text ?? null;
 export const prTitles = (text: string): string[] => [...text.matchAll(/^### PR \d+: (.+)$/gm)].map((m) => m[1]!);

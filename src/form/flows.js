@@ -1,5 +1,6 @@
 import { T } from '../catalog/tech.ts';
 import { nameOf } from './answers.js';
+import { isManaged } from './predicates.js';
 import { observabilityTools } from './units.js';
 import { AUTHZ, BOUNDARIES, INVALIDATION, METHODS, RATE_LIMIT, SESSIONS } from './wording.js';
 
@@ -55,7 +56,7 @@ function buildRequestFlow(e, has, unit){
   if (e.rendering === 'spa') client.checks.push(chk('info', 'SPA: renders in the browser', 'The SPA renders on the client and fetches data from the server contract.', 'cdn'));
   S.push(client);
   if (has('cdn')){
-    const edge = {id:'edge', kicker:'Edge', label:'CDN', sub: e.cdn === 'swr' ? 'stale-while-revalidate' : 'immutable assets', icon: ['vercel','cloudflare'].includes(e.deploy) ? e.deploy : null, checks:[]};
+    const edge = {id:'edge', kicker:'Edge', label:'CDN', sub: e.cdn === 'swr' ? 'stale-while-revalidate' : 'immutable assets', icon: T(e.deploy).cdn ? e.deploy : null, checks:[]};
     if (e.cdn === 'swr') edge.checks.push(chk('cache', 'HIT on public pages (SWR)', 'The CDN serves public, non-personalized responses from cache with stale-while-revalidate; personalized responses bypass it.', 'cdn', {hit:'HIT CDN'}));
     else edge.checks.push(chk('info', 'Only static assets cached', 'The CDN caches fingerprinted static assets only; HTML and data always reach the app.', 'cdn'));
     if (e.authBoundary === 'middleware' && has('auth')) edge.checks.push(chk('auth', 'Middleware: no session → redirect', 'Middleware redirects requests without a session as a fast path (not the security boundary).', 'auth', {code:'302'}));
@@ -118,7 +119,7 @@ function buildWriteFlow(e, has, unit){
 }
 function buildAuthFlow(e, has){
   if (!has('auth')) return null;
-  const t = T(e.auth), managed = !!t.managed, S = [];
+  const t = T(e.auth), managed = isManaged(e), S = [];
   const user = clientStation(e, 'Sign-in screen');
   user.kicker = 'User';
   e.authMethods.forEach(m => user.checks.push(chk('auth', METHODS[m].screen, `Users can sign in with ${METHODS[m].text}.`, 'auth')));
@@ -194,7 +195,7 @@ function buildDeliveryFlow(e, has, unit){
   S.push({id:'merge', kicker:'Main branch', label:'Merge', sub:'main', checks:[]});
   if (has('deploy')){
     const d = [chk('info', 'Secrets by name, at the provider', 'Secrets live in the hosting provider and are referenced by name.', 'deploy')];
-    if (e.errorTracking === 'sentry') d.push(chk('info', 'Sentry release', 'Each deployment creates a Sentry release so errors map to commits.', 'observability'));
+    if (T(e.errorTracking).releases) d.push(chk('info', `${nameOf(e.errorTracking)} release`, `Each deployment creates a ${nameOf(e.errorTracking)} release so errors map to commits.`, 'observability'));
     S.push({id:'deploy', kicker:'Deploy', label:nameOf(e.deploy), sub:'no automatic deploy in the bootstrap', icon:e.deploy, checks:d});
   } else if (e.deploy === 'undecided') {
     S.push({id:'deploy', kicker:'Deploy', label:'To decide', sub:'pending decision', checks:[chk('guard', 'Target not decided yet', 'The deployment target is unresolved; no hosting is configured.', 'gap:deploy')]});

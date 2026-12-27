@@ -2,7 +2,7 @@ import { asksForGithub, fetchGithubFile, githubError, githubFragment, githubPage
 import { readShareFragment, shareFragment, sharedKind } from '../share/link.js';
 import { esc } from '../shared/text.ts';
 import { byId, toast } from './dom.js';
-import { confirmReplace, drawPrevious, replaceWork } from './replace.js';
+import { replaceWork } from './replace.js';
 import { currentWork, state, update } from './state.js';
 import { readWork, SOURCES, textOf } from './work.js';
 
@@ -12,23 +12,20 @@ const pageUrl = () => location.href.split('#')[0];
 const outside = 'target="_blank" rel="noopener noreferrer"';
 const atRef = ({ref}) => ref ? ` at <code>${esc(ref)}</code>` : '';
 
-/** Read-only, nothing is edited or saved. `origin`: the repository the architecture came from, if it came from one. */
-function setReadOnly(on, origin = null){
-  state.readOnly = on; state.origin = origin;
-  document.body.classList.toggle('readonly', on);
-  readBar.hidden = !on;
+/** Says that the page is read-only and where its architecture came from. A share box made before no longer says what is open, so it closes. */
+export function drawLink(){
+  const {readOnly, origin} = state;
+  document.body.classList.toggle('readonly', readOnly);
+  if (!readOnly) document.documentElement.classList.remove('fits-phone');
+  readBar.hidden = !readOnly;
   byId('readwhat').innerHTML = origin
     ? `Read-only view of <code>${esc(origin.path)}</code> from <a href="${esc(githubPageUrl(origin))}" ${outside}>${esc(origin.owner)}/${esc(origin.repo)}</a>${atRef(origin)}. Nothing is saved in this browser.`
     : 'Read-only view of a shared architecture: nothing here can be changed or is saved in this browser.';
-  drawPrevious();
+  closeShare();
 }
 const leaveLink = () => history.replaceState(null, '', pageUrl());
 readBar.addEventListener('click', ev => {
-  if (!ev.target.closest('[data-editcopy]')) return;
-  const replaced = confirmReplace(currentWork(), 'Making an editable copy');
-  if (!replaced) return;
-  setReadOnly(false); leaveLink(); update(); replaced();
-  toast('Editable copy saved in this browser');
+  if (ev.target.closest('[data-editcopy]') && replaceWork(currentWork(), {asking:'Making an editable copy', message:'Editable copy saved in this browser'})) leaveLink();
 });
 
 function rowHTML([id, title, hint, link]){
@@ -59,29 +56,26 @@ shareBox.addEventListener('click', async ev => {
 });
 byId('btnShare').addEventListener('click', () => shareBox.classList.contains('on') ? closeShare() : openShare());
 
-/** The page opened read-only for a link that is still on its way. */
+/** The page opened read-only for a link, and none has opened yet. */
 let expected = false;
-/** The link turned out not to open: the page goes back to the work saved in this browser. */
-function showOwnWork(){
-  setReadOnly(false); leaveLink(); update();
-  document.documentElement.classList.remove('fits-phone');
-}
+/** Counts the links opened: only the last one may still change the page. */
+let latest = 0;
 /** Opens the architecture that travels inside a link. An editable one becomes this browser's own work, so its address goes back to the plain page. */
 async function openShared(){
-  const {readOnly, origin} = state;
-  let shared, next;
+  const run = ++latest;
+  showCard('');
+  let opened = false, shared;
   try {
     shared = await readShareFragment(location.hash);
-    next = readWork({source:Object.keys(SOURCES).find(s => SOURCES[s].linkKind === shared.kind), text:shared.text});
-  } catch (e){
-    if (expected) showOwnWork();
-    return toast(`Could not open the link: ${e.message}`);
-  }
-  setReadOnly(shared.read);
-  const opened = replaceWork(next, {asking:'Opening this link', message: shared.read ? 'Read-only view of a shared architecture' : 'Shared architecture opened as your copy'});
-  if (!opened) expected ? showOwnWork() : setReadOnly(readOnly, origin);
-  if (!shared.read) leaveLink();
-  if (opened) closeShare();
+    if (run !== latest) return;
+    const next = readWork({source:Object.keys(SOURCES).find(s => SOURCES[s].linkKind === shared.kind), text:shared.text});
+    opened = replaceWork(next, {readOnly:shared.read, asking:'Opening this link', message: shared.read ? 'Read-only view of a shared architecture' : 'Shared architecture opened as your copy'});
+  } catch (e){ if (run === latest) toast(`Could not open the link: ${e.message}`); }
+  // The page opened read-only for this link: it goes back to the work saved in this browser.
+  const back = !opened && expected && run === latest;
+  if (opened || back) expected = false;
+  if (back){ state.readOnly = false; update(); }
+  if (back || (shared && !shared.read)) leaveLink();
 }
 
 const PROBLEM = {'not-found':'File not found', invalid:'This architecture.json cannot be opened', 'too-large':'The file is too large', network:'GitHub could not be reached', http:'GitHub did not send the file', link:'This link is not valid'};
@@ -94,12 +88,10 @@ function problemCard({kind, message}, spec){
       ${spec ? `<p class="muted">Repository: <a href="https://github.com/${esc(spec.owner)}/${esc(spec.repo)}" ${outside}>github.com/${esc(spec.owner)}/${esc(spec.repo)}</a></p>` : ''}
       <div class="ghact">${spec && !FINAL.includes(kind) ? '<button class="btn primary" data-ghretry="1">Try again</button>' : ''}<a class="btn" href="${esc(pageUrl())}">Open the planner</a></div></div>`;
 }
-let latest = 0;
 /** Opens the architecture.json of a public repository, read-only, without touching the work saved in this browser. */
 async function openGithub(){
   const run = ++latest;
   let spec = null;
-  setReadOnly(true);
   try {
     try { spec = readGithubFragment(location.hash); } catch (e){ throw githubError('link', e.message); }
     showCard(loadingCard(spec));
@@ -109,8 +101,8 @@ async function openGithub(){
     try { next = readWork({source:'document', text}); }
     catch (e){ throw githubError('invalid', `${spec.path} in ${spec.owner}/${spec.repo} is not a valid architecture document: ${e.message}`); }
     showCard('');
-    if (!replaceWork(next)) throw githubError('invalid', 'It could not be drawn.');
-    setReadOnly(true, spec); closeShare();
+    if (!replaceWork(next, {readOnly:true, origin:spec})) throw githubError('invalid', 'It could not be drawn.');
+    expected = false;
   } catch (e){ if (run === latest) showCard(problemCard(e, spec)); }
 }
 loading.addEventListener('click', ev => { if (ev.target.closest('[data-ghretry]')) openGithub(); });
@@ -118,13 +110,12 @@ loading.addEventListener('click', ev => { if (ev.target.closest('[data-ghretry]'
 export async function openLink(){
   if (asksForGithub(location.hash)) await openGithub();
   else if (sharedKind(location.hash)) await openShared();
-  expected = false;
 }
 /** Before the first drawing: a page that is about to show a read-only link is read-only from the start. */
 export function expectLink(){
   const github = asksForGithub(location.hash), shared = sharedKind(location.hash);
   if (!github && !(shared && shared.read)) return;
-  setReadOnly(true); expected = true;
+  state.readOnly = expected = true;
   // A phone lays the presentation out at its own width from the start, not at the editor's.
   if (github || shared.kind === SOURCES.document.linkKind) document.documentElement.classList.add('fits-phone');
 }

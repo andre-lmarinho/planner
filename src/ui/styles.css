@@ -208,7 +208,7 @@ input,textarea{font:inherit;color:inherit}
 .e.req{stroke:#e9dfc655;stroke-dasharray:1 4;stroke-linecap:round;stroke-width:1.6}
 .e.gapl{stroke:#f5c04a88;stroke-dasharray:4 4}
 .e.pr{stroke:#5b6372;stroke-width:1.5}
-svg.focus .n{opacity:.16}
+svg.focus .n:not(.hl){opacity:.16}
 svg.focus .n.hl{opacity:1}
 svg.focus .e{opacity:.05}
 svg.focus .e.hl{opacity:1;stroke:#c9ced8}

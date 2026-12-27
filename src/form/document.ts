@@ -1,11 +1,12 @@
 import { APP_ROLE_PROVIDES } from '../catalog/capabilities.ts';
 import { requirementById } from '../catalog/requirements.ts';
 import { SLOTS, type Slot } from '../catalog/slots.ts';
-import { pieceTech, T } from '../catalog/tech.ts';
+import { pieceTech } from '../catalog/tech.ts';
 import type { AppRole, Capability, ConnectionKind, Eco, PieceKind, Priority } from '../catalog/vocabulary.ts';
 import { unique } from '../shared/data.ts';
 import { slug } from '../shared/text.ts';
 import { pieceById, pieceLabel } from '../model/document.ts';
+import { DEFAULT_CONNECTION } from '../model/edit.ts';
 import type { ArchitectureDocument, Connection, Decision, Piece, Requirement } from '../model/types.ts';
 import { chosen, isCustom } from './answers.js';
 
@@ -117,8 +118,8 @@ export function documentFromForm(e: Record<string, any>): FormDocument {
     connect(host, PIECE_ID.jobs, 'publishes');
     for (const w of e.consumers as App[]) connect(appId(w), PIECE_ID.jobs, 'consumes');
   }
-  for (const [slot, kind] of [['storage', 'writes'], ['email', 'calls'], ['payments', 'calls']] as const) if (addAnswer(slot, PIECE_ID[slot], slot, e[slot])) connect(host, PIECE_ID[slot], kind);
-  for (const slot of ['errorTracking', 'tracing'] as const) if (addAnswer('observability', PIECE_ID[slot], slot, e[slot])) connect(host, PIECE_ID[slot], 'publishes');
+  for (const slot of ['storage', 'email', 'payments'] as const) if (addAnswer(slot, PIECE_ID[slot], slot, e[slot])) connect(host, PIECE_ID[slot], DEFAULT_CONNECTION[slot]!);
+  for (const slot of ['errorTracking', 'tracing'] as const) if (addAnswer('observability', PIECE_ID[slot], slot, e[slot])) connect(host, PIECE_ID[slot], DEFAULT_CONNECTION.observability!);
   addAnswer('ci', PIECE_ID.ci, 'ci', e.ci);
   if (addAnswer('deploy', PIECE_ID.deploy, 'deploy', e.deploy)) for (const a of e.apps as App[]) if (a.kind !== 'mobile') connect(PIECE_ID.deploy, appId(a), 'deploys');
 

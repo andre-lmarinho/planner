@@ -1,6 +1,6 @@
 import { FLOW_META } from '../../form/flows.js';
 import { STRATEGIES } from '../../form/strategies.js';
-import { nodesOfRef } from '../../model/document.ts';
+import { isRequirementRef, nodesOfRef } from '../../model/document.ts';
 import { byId, hideTip, leftFor, moveTip, onShortcut, showTip } from '../dom.js';
 import { plural } from '../html.js';
 import { state } from '../state.js';
@@ -68,7 +68,7 @@ export function light(ids){ lit = ids || []; relight(); }
 /** Lights what a block of the prompt is about: in the form it names scopes of the plan, which the system lens shows as pieces. */
 export function lightPrompt(refs){
   const {scopeOf} = state.plan;
-  light(scopeOf && shownLens() === 'system' ? refs.flatMap(ref => ref.startsWith('req:') ? [ref] : [...scopeOf.keys()].filter(piece => scopeOf.get(piece) === ref)) : refs);
+  light(scopeOf && shownLens() === 'system' ? refs.flatMap(ref => isRequirementRef(ref) ? [ref] : [...scopeOf.keys()].filter(piece => scopeOf.get(piece) === ref)) : refs);
 }
 export function setLens(lens){
   if (!available(lens)) return;

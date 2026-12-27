@@ -1,11 +1,22 @@
 import { state, update } from './state.js';
 
-/* Leaving a text field redraws what depends on it, but not while the pointer is pressed: the button it is on would be replaced before its click arrives. */
+/** Draws again and gives the focus, and the place in the text, back to the control that had it, when the drawing put a new one in its place. */
+function keepingFocus(draw){
+  const had = document.activeElement, names = [...had.attributes].filter(a => a.name.startsWith('data-')), {selectionStart:from, selectionEnd:to} = had;
+  draw();
+  if (had.isConnected || !names.length) return;
+  const same = document.querySelector(had.localName + names.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(''));
+  if (!same) return;
+  same.focus({preventScroll:true});
+  if (from != null) same.setSelectionRange(from, to);
+}
+/* Leaving a text field redraws what depends on it, once the focus is where it was going and not while the pointer is pressed: the button it is on would be replaced before its click arrives. */
 let pressed = false, stale = false;
-const redrawStale = () => { if (stale) updated(); };
-function updated(options){ stale = false; update(options); }
-addEventListener('pointerdown', () => { pressed = true; }, true);
-for (const released of ['pointerup', 'pointercancel']) addEventListener(released, () => { pressed = false; setTimeout(redrawStale); }, true);
+const redrawStale = () => { if (stale && !pressed) updated(); };
+function updated(options){ stale = false; keepingFocus(() => update(options)); }
+// After a touch the browser sends mousedown and mouseup again, and focus leaves the field only then.
+for (const press of ['pointerdown', 'mousedown']) addEventListener(press, () => { pressed = true; }, true);
+for (const released of ['pointerup', 'pointercancel', 'mouseup']) addEventListener(released, () => { pressed = false; setTimeout(redrawStale); }, true);
 
 /** The tables of each root, to know which controls change the work. */
 const tablesOf = new Map();
@@ -38,7 +49,7 @@ export function bindActions(root, tables, redraw){
     if (!el) return;
     const go = find(t.go, el), look = find(t.look, el);
     if (go) return t.go[go](el.dataset[go], el);
-    if (look){ const after = t.look[look](el.dataset[look], el); redraw(); return finish(after); }
+    if (look){ const after = t.look[look](el.dataset[look], el); keepingFocus(redraw); return finish(after); }
     editing(t.edit, el);
   });
   const isSelect = el => el.tagName === 'SELECT';
@@ -48,7 +59,7 @@ export function bindActions(root, tables, redraw){
     if (isSelect(el)) return editing(t.pick, el);
     if (state.readOnly || !find(t.type, el)) return;
     stale = true;
-    if (!pressed) redrawStale();
+    setTimeout(redrawStale);
   });
   root.addEventListener('keydown', ev => {
     const t = tables(), name = ev.key === 'Enter' && find(t.enter, ev.target);

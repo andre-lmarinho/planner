@@ -58,3 +58,14 @@ test('an existing system gets no appendix: its rule already says to update the f
   assert.equal(appendix(existing), null);
   assert.doesNotMatch(existing, /Also in this PR/);
 });
+
+test('the appendix sits in a fence longer than any in its texts', () => {
+  const p = planFromConfig(defaults({ customRequirements: [{ id: 'r1', text: 'Show ```json {} ``` and ```` in a page' }] }));
+  assert.match(p.prompt!.text, /\n`{5}json\n/);
+  assert.equal(parseDocument(appendix(p.prompt!.text)!).requirements.find((r) => r.id === 'free-r1')!.text, 'Show ```json {} ``` and ```` in a page');
+});
+
+test('an empty document says what it does not have, instead of leaving it out', () => {
+  const text = promptOf({ schemaVersion: 1, project: { id: 't', name: 'T', mode: 'existing' }, strategies: {}, pieces: [], connections: [], requirements: [], decisions: [], flows: [] })!;
+  for (const line of ['No requirements are declared.', 'No decisions are recorded.', '## 4. Changes\n\nNone.', '- [ ] Nothing to deliver: no change is planned.']) assert.ok(text.includes(line), line);
+});

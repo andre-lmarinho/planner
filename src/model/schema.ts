@@ -64,7 +64,7 @@ export function checkDocument(d: unknown): void {
     c.text(`${w}.reason`, x.reason, { required: true });
     c.oneOf(`${w}.outcome`, x.outcome, OUTCOMES);
     c.text(`${w}.condition`, x.condition);
-    c.texts(`${w}.requirements`, x.requirements);
+    c.ids(`${w}.requirements`, x.requirements);
     c.texts(`${w}.alternatives`, x.alternatives);
     c.text(`${w}.decidedBy`, x.decidedBy);
     c.text(`${w}.decidedOn`, x.decidedOn);

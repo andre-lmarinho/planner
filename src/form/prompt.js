@@ -1,6 +1,7 @@
 import { ECOSYSTEMS } from '../catalog/ecosystems.js';
 import { ROLES } from '../catalog/roles.js';
 import { T } from '../catalog/tech.ts';
+import { requirementRef } from '../model/document.ts';
 import { clone, unique } from '../shared/data.ts';
 import { code as C, fingerprintOf } from '../shared/text.ts';
 import { chosen, docsOf, isCustom, nameOf } from './answers.js';
@@ -92,7 +93,7 @@ export function generatePrompt(c, {e, units, plan, an, flows, requirements, deci
       const status = r.met ? `addressed by ${r.by.join(', ')}`
         : r.linked ? `**unresolved**${r.missingPieces.length ? `: depends on ${r.missingPieces.join(', ')}, which is not in this architecture` : ', see Architecture Decisions'}`
         : null;
-      const refs = ['req:'+r.id, ...an.gaps.filter(g => g.id === 'gap:'+r.id).map(g => g.id)];
+      const refs = [requirementRef(r.id), ...an.gaps.filter(g => g.id === 'gap:'+r.id).map(g => g.id)];
       if (status) P(`- [${r.met ? 'x' : ' '}] ${head} → ${status}`, refs);
       else P(`- ${head} *(free-text requirement, not linked to any piece: keep the architecture compatible with it; do not implement it in this bootstrap)*`, refs);
       if (r.acceptance) P(`  - Acceptance: ${r.acceptance}`, refs);
@@ -161,7 +162,7 @@ export function generatePrompt(c, {e, units, plan, an, flows, requirements, deci
   P('### Unresolved decisions'); gap();
   if (!an.gaps.length) P('- None.');
   for (const g of an.gaps){
-    if (g.req) P(`- **${g.en}:** required by “${g.req.text}”, but nothing was selected. Do not pick a technology on your own; document the gap and report it.`, [g.id, 'req:'+g.req.id]);
+    if (g.req) P(`- **${g.en}:** required by “${g.req.text}”, but nothing was selected. Do not pick a technology on your own; document the gap and report it.`, [g.id, requirementRef(g.req.id)]);
     else if (deferral) P(`- **Deployment target:** deferred. ${deferral.reason} Reopen when: ${deferral.condition} Do not configure any hosting or deployment.`, [g.id]);
     else P('- **Deployment target:** not decided. Do not configure any hosting or deployment. Mention it in the completion report.', [g.id]);
   }
@@ -268,7 +269,7 @@ export function generatePrompt(c, {e, units, plan, an, flows, requirements, deci
   const verifiable = requirements.filter(r => r.met && r.priority === 'must' && r.acceptance);
   if (verifiable.length){
     P('### Acceptance criteria (must-have requirements)'); gap();
-    for (const r of verifiable) P(`- [ ] ${r.acceptance}`, ['req:'+r.id]);
+    for (const r of verifiable) P(`- [ ] ${r.acceptance}`, [requirementRef(r.id)]);
     gap();
   }
   P('### Documentation'); gap();

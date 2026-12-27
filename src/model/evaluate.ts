@@ -1,7 +1,7 @@
 import type { Capability, Condition, Eco } from '../catalog/vocabulary.ts';
 import { CAPABILITY_REQUIRES } from '../catalog/capabilities.ts';
 import { pieceTech } from '../catalog/tech.ts';
-import { claimedCapabilities, decisionsFor, pieceById, requirementNeeds } from './document.ts';
+import { claimedCapabilities, decisionOn, pieceById, requirementNeeds } from './document.ts';
 import type { ArchitectureDocument, Piece } from './types.ts';
 
 /** Overrides force pieces in (true) or out (false) of the target state, as a decision would. */
@@ -11,7 +11,7 @@ function isActive(doc: ArchitectureDocument, p: Piece, overrides: Overrides): bo
   if (p.id in overrides) return !!overrides[p.id];
   if (p.status === 'existing') return true;
   if (p.status === 'removing') return false;
-  return decisionsFor(doc, p.id)[0]?.outcome === 'adopt';
+  return decisionOn(doc, p.id)?.outcome === 'adopt';
 }
 
 interface PieceState {
@@ -25,7 +25,8 @@ interface PieceState {
   supportedBy: string[];
 }
 
-interface RequirementState { met: boolean; by: string[]; missing: Capability[]; missingPieces: string[] }
+/** `linked`: it names what meets it, a capability or a piece. */
+interface RequirementState { linked: boolean; met: boolean; by: string[]; missing: Capability[]; missingPieces: string[] }
 
 export interface Evaluation {
   pieces: Record<string, PieceState>;
@@ -109,7 +110,7 @@ export function evaluate(doc: ArchitectureDocument, overrides: Overrides = {}): 
     const missingPieces = (r.pieces || []).filter((id) => !pieces[id]?.ok);
     (r.pieces || []).filter((id) => pieces[id]?.ok).forEach((x) => by.add(x));
     const linked = !!(needs.length || r.pieces?.length);
-    requirements[r.id] = { met: linked && !missing.length && !missingPieces.length, by: [...by].sort(), missing, missingPieces };
+    requirements[r.id] = { linked, met: linked && !missing.length && !missingPieces.length, by: [...by].sort(), missing, missingPieces };
   }
 
   return { pieces, requirements, connections: conns.map((c) => c.id).sort(), requiredBy };

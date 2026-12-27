@@ -2,7 +2,7 @@ import { ROLES } from '../catalog/roles.js';
 import { T } from '../catalog/tech.ts';
 import { KIND_LABEL as KIND_NAMES } from '../catalog/vocabulary.ts';
 import { CATEGORIES } from '../form/sections.js';
-import { claimedCapabilities, decisionsFor, nameOfPiece, pieceById, pieceLabel, requirementRef } from '../model/document.ts';
+import { claimedCapabilities, decisionOn, nameOfPiece, pieceById, pieceLabel, requirementRef } from '../model/document.ts';
 import { compare } from '../model/evaluate.ts';
 import { describeIssue } from '../model/messages.ts';
 import { esc } from '../shared/text.ts';
@@ -23,7 +23,7 @@ export const kindColor = kind => CATEGORIES[KIND_CATEGORY[kind]].color;
 
 /** Where a piece stands: {id, label, settled}; settled when nothing about it is being decided. */
 export function pieceState(doc, p){
-  const decision = decisionsFor(doc, p.id)[0];
+  const decision = decisionOn(doc, p.id);
   const id = p.status === 'removing' ? 'removing' : p.status === 'existing' ? (doc.project.mode === 'new' ? 'decided' : 'existing') : decision ? decision.outcome : 'undecided';
   return {id, label: STATE_LABEL[id], settled: p.status === 'existing'};
 }
@@ -58,7 +58,7 @@ function differenceHTML(doc, active, changed){
 
 /** The card of a piece: what it is, provides and serves, what would change without it, and what the rules say about it. */
 function pieceCard(plan, p){
-  const {doc} = plan, {evaluation} = plan.analysis, {active, capabilities} = evaluation.pieces[p.id], difference = compare(doc, [p.id]), decision = decisionsFor(doc, p.id)[0];
+  const {doc} = plan, {evaluation} = plan.analysis, {active, capabilities} = evaluation.pieces[p.id], difference = compare(doc, [p.id]), decision = decisionOn(doc, p.id);
   const provides = claimedCapabilities(p).map(c => { const counts = capabilities.includes(c); return `<code class="${counts ? '' : 'nocap'}" title="${counts ? 'counts' : 'does not count: something it requires is missing'}">${esc(c)}</code>`; }).join(' ');
   const connections = doc.connections.filter(c => c.from === p.id || c.to === p.id).slice(0, 7).map(c => connectionHTML(doc, p, c)).join('');
   const serves = doc.requirements.filter(r => evaluation.requirements[r.id].by.includes(p.id)).map(r => esc(r.text)).join('; ');

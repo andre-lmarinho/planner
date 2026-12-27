@@ -1,10 +1,11 @@
-import { cap, ECOSYSTEMS } from '../catalog/ecosystems.js';
+import { ECOSYSTEMS } from '../catalog/ecosystems.js';
 import { ROLES } from '../catalog/roles.js';
 import { T } from '../catalog/tech.ts';
 import { unique } from '../shared/data.ts';
 import { code as C } from '../shared/text.ts';
 import { chosen, customNote, docsOf, isCustom, nameOf } from './answers.js';
 import { languageOf } from './configuration.js';
+import { isManaged } from './predicates.js';
 import { AUTHZ, BOUNDARIES, INVALIDATION, METHODS, OAUTH_ENV, RATE_LIMIT, RENDERING, SESSIONS, TENANCY } from './wording.js';
 
 const prefix = a => a.path === '.' ? '' : a.path + '/';
@@ -17,39 +18,21 @@ function modulePath(e, name){
   return prefix(h) + ECOSYSTEMS[h.eco].mod(name, h.framework);
 }
 
-function toolchainActs(e, eco, pm){
-  const apps = e.apps.filter(a => a.eco === eco), paths = apps.map(a => C(a.path)).join(', ');
-  const acts = [];
-  if (e.repoType === 'existing') acts.push('Reuse existing manifests and lockfiles; add only what is missing.');
-  if (isCustom(pm)) acts.push(`Use ${nameOf(pm)} (user-specified) as the ${e.ecoName(eco)} toolchain for ${paths}; follow its official documentation.`);
-  ({
-    ts:     () => acts.push(e.isMono ? `Configure ${nameOf(pm)} workspaces for ${C('apps/*')} and ${C('packages/*')}.` : 'Keep a single package at the repository root.',
-                                'Pin the Node.js version (`.nvmrc` and the `engines` field) and set the `packageManager` field.', 'Commit the lockfile.'),
-    python: () => acts.push(`Create one ${C('pyproject.toml')} per Python app (${paths}) managed by ${nameOf(pm)}.`, 'Pin the Python version (`.python-version` and `requires-python`) and commit the lockfile.'),
-    go:     () => acts.push(`Initialize one Go module per Go app (${paths}) with a meaningful module path.`, ...(apps.length > 1 ? ['Add a root `go.work` that includes every Go module.'] : []), 'Pin the Go version with the `go` and `toolchain` directives.'),
-    rust:   () => acts.push(apps.length > 1 ? 'Create a root Cargo workspace that includes every Rust crate.' : `Create the crate in ${paths}.`, 'Pin the toolchain with `rust-toolchain.toml` and commit `Cargo.lock`.'),
-    php:    () => acts.push(`Create ${C('composer.json')} for ${paths} with an explicit PHP version constraint.`, 'Commit `composer.lock`.'),
-    jvm:    () => acts.push(...({maven:[`Use the Maven wrapper (${C('mvnw')}) in ${paths}.`], gradle:[`Use the Gradle wrapper with the Kotlin DSL in ${paths}.`]}[pm] || []), 'Pin the JDK version with toolchains.'),
-    dotnet: () => acts.push('Pin the SDK with `global.json` and add a solution file that includes every .NET project.', 'Enable nullable reference types and treat warnings as errors in `Directory.Build.props`.'),
-    ruby:   () => acts.push('Pin Ruby with `.ruby-version` and commit `Gemfile.lock`.'),
-    dart:   () => acts.push('Pin the Flutter SDK version (document it or use `.fvmrc`) and commit `pubspec.lock`.'),
-    other:  () => acts.push(`Use the standard package manager, project layout and version pinning of ${e.ecoName('other')} for ${paths}.`, 'Configure its standard formatter, linter and test runner and expose them as tasks.'),
-  })[eco]();
-  return acts;
+/** What the toolchain of a language asks for and leaves at the root of the repository. */
+function toolchain(e, eco, pm){
+  const apps = e.apps.filter(a => a.eco === eco), paths = apps.map(a => C(a.path)).join(', '), {setup, files} = ECOSYSTEMS[eco];
+  const x = {mono:e.isMono, several:e.isMono && apps.length > 1, paths, pm, tool:nameOf(pm), language:e.ecoName(eco), project:e.name};
+  return {files: files ? files(x) : [], act:[
+    ...(e.repoType === 'existing' ? ['Reuse existing manifests and lockfiles; add only what is missing.'] : []),
+    ...(isCustom(pm) ? [`Use ${x.tool} (user-specified) as the ${x.language} toolchain for ${paths}; follow its official documentation.`] : []),
+    ...setup(x)]};
 }
-
-const toolchainFiles = (e, eco, pm) => ({
-  ts:() => ['.nvmrc', ...(e.isMono ? ['package.json'] : []), ...(e.isMono && pm === 'pnpm' ? ['pnpm-workspace.yaml'] : [])],
-  go:several => several ? ['go.work'] : [],
-  rust:several => several ? ['Cargo.toml'] : [],
-  dotnet:() => [`${cap(e.name || 'app')}.sln`, 'global.json'],
-}[eco] || (() => []))(e.isMono && e.apps.filter(a => a.eco === eco).length > 1);
 
 /** What reports errors and traces: the question, its answer and its short name on the map. */
 export const observabilityTools = e => [
   {q:'errorTracking', tech:e.errorTracking, use:'for error tracking in every app; stay disabled when unconfigured'},
   {q:'tracing', tech:e.tracing, use:'for tracing in server apps'},
-].filter(x => chosen(x.tech)).map(x => ({...x, short: x.tech === 'opentelemetry' ? 'OTel' : nameOf(x.tech)}));
+].filter(x => chosen(x.tech)).map(x => ({...x, short: T(x.tech).short || nameOf(x.tech)}));
 
 const REDIS_USE = {serverCache:{short:'cache', en:'server cache'}, rateLimit:{short:'rate limit', en:'rate limiting'}, jobs:{short:'queues', en:'job queues'}};
 
@@ -80,10 +63,10 @@ export function buildUnits(e){
   for (const eco of e.ecos){
     const pm = e[`pm.${eco}`] || null;
     const install = pm && !isCustom(pm) && T(pm).install;
-    add({id:'tool:'+eco, cat:'found', q: pm ? `pm.${eco}` : null, tech: pm, files: toolchainFiles(e, eco, pm), eco, area:`${e.ecoName(eco)} toolchain`,
+    add({id:'tool:'+eco, cat:'found', q: pm ? `pm.${eco}` : null, tech: pm, eco, area:`${e.ecoName(eco)} toolchain`,
       label: eco === 'ts' && e.isMono ? `${nameOf(pm)} workspaces` : pm ? nameOf(pm) : e.ecoName(eco),
       en:`${e.ecoName(eco)} toolchain${pm ? ` (${nameOf(pm)})` : ''}`, sub: eco === 'ts' ? 'Node.js' : e.ecoName(eco),
-      act: toolchainActs(e, eco, pm),
+      ...toolchain(e, eco, pm),
       val:[install ? `${C(install)} succeeds on a clean checkout.` : 'Dependencies install on a clean checkout.']});
   }
   if (hasMono) add({id:'mono', cat:'found', q:'mono', tech:e.mono, files:[T(e.mono).file], area:'Task orchestration', label:nameOf(e.mono), sub:'root tasks', deps:e.ecos.map(x => 'tool:'+x),
@@ -121,7 +104,7 @@ export function buildUnits(e){
 
   const coreDeps = () => [mainTool].concat(hasMono ? ['mono'] : [], has('env') ? ['env'] : []);
   if (chosen(e.db)){
-    const ormT = T(e.orm), ormFile = isCustom(e.orm) ? null : host.eco === 'ts' && e.isMono ? `packages/database/${ormT.file.split('/').pop()}` : prefix(host) + ormT.file;
+    const ormT = T(e.orm), ormFile = !ormT.file ? null : host.eco === 'ts' && e.isMono ? `packages/database/${ormT.file.split('/').pop()}` : prefix(host) + ormT.file;
     add({id:'db', cat:'data', q:'db', tech:e.db, area:'Database', label:nameOf(e.db), sub:`via ${nameOf(e.orm)}`, deps:coreDeps(), uses:hostDep, files:[ormFile], env:['DATABASE_URL'],
       act:[ `Set up ${nameOf(e.orm)}${customNote(e.orm)} for ${nameOf(e.db)}${customNote(e.db)}${ormFile ? ` (${C(ormFile)})` : ''} with one shared client/connection pool.`,
         ormT.migrate ? `Manage schema changes with ${ormT.migrate}; add an empty initial migration and do not invent domain tables.` : 'Do not invent collections or domain models; add only connection setup and index management.',
@@ -139,15 +122,15 @@ export function buildUnits(e){
     val:['The client connects to a local Redis when available; otherwise report the check as skipped.']});
 
   if (chosen(e.auth)){
-    const t = T(e.auth), ownOAuth = e.authMethods.includes('oauth') && !t.managed;
+    const t = T(e.auth), managed = isManaged(e), ownOAuth = e.authMethods.includes('oauth') && !managed;
     add({id:'auth', cat:'data', q:'auth', tech:e.auth, area:'Authentication', label:nameOf(e.auth), sub:e.authMethods.map(m => METHODS[m].short).join(' · ') || 'no methods',
       env:[...(t.env || []), ...(ownOAuth ? OAUTH_ENV : [])], deps:hostDep.concat(t.needsDb && has('db') ? ['db'] : []),
       act:[`Integrate ${nameOf(e.auth)}${customNote(e.auth)} in ${C(host.path)} following its official setup guide${docsOf(e.auth) ? ` (${docsOf(e.auth)})` : ''}.`,
         `Enable only these sign-in methods: ${e.authMethods.map(m => METHODS[m].text).join(', ')}. Sign-up, sign-in and sign-out only; no profile pages.`,
         SESSIONS[e.authSession].act, BOUNDARIES[e.authBoundary].act(C(host.name)),
         ownOAuth ? `Register OAuth client ids/secrets as environment variable names only (${OAUTH_ENV.map(C).join(', ')}).` : null,
-        e.authMethods.includes('magic') && !t.managed ? 'Send magic links through the email module from the Integrations scope; until it exists, log the link in development.' : null,
-        t.managed ? (t.runBy === 'self-hosted' ? 'The identity provider runs separately: document realm/client configuration, never create accounts or keys.' : 'This is a managed service: never create accounts or keys; leave dashboard configuration to the user.') : 'Generate auth tables through the data layer migration flow, not by hand.',
+        e.authMethods.includes('magic') && !managed ? 'Send magic links through the email module from the Integrations scope; until it exists, log the link in development.' : null,
+        managed ? (t.runBy === 'self-hosted' ? 'The identity provider runs separately: document realm/client configuration, never create accounts or keys.' : 'This is a managed service: never create accounts or keys; leave dashboard configuration to the user.') : 'Generate auth tables through the data layer migration flow, not by hand.',
         (t.env || []).length ? `Document ${t.env.map(C).join(', ')} in ${C('.env.example')} without values.` : null].filter(Boolean),
       val:['A local sign-up → sign-in → sign-out round trip works when credentials are present.', 'An anonymous request to a protected route is rejected with 401 or a redirect.']});
   }
@@ -255,7 +238,7 @@ export function buildUnits(e){
     const lint = e[`lint.${eco}`], test = e[`test.${eco}`], ofEco = e.apps.filter(a => a.eco === eco);
     const configFile = tool => T(tool).file && [(eco === 'ts' || ofEco.length > 1 ? '' : prefix(ofEco[0])) + T(tool).file];
     if (lint) add({id:'lint:'+eco, cat:'qual', q:`lint.${eco}`, tech:lint, eco, files:configFile(lint), area:`Lint & format (${e.ecoName(eco)})`, label:nameOf(lint), sub:`lint · ${e.ecoName(eco)}`, en:`${e.ecoName(eco)} lint & format (${nameOf(lint)})`, deps:appIds(ofEco),
-      act:[ isCustom(lint) ? `Configure ${nameOf(lint)} (user-specified) for every ${e.ecoName(eco)} app.` : T(lint).setup,
+      act:[ T(lint).setup || `Configure ${nameOf(lint)}${isCustom(lint) ? ' (user-specified)' : ''} for every ${e.ecoName(eco)} app.`,
         'Fix only formatting in files created by this bootstrap.'],
       val:['The linter reports zero errors.']});
     if (chosen(test)) add({id:'test:'+eco, cat:'qual', q:`test.${eco}`, tech:test, eco, files:configFile(test), area:`Unit testing (${e.ecoName(eco)})`, label:nameOf(test), sub:`tests · ${e.ecoName(eco)}`, en:`${e.ecoName(eco)} tests (${nameOf(test)})`, deps:appIds(ofEco),

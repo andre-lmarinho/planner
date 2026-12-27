@@ -37,6 +37,9 @@ test('a variable a staying piece already uses is not new; a custom piece is unkn
   const doc = turistar();
   const a = proposePiece(doc, { kind: 'database', tech: 'postgres' });
   assert.deepEqual(costOf(doc, [a.piece]).newEnv, [], 'the Turistar already has a Postgres that uses DATABASE_URL');
+  const without = turistar();
+  for (const p of without.pieces) if (p.kind === 'database' || p.kind === 'platform') p.status = 'removing';
+  assert.deepEqual(costOf(without, [proposePiece(without, { kind: 'database', tech: 'postgres' }).piece]).newEnv, ['DATABASE_URL'], 'the one that used it is leaving');
   const b = proposePiece(doc, { kind: 'search', tech: 'custom', name: 'Algolia' });
   assert.deepEqual(costOf(doc, [b.piece]).unknown, { env: ['Algolia'], runBy: ['Algolia'], upkeep: ['Algolia'] });
 });

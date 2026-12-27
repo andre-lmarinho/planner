@@ -1,5 +1,5 @@
 import { byPriority } from '../../catalog/vocabulary.ts';
-import { decisionsFor, nameOfPiece, pieceLabel, requirementRef } from '../../model/document.ts';
+import { decisionOn, nameOfPiece, pieceLabel, requirementRef } from '../../model/document.ts';
 import { addConnection, addRequirement, cancelRemoval, dropConnection, dropProposal, editDecision, editRequirement, markRemoval, openDecision, proposePiece, removeRequirement } from '../../model/edit.ts';
 import { sortedById, unique } from '../../shared/data.ts';
 import { esc } from '../../shared/text.ts';
@@ -32,7 +32,7 @@ const flowHTML = (doc, f) => `<button class="ditem" ${lights(unique(f.steps.map(
 
 function html(){
   const {doc, analysis:{evaluation}} = state.plan, {project} = doc, existing = project.mode === 'existing', {proposal, removal} = state.ui;
-  const undecided = doc.pieces.filter(p => p.status === 'proposed' && !decisionsFor(doc, p.id).length);
+  const undecided = doc.pieces.filter(p => p.status === 'proposed' && !decisionOn(doc, p.id));
   return `<div class="rail-head"><h2>Document</h2><span>${existing ? 'existing system' : 'new project'}</span>${collapseRail('Hide ( [ )')}</div>
     <div class="docrail">
       <div class="dcard"><h3>${esc(project.name)}</h3>${project.description ? `<p>${esc(project.description)}</p>` : ''}

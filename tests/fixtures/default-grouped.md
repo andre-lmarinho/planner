@@ -639,7 +639,7 @@ PR 1 saves this file at the repository root. It is the architecture as it will b
   "connections": [
     { "id": "api-authenticates-auth", "kind": "authenticates", "status": "existing", "from": "api", "to": "auth", "side": "server" },
     { "id": "api-calls-email", "kind": "calls", "status": "existing", "from": "api", "to": "email" },
-    { "id": "api-publishes-error-tracking", "kind": "publishes", "status": "existing", "from": "api", "to": "error-tracking" },
+    { "id": "api-calls-error-tracking", "kind": "calls", "status": "existing", "from": "api", "to": "error-tracking" },
     { "id": "api-reads-writes-cache", "kind": "reads-writes", "status": "existing", "from": "api", "to": "cache" },
     { "id": "api-reads-writes-database", "kind": "reads-writes", "status": "existing", "from": "api", "to": "database", "via": "sqlc" },
     { "id": "cdn-proxies-web", "kind": "proxies", "status": "existing", "from": "cdn", "to": "web" },

@@ -15,9 +15,11 @@ const hasReactUi = c => c.apps.some(a => (a.kind==='web' || a.kind==='mobile') &
 const hasTsWeb = c => appsOf(c,'web').some(a => a.eco === 'ts');
 const ssgWeb = c => appsOf(c,'web').some(a => T(a.framework).ssg);
 const ssrWeb = c => appsOf(c,'web').some(webHasServer);
-const isManaged = c => !!T(c.auth).managed;
+/** The identity provider runs outside the application. */
+const isManaged = c => { const {runBy} = T(c.auth); return !!runBy && runBy !== 'in-app'; };
 const authOn = c => hasHost(c) && chosen(c.auth);
-const sqlDb = c => ['postgres','mysql','sqlite'].includes(c.db) || c.db === 'custom';
+/** The language of the database; one the user named is taken for SQL. */
+const dbSpeaks = c => c.db === 'custom' ? 'sql' : T(c.db).speaks;
 const allTs = c => c.apps.length > 0 && c.apps.every(a => a.eco === 'ts');
 
-export { webHasServer, hostApp, hasHost, mainEco, mainFw, hasEco, hasWeb, hasApi, hasWebUi, hasReactUi, hasTsWeb, ssgWeb, ssrWeb, isManaged, authOn, sqlDb, allTs };
+export { webHasServer, hostApp, hasHost, mainEco, mainFw, hasEco, hasWeb, hasApi, hasWebUi, hasReactUi, hasTsWeb, ssgWeb, ssrWeb, isManaged, authOn, dbSpeaks, allTs };

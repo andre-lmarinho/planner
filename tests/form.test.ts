@@ -1,42 +1,51 @@
 // The form as a source: what its answers block, warn about and write into the prompt.
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { REQUIREMENTS } from '../src/catalog/requirements.ts';
 import { normalize } from '../src/form/configuration.js';
 import { planFromConfig } from '../src/form/plan.ts';
 import { fingerprint } from '../src/form/prompt.js';
 import { requirementRef } from '../src/model/document.ts';
 import { describeIssue } from '../src/model/messages.ts';
-import { defaults, issueLines, planScenario, reverseKeys } from './helpers.ts';
-import { scenario } from './scenarios.mjs';
+import { clone } from '../src/shared/data.ts';
+import { app, defaults, GO_WORKER, issueLines, planOf, reverseKeys, type Config, type Plan } from './helpers.ts';
 
-type Plan = ReturnType<typeof planFromConfig>;
 const errors = (p: Plan) => p.errs.map((e) => e.msg);
 const blocking = (p: Plan) => p.blockers.map((i) => `${i.code} ${i.refs.join(',')}`);
-const plan = (edit: (c: any) => void) => planScenario('default-grouped', edit);
+/** The plan of the example after an edit of its answers. */
+const plan = (edit: (c: any) => void) => { const c = defaults(); edit(c); return planFromConfig(c); };
+const { apps, requirements } = defaults();
+const EVERY = REQUIREMENTS.map((r) => r.id);
+const KAFKA = { requirements: [...requirements, 'background'], jobs: 'custom', custom: { jobs: { name: 'Kafka' } } };
+const RIVER = { apps: [...apps, GO_WORKER], jobs: 'river' };
+const SECOND_API = { apps: [...apps, app('a4', 'api2', 'api', 'python', 'fastapi')] };
+const VALKEY = { serverCache: 'custom', custom: { serverCache: { name: 'Valkey', docs: 'https://valkey.io' } }, customRequirements: [{ id: 'r1', text: 'Export heavy PDFs without freezing the screen' }] };
 const unitIds = (p: Plan) => p.prs!.flatMap((pr: any) => pr.units.map((u: any) => u.id));
 
-test('each answer that cannot stand is refused with one message', () => {
+test('each answer that cannot stand is refused with one message, which leads to what solves it', () => {
   const web = { id: 'a1', name: 'web', kind: 'web', eco: 'ts', framework: 'nextjs' };
-  const cases: [Record<string, unknown>, string][] = [
+  const cases: [Config, string, string?][] = [
     [{ apps: [] }, 'Add at least one application.'],
-    [{ layout: 'single' }, '“Single package” supports only one application. Switch to a monorepo or remove apps.'],
-    [{ apps: [{ ...web, name: 'My web' }] }, 'Invalid name “My web”: use lowercase letters, digits and hyphens.'],
-    [{ apps: [web, { ...web, id: 'a2' }] }, 'Duplicate name “web”.'],
-    [{ apps: [web, { id: 'a2', name: 'jobs', kind: 'worker', eco: 'other', framework: 'custom', custom: { name: 'Oban' } }] }, 'Name the language of “jobs”.'],
-    [{ apps: [{ ...web, framework: 'custom' }] }, 'Name the framework of “web”.'],
-    [{ serverCache: 'custom' }, 'Name the custom solution in “Server cache”.'],
-    [{ apps: [web], auth: 'better-auth', authMethods: ['password'], db: 'none' }, 'Better Auth needs a database.'],
-    [{ authMethods: [] }, 'Choose at least one sign-in method.'],
-    [{ apps: [web], auth: 'better-auth', authMethods: ['magic'], email: 'none' }, 'Magic link needs an email provider.'],
-    [{ tenancy: 'tenant-column', authz: 'ownership' }, 'Multi-tenant isolation needs authorization by organization.'],
-    [{ jobs: 'river' }, 'River needs a Go Worker application to consume the queue.'],
-    [{ apps: [{ id: 'a1', name: 'api', kind: 'api', eco: 'jvm', framework: 'spring-boot' }], jobs: 'jobrunr', db: 'none' }, 'JobRunr stores jobs in the database.'],
-    [{ payments: 'stripe', db: 'none' }, 'Payments need a database to record webhook events.'],
+    [{ layout: 'single' }, '“Single package” supports only one application. Switch to a monorepo or remove apps.', 'layout'],
+    [{ apps: [{ ...web, name: 'My web' }] }, 'Invalid name “My web”: use lowercase letters, digits and hyphens.', 'a1'],
+    [{ apps: [web, { ...web, id: 'a2' }] }, 'Duplicate name “web”.', 'a2'],
+    [{ apps: [web, { id: 'a2', name: 'jobs', kind: 'worker', eco: 'other', framework: 'custom', custom: { name: 'Oban' } }] }, 'Name the language of “jobs”.', 'a2'],
+    [{ apps: [{ ...web, framework: 'custom' }] }, 'Name the framework of “web”.', 'a1'],
+    [{ serverCache: 'custom' }, 'Name the custom solution in “Server cache”.', 'serverCache'],
+    [{ apps: [web], auth: 'better-auth', authMethods: ['password'], db: 'none' }, 'Better Auth needs a database.', 'db'],
+    [{ authMethods: [] }, 'Choose at least one sign-in method.', 'authMethods'],
+    [{ apps: [web], auth: 'better-auth', authMethods: ['magic'], email: 'none' }, 'Magic link needs an email provider.', 'email'],
+    [{ tenancy: 'tenant-column', authz: 'ownership' }, 'Multi-tenant isolation needs authorization by organization.', 'authz'],
+    [{ jobs: 'river' }, 'River needs a Go Worker application to consume the queue.', 'apps'],
+    [{ apps: [...apps, app('a3', 'worker', 'worker', 'ts', 'node-worker')], jobs: 'river' }, 'River needs a Go Worker application to consume the queue.', 'apps'],
+    [{ apps: [{ id: 'a1', name: 'api', kind: 'api', eco: 'jvm', framework: 'spring-boot' }], jobs: 'jobrunr', db: 'none' }, 'JobRunr stores jobs in the database.', 'db'],
+    [{ payments: 'stripe', db: 'none' }, 'Payments need a database to record webhook events.', 'db'],
     [{ name: ' ' }, 'Name the project.'],
   ];
-  for (const [answers, message] of cases) {
-    const p = planFromConfig(defaults(answers));
+  for (const [answers, message, solvedAt] of cases) {
+    const p = planOf(answers);
     assert.deepEqual(errors(p), [message]);
+    assert.equal(p.errs[0]!.fix?.k, solvedAt, message);
     assert.equal(p.prompt, null, message);
   }
   assert.deepEqual(errors(planFromConfig(defaults({ authMethods: ['magic'], email: 'none' }))), [], 'a managed provider sends its own links');
@@ -44,36 +53,36 @@ test('each answer that cannot stand is refused with one message', () => {
 
 describe('what the architecture rules say about the answers', () => {
   test('a queue nobody consumes blocks, and does not meet background processing', () => {
-    const p = planScenario('kafka-custom-without-consumer');
+    const p = planOf(KAFKA);
     assert.equal(p.analysis.evaluation.requirements.background!.met, false);
     assert.deepEqual(p.blockers.map((i) => `${i.code} ${i.refs[0]}`), ['piece.requires-unmet jobs']);
     assert.equal(p.prompt, null);
   });
   test('what is questioned without blocking', () => {
-    const questioned: [string, string][] = [
-      ['second-python-api', 'warn piece.orphan api2'],
-      ['queue-without-requirement', 'warn piece.unjustified jobs'],
-      ['default-grouped', 'warn piece.unjustified email'],
-      ['default-grouped', 'warn piece.redundant cache'],
-      ['default-grouped', 'warn piece.redundant cdn'],
-      ['no-requirements', 'warn project.no-requirements acme'],
-      ['custom-cache-and-free-requirement', 'warn requirement.unlinked req:free-r1'],
+    const questioned: [Config, string][] = [
+      [SECOND_API, 'warn piece.orphan api2'],
+      [RIVER, 'warn piece.unjustified jobs'],
+      [{}, 'warn piece.unjustified email'],
+      [{}, 'warn piece.redundant cache'],
+      [{}, 'warn piece.redundant cdn'],
+      [{ requirements: [] }, 'warn project.no-requirements acme'],
+      [VALKEY, 'warn requirement.unlinked req:free-r1'],
     ];
-    for (const [name, line] of questioned) {
-      const p = planScenario(name);
-      assert.ok(issueLines(p.analysis).includes(line), `${name}: ${line}`);
-      assert.ok(p.prompt, name);
+    for (const [answers, line] of questioned) {
+      const p = planOf(answers);
+      assert.ok(issueLines(p.analysis).includes(line), line);
+      assert.ok(p.prompt, line);
     }
   });
   test('a piece no requirement asks for can be kept with a reason, which goes into the prompt', () => {
-    const p = planScenario('queue-without-requirement', (c) => { c.decisions = { jobs: 'Nightly imports run in the background from day one.' }; });
+    const p = planOf({ ...RIVER, decisions: { jobs: 'Nightly imports run in the background from day one.' } });
     assert.ok(!issueLines(p.analysis).includes('warn piece.unjustified jobs'));
     assert.match(p.prompt!.text, /### Recorded decisions\n\n- Keep \*\*River\*\*: Nightly imports run in the background from day one\./);
   });
   test('a deployment target nobody decided blocks until it is deferred with a reason and a condition', () => {
-    const deferring = (deploy?: object) => planScenario('all-requirements', (c) => { c.deferrals = deploy && { deploy }; });
+    const deferring = (deploy?: object) => planOf({ deferrals: deploy && { deploy } });
     const reason = 'Hosting waits for the first version.', condition = 'The first version is ready for users.';
-    assert.deepEqual(blocking(deferring()), ['decision.deploy-undecided gap:deploy']);
+    assert.deepEqual(blocking(deferring()), ['decision.deploy-undecided hosting']);
     assert.equal(deferring({ reason }).prompt, null);
     assert.match(deferring({ reason, condition }).prompt!.text, /- \*\*Deployment target:\*\* deferred\. Hosting waits for the first version\. Reopen when: The first version is ready for users\./);
   });
@@ -91,7 +100,7 @@ describe('requirements', () => {
     assert.match(text, /### Acceptance criteria \(must-have requirements\)\n\n- \[ \] A project survives a deploy\./);
   });
   test('a must-have blocks when nothing meets it or it has no criterion', () => {
-    const p = planScenario('all-requirements', (c) => { c.requirementDetails = Object.fromEntries(c.requirements.map((id: string) => [id, { priority: 'must' }])); });
+    const p = planOf({ requirements: EVERY, requirementDetails: Object.fromEntries(EVERY.map((id) => [id, { priority: 'must' }])) });
     assert.deepEqual(p.blockers.filter((i) => i.code === 'requirement.unmet').map((i) => i.refs[0]).sort(), ['background', 'marketing', 'mobile', 'payments', 'roles', 'teams', 'uploads'].map(requirementRef));
     assert.deepEqual(blocking(plan((c) => { c.customRequirements = [pdf({ priority: 'must' })]; })), ['requirement.acceptance-missing req:free-r1']);
   });
@@ -121,27 +130,26 @@ describe('requirements', () => {
 });
 
 describe('an existing repository', () => {
-  const everything = planScenario('default-grouped').units;
-  const having = (name: string, present: string[]) => planScenario(name, (c) => { c.repoType = 'existing'; c.present = present; });
+  const everything = planOf().units, ids = everything.map((u) => u.id);
+  const having = (present: string[], answers: Config = {}) => planOf({ repoType: 'existing', present, ...answers });
 
   test('builds only what is not marked as already there', () => {
-    assert.deepEqual(unitIds(having('existing-repo', [])).sort(), everything.map((u) => u.id).sort());
-    const p = having('existing-repo', everything.filter((u) => u.cat !== 'qual').map((u) => u.id));
+    assert.deepEqual(unitIds(having([])).sort(), [...ids].sort());
+    const p = having(everything.filter((u) => u.cat !== 'qual').map((u) => u.id));
     assert.deepEqual(p.prs!.map((pr) => pr.title), ['Quality & Testing']);
     assert.match(p.prompt!.text, /Change the existing repository for \*\*acme\*\*: build only the scopes in the PRs below\./);
     assert.match(p.prompt!.text, /- \*\*Database:\*\* PostgreSQL via sqlc \*\(already in the repository\)\*/);
   });
   test('a second API brings only what it adds', () => {
-    assert.deepEqual(unitIds(having('second-python-api', everything.map((u) => u.id))).sort(), ['app:a4', 'lint:python', 'test:python', 'tool:python']);
+    assert.deepEqual(unitIds(having(ids, SECOND_API)).sort(), ['app:a4', 'lint:python', 'test:python', 'tool:python']);
   });
   test('one PR per technology builds only what is missing too', () => {
-    const missing = having('existing-repo', everything.filter((u) => u.id !== 'email').map((u) => u.id));
-    const perTech = planScenario('existing-repo', (c) => { c.strategy = 'per-tech'; c.present = everything.filter((u) => u.id !== 'email').map((u) => u.id); });
-    assert.deepEqual(unitIds(perTech), ['email']);
-    assert.deepEqual(unitIds(missing), ['email']);
+    const present = ids.filter((id) => id !== 'email');
+    assert.deepEqual(unitIds(having(present, { strategy: 'per-tech' })), ['email']);
+    assert.deepEqual(unitIds(having(present)), ['email']);
   });
   test('with everything marked there is nothing to change, and it says so', () => {
-    const p = having('existing-repo', everything.map((u) => u.id));
+    const p = having(ids);
     assert.equal(p.prompt, null);
     assert.match(errors(p)[0]!, /^Nothing to change/);
   });
@@ -167,12 +175,12 @@ describe('applications of every shape', () => {
 
 describe('the same decisions always give the same prompt', () => {
   test('key order, the order of the marks and a second reading change nothing', () => {
-    for (const name of ['default-grouped', 'python-celery-stripe', 'custom-cache-and-free-requirement']) {
-      const p = planScenario(name);
-      assert.equal(planFromConfig(reverseKeys(scenario(name))).prompt!.text, p.prompt!.text, name);
-      assert.equal(planFromConfig(p.config).prompt!.text, p.prompt!.text, name);
+    for (const answers of [{}, RIVER, VALKEY]) {
+      const p = planOf(answers);
+      assert.equal(planFromConfig(reverseKeys(defaults(answers))).prompt!.text, p.prompt!.text);
+      assert.equal(planFromConfig(p.config).prompt!.text, p.prompt!.text);
     }
-    const marked = (order: (ids: string[]) => string[]) => planScenario('existing-repo', (c) => { c.present = order(['db', 'env', 'app:a1', 'auth']); }).prompt!.text;
+    const marked = (order: (ids: string[]) => string[]) => planOf({ repoType: 'existing', present: order(['db', 'env', 'app:a1', 'auth']) }).prompt!.text;
     assert.equal(marked((ids) => ids), marked((ids) => ids.reverse()));
   });
   test('the fingerprint follows the content, not the ids the app gives', () => {
@@ -181,13 +189,13 @@ describe('the same decisions always give the same prompt', () => {
     assert.notEqual(fingerprint(defaults({ name: 'other' })), fingerprint(defaults()));
   });
   test('what only repeats a default is not stored', () => {
-    const name = 'custom-cache-and-free-requirement', explicit = scenario(name);
+    const explicit = clone(defaults(VALKEY));
     explicit.requirementDetails = { auth: { priority: 'should' }, roles: { priority: 'must' } };
     Object.assign(explicit.customRequirements[0], { priority: 'should', acceptance: '', pieces: [] });
-    assert.deepEqual(normalize(explicit), normalize(scenario(name)));
+    assert.deepEqual(normalize(explicit), normalize(defaults(VALKEY)));
   });
   test('marks and deferrals are kept only where they apply', () => {
-    const c = normalize({ ...scenario('existing-repo'), present: ['db', 'app:a1', 'db'] });
+    const c = normalize({ ...defaults({ repoType: 'existing' }), present: ['db', 'app:a1', 'db'] });
     assert.deepEqual(c.present, ['app:a1', 'db']);
     assert.ok(c.deferrals.deploy.reason);
     const decided = normalize({ ...c, repoType: 'new', deploy: 'vercel' });

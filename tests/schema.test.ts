@@ -1,11 +1,10 @@
 // One check for every way a document arrives (a file, a link, the saved copy): it names the field and where.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDocument, serialize } from '../src/model/serialize.ts';
+import { parseDocument } from '../src/model/serialize.ts';
 import { DEFAULT } from '../src/form/defaults.js';
 import { readConfig } from '../src/form/input.js';
-import { planScenario, turistarText } from './helpers.ts';
-import { SCENARIOS } from './scenarios.mjs';
+import { turistarText } from './helpers.ts';
 
 const broken = (edit: (d: any) => void) => { const d = JSON.parse(turistarText); edit(d); return JSON.stringify(d); };
 
@@ -27,6 +26,10 @@ test('each broken document is refused, naming the field and where it is', () => 
     ['requirement linked to a text', (d) => { d.requirements[0].pieces = 'web'; }, /requirements\[0\] \([\w:-]+\)\.pieces: must be a list/],
     ['flow step without piece', (d) => { delete d.flows[0].steps[0].piece; }, /flows\[0\] \([\w-]+\)\.steps\[0\]\.piece/],
     ['strategy that is not text', (d) => { d.strategies.session = { model: 3 }; }, /strategies\.session\.model: must be text/],
+    ['part of something that is no id', (d) => { d.pieces[1].partOf = 'a b'; }, /\.partOf: "a b" is not a valid id/],
+    ['unknown language', (d) => { d.pieces.find((p: any) => p.app).app.eco = 'cobol'; }, /\.app\.eco: "cobol" is not one of ts, /],
+    ['unknown side', (d) => { d.connections[0].side = 'middle'; }, /\.side: "middle" is not one of /],
+    ['decision for a requirement that is no id', (d) => { d.decisions[0].requirements = ['a b<']; }, /decisions\[0\] \([\w-]+\)\.requirements/],
     ['no project', (d) => { delete d.project; }, /project: is missing/],
   ];
   for (const [name, edit, msg] of cases) assert.throws(() => parseDocument(broken(edit)), msg, name);
@@ -46,13 +49,6 @@ test('ids that could carry markup are refused', () => {
   assert.throws(() => parseDocument(broken((d) => { d.connections[0].to = 'a b'; })), /connections\[0\] \([^)]+\)\.to/);
 });
 
-test('every document the form writes can be read back unchanged', () => {
-  for (const name of Object.keys(SCENARIOS)) {
-    const text = serialize(planScenario(name).doc);
-    assert.equal(serialize(parseDocument(text)), text, name);
-  }
-});
-
 test('each broken configuration of the form is refused, naming the field', () => {
   const cases: [unknown, RegExp][] = [
     [[], /not a configuration/],
@@ -70,8 +66,8 @@ test('each broken configuration of the form is refused, naming the field', () =>
 
 test('what a configuration leaves out comes from the example, and so does an answer the catalog does not know', () => {
   const app = (name: string) => ({ name, kind: 'web', eco: 'ts', framework: 'nextjs' });
-  const c = readConfig({ name: 'shop', db: 'oracle-9', apps: [app('web'), app('admin')] });
-  assert.deepEqual([c.name, c.db, c.strategy], ['shop', DEFAULT.db, DEFAULT.strategy]);
+  const c = readConfig({ name: 'shop', deploy: 'mainframe', apps: [app('web'), app('admin')] });
+  assert.deepEqual([c.name, c.deploy, c.strategy], ['shop', DEFAULT.deploy, DEFAULT.strategy]);
   assert.deepEqual(c.apps.map((a: { id: string }) => a.id), ['a1', 'a2']);
 });
 

@@ -1,4 +1,4 @@
-import { DOC_KEY, expect, openPage, saved, serveGithub, state, test, TURISTAR, turistarWith } from './helpers.mjs';
+import { DOC_KEY, expect, openLink, openPage, saved, serveGithub, state, test, TURISTAR, turistarWith } from './helpers.mjs';
 
 const RAW = 'https://raw.githubusercontent.com/andre-lmarinho/turistar/HEAD/architecture.json';
 const SAVED_DOC = turistarWith((d) => { d.project.name = 'My own saved work'; });
@@ -66,4 +66,38 @@ test('a bad repository value is refused before anything is fetched', async ({ pa
   await openPage(page, { hash: 'gh=andre-lmarinho/turistar&path=../../x.json' });
   await expect(page.locator('#ghload [role=alert]')).toContainText('This link is not valid');
   expect(gh.asked).toEqual([]);
+});
+
+test('another link opened meanwhile takes the place of a loading or failed file', async ({ page }) => {
+  const other = JSON.stringify({ name: 'other', apps: [{ id: 'a1', name: 'web', kind: 'web', eco: 'ts', framework: 'nextjs' }] });
+  page.on('dialog', (d) => d.accept());
+  const gh = await serveGithub(page, undefined, { hold: true });
+  await openPage(page, { hash: 'gh=andre-lmarinho/turistar' });
+  await openLink(page, 'config', other);
+  await expect.poll(async () => (await state(page)).name).toBe('other');
+  await expect(page.locator('#ghload')).toBeHidden();
+  const answered = page.waitForResponse(/raw\.githubusercontent/);
+  gh.release();
+  await answered;
+  await page.waitForTimeout(200);
+  expect(await state(page)).toMatchObject({ name: 'other', readOnly: false });
+  expect((await saved(page)).doc).toBeNull();
+  await page.evaluate(() => { location.hash = 'gh=not--valid/x'; });
+  await expect(page.locator('.ghcard.bad')).toBeVisible();
+  await openLink(page, 'doc', TURISTAR);
+  await expect.poll(async () => (await state(page)).name).toBe('Turistar');
+  await expect(page.locator('.ghcard.bad')).toHaveCount(0);
+  await expect(page.locator('#rail')).toBeVisible();
+});
+
+test('after a file that did not load, a broken link gives the own work back, editable', async ({ page }) => {
+  await serveGithub(page, { status: 404, body: '404: Not Found' });
+  await openPage(page, { hash: 'gh=acme/private', storage: STORAGE });
+  await expect(page.locator('.ghcard.bad')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'doc=damaged'; });
+  await expect(page.locator('#toast')).toContainText('Could not open the link');
+  await expect.poll(async () => (await state(page)).readOnly).toBe(false);
+  await expect(page.locator('#readbar')).toBeHidden();
+  expect(page.url()).not.toContain('#');
+  expect(JSON.parse((await saved(page)).doc).project.name).toBe(JSON.parse(SAVED_DOC).project.name);
 });

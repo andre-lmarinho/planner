@@ -25,7 +25,12 @@ async function lookEverywhere(page) {
     expect(reached, nodes).toBeGreaterThan(0);
     expect(after).toEqual([]);
   }
-  for (const clicked of ['#gSystem .n', '[data-toggle]', '[data-decedit]', '[data-rqedit]']) expect((await each(clicked, 'click')).after).toEqual([]);
+  const { source, readOnly } = await state(page), editors = readOnly ? [] : source === 'form' ? ['[data-rqedit]'] : ['[data-decedit]', '[data-rqedit]'];
+  for (const clicked of ['#gSystem .n', ...editors, ...(source === 'form' ? ['[data-toggle]'] : [])]) {
+    const { reached, after } = await each(clicked, 'click');
+    expect(reached, clicked).toBeGreaterThan(0);
+    expect(after).toEqual([]);
+  }
 }
 
 const MARKUP = {

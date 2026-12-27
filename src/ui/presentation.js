@@ -34,15 +34,16 @@ function drawAbout(){
 }
 /** Starts or ends the presentation when the page goes in or out of a read-only document, and draws its card. */
 export function drawPresentation(){
-  if (isPresenting() !== presenting){
+  const changed = isPresenting() !== presenting;
+  if (changed){
     presenting = !presenting;
     document.body.classList.toggle('present', presenting);
     foldPanels(presenting);
     // A phone may still lay out the wide editor at this point, so its own width counts too.
     about.classList.toggle('shut', Math.min(innerWidth, screen.width || innerWidth) < 760);
     about.hidden = !presenting;
-    closeDetail();
   }
+  if (presenting || changed) closeDetail(); // it told about the document before
   if (presenting) drawAbout();
 }
 about.addEventListener('click', ev => {

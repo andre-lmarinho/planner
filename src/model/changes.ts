@@ -4,7 +4,7 @@ import { pieceTech } from '../catalog/tech.ts';
 import { unique } from '../shared/data.ts';
 import { code as C } from '../shared/text.ts';
 import { FIRST_PR } from './architecture-file.ts';
-import { claimedCapabilities, decisionsFor, nameOfPiece, pieceById, pieceLabel, removalDecision } from './document.ts';
+import { claimedCapabilities, decisionOn, nameOfPiece, pieceById, pieceLabel, removalDecision } from './document.ts';
 import type { Evaluation } from './evaluate.ts';
 
 /** What one PR does: `lines` are its instructions, `refs` the pieces it touches. */
@@ -42,7 +42,7 @@ export function planChanges(doc: ArchitectureDocument, ev: Evaluation): Change[]
   for (const p of order) {
     const conns = doc.connections.filter((c) => ev.connections.includes(c.id) && (c.from === p.id || c.to === p.id));
     const serves = doc.requirements.filter((r) => ev.requirements[r.id]!.by.includes(p.id));
-    const d = decisionsFor(doc, p.id)[0];
+    const d = decisionOn(doc, p.id);
     const docs = p.custom?.docs || pieceTech(p.tech)?.docs;
     changes.push({
       id: p.id, title: `${existingMode ? 'Add' : 'Set up'} ${pieceLabel(p)}`, refs: unique([p.id, ...conns.flatMap((c) => [c.from, c.to])]),

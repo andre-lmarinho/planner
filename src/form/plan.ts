@@ -1,6 +1,6 @@
 import { byPriority, type Priority } from '../catalog/vocabulary.ts';
 import { architectureAppendix, FIRST_PR, KEEP_CURRENT } from '../model/architecture-file.ts';
-import { isAnswered, nameOfPiece, requirementNeeds } from '../model/document.ts';
+import { isAnswered, nameOfPiece } from '../model/document.ts';
 import { analyze, type Analysis } from '../model/rules.ts';
 import type { Prompt } from '../model/prompt.ts';
 import type { ArchitectureDocument, Issue } from '../model/types.ts';
@@ -45,8 +45,8 @@ interface FormPlan {
 function requirementLines(doc: ArchitectureDocument, analysis: Analysis): { id: string; text: string; priority: Priority; acceptance: string; met: boolean; linked: boolean; by: string[]; missingPieces: string[] }[] {
   const name = (id: string) => nameOfPiece(doc, id);
   return [...doc.requirements].sort(byPriority).map((r) => {
-    const { met, by, missingPieces } = analysis.evaluation.requirements[r.id]!;
-    return { id: r.id, text: r.text, priority: r.priority, acceptance: r.acceptance, met, linked: !!(requirementNeeds(r).length || r.pieces?.length), by: by.map(name), missingPieces: missingPieces.map(name) };
+    const { met, linked, by, missingPieces } = analysis.evaluation.requirements[r.id]!;
+    return { id: r.id, text: r.text, priority: r.priority, acceptance: r.acceptance, met, linked, by: by.map(name), missingPieces: missingPieces.map(name) };
   });
 }
 
@@ -56,7 +56,7 @@ export function planFromConfig(input: Record<string, any>): FormPlan {
   const analysis = analyze(doc);
   if (e.deploy === 'undecided' && !e.deployDeferral) {
     // The form asks for the deployment target itself; what the document says about that piece is the same question.
-    analysis.issues = [{ level: 'block', code: 'decision.deploy-undecided', refs: ['gap:deploy'] }, ...analysis.issues.filter((i) => i.refs[0] !== PIECE_ID.deploy)];
+    analysis.issues = [{ level: 'block', code: 'decision.deploy-undecided', refs: [PIECE_ID.deploy] }, ...analysis.issues.filter((i) => i.refs[0] !== PIECE_ID.deploy)];
   }
 
   const units: Record<string, any>[] = buildUnits(e);

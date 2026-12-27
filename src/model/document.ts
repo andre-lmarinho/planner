@@ -9,9 +9,8 @@ import type { ArchitectureDocument, Decision, Piece, Requirement } from './types
 
 export const pieceById = (doc: ArchitectureDocument, id: string): Piece | undefined => doc.pieces.find((p) => p.id === id);
 
-export function decisionsFor(doc: ArchitectureDocument, pieceId: string): Decision[] {
-  return doc.decisions.filter((d) => d.subject.pieces.includes(pieceId));
-}
+/** The decision that says whether a piece comes: the first one about it. Any other is history. */
+export const decisionOn = (doc: ArchitectureDocument, pieceId: string): Decision | undefined => doc.decisions.find((d) => d.subject.pieces.includes(pieceId));
 
 export const removalDecisionId = (pieceId: string): string => `remove-${pieceId}`;
 /** Why a piece leaves. Only the decision with that id: any other about the piece is the history of why it came. */
@@ -51,6 +50,7 @@ export function nameOfPiece(doc: ArchitectureDocument, id: string): string {
 
 /** A requirement where the ids of pieces go too: in an issue, on the map, in the prompt. The two may share an id ("auth"). */
 export const requirementRef = (id: string): string => `req:${id}`;
+export const isRequirementRef = (ref: string): boolean => ref.startsWith(requirementRef(''));
 
 /** The name of whatever a ref points to: a piece, a requirement or a decision. */
 export function nameOfRef(doc: ArchitectureDocument, ref: string): string {

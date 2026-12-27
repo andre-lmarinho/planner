@@ -2,7 +2,7 @@ import { ECOS } from '../catalog/vocabulary.ts';
 import { ECOSYSTEMS } from '../catalog/ecosystems.js';
 import { T, techsForSlot } from '../catalog/tech.ts';
 import { chosen, nameOf } from './answers.js';
-import { hostApp, hasHost, mainEco, mainFw, hasEco, hasWeb, hasApi, hasWebUi, hasReactUi, hasTsWeb, ssgWeb, ssrWeb, isManaged, authOn, sqlDb, allTs } from './predicates.js';
+import { hostApp, hasHost, mainEco, mainFw, hasEco, hasWeb, hasApi, hasWebUi, hasReactUi, hasTsWeb, ssgWeb, ssrWeb, isManaged, authOn, dbSpeaks, allTs } from './predicates.js';
 /* The questions of the form, in the order they are settled: later options depend on earlier answers.
    custom: offers an "Other" option for a solution that is not in the catalog. */
 
@@ -11,7 +11,7 @@ const techs = (slot, when = {}) => techsForSlot(slot).map(v => ({v, when:c => ru
 function runsOnHost(t, c){
   const eco = mainEco(c), fw = mainFw(c);
   return (!t.eco || t.eco === eco) && (!t.ecos || t.ecos.includes(eco)) && (!t.fw || t.fw.includes(fw)) && !(t.notFw && t.notFw.includes(fw))
-    && (!t.db || t.db === 'any' || (t.db === 'mongo' ? c.db === 'mongodb' : sqlDb(c))) && (t.backend !== 'postgres' || c.db === 'postgres');
+    && (!t.db || t.db === 'any' || t.db === dbSpeaks(c)) && (t.backend !== 'postgres' || c.db === 'postgres');
 }
 /** One question per language of the repository. */
 const perEco = (slot, section, cat, label, extra = []) => ECOS.filter(eco => techsForSlot(slot, eco).length).map(eco => ({

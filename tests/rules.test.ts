@@ -231,7 +231,39 @@ describe('the map: several pieces of one kind, connections and justification', (
   });
 });
 
+describe('what the technologies need', () => {
+  test('each unmet need of a technology blocks, and goes when something meets it', () => {
+    const worker = app('worker', 'worker', 'ts', 'node-worker'), consumes = (queue: string) => conn('worker', queue, 'consumes');
+    const mysql = () => base({ pieces: [app('api', 'api', 'ts', 'hono'), piece('db', 'database', 'mysql')] });
+    const noDb = () => base({ pieces: [app('api', 'api', 'ts', 'hono')], connections: [], requirements: [] });
+    const cases: [string, ArchitectureDocument, ArchitectureDocument][] = [
+      ['auth', withPieces(noDb(), [piece('auth', 'auth', 'better-auth')]), withPieces(base(), [piece('auth', 'auth', 'better-auth')])],
+      ['queue', withPieces(mysql(), [piece('queue', 'queue', 'pg-boss'), worker], [consumes('queue')]), withPieces(base(), [piece('queue', 'queue', 'pg-boss'), worker], [consumes('queue')])],
+      ['jobrunr', withPieces(noDb(), [piece('jobrunr', 'queue', 'jobrunr')], [conn('api', 'jobrunr', 'consumes')]), withPieces(base(), [piece('jobrunr', 'queue', 'jobrunr')], [conn('api', 'jobrunr', 'consumes')])],
+      ['events', withPieces(base(), [piece('events', 'realtime', 'pusher')]), withPieces(base(), [piece('events', 'realtime', 'pusher')], [conn('api', 'events', 'subscribes')])],
+    ];
+    for (const [id, unmet, met] of cases) { has(unmet, `block piece.requires-unmet ${id}`); hasNot(met, `block piece.requires-unmet ${id}`); }
+  });
+  test('a connection being removed no longer counts', () => {
+    const queue = (status: Connection['status']) => withPieces(base(), [piece('jobs', 'queue', 'river'), app('worker', 'worker', 'go', 'go-worker')], [conn('worker', 'jobs', 'consumes', { status })]);
+    hasNot(queue('existing'), 'block piece.requires-unmet jobs');
+    has(queue('removing'), 'block piece.requires-unmet jobs');
+  });
+  test('a piece another one needs is not asked to justify itself', () => {
+    const doc = withPieces(base(), [piece('redis', 'cache', 'redis', { status: 'proposed' }), piece('jobs', 'queue', 'asynq'), app('worker', 'worker', 'go', 'go-worker')],
+      [conn('api', 'redis', 'reads-writes'), conn('worker', 'jobs', 'consumes')], { decisions: [decision('bring-redis', ['redis'], 'adopt', { reason: '' })] });
+    hasNot(doc, 'warn piece.unjustified redis');
+  });
+});
+
 describe('structure', () => {
+  test('a repeated requirement is not taken for the piece with the same id', () => {
+    const doc = base({ requirements: [req('db', ['persistence']), req('db', ['persistence'])] });
+    const issue = analyze(doc).issues.find((i) => i.code === 'doc.duplicate-id')!;
+    assert.deepEqual(issue.refs, ['req:db']);
+    assert.equal(describeIssue(issue, doc), 'Duplicate id “db” in requirements.');
+  });
+
   test('references, ids, technologies and names are checked', () => {
     const doc = withPieces(base(), [
       piece('x', 'external', 'nope'), piece('y', 'external', 'custom', { custom: { name: '' } }), piece('z', 'app', 'gin'), piece('db', 'database', 'mysql'),
