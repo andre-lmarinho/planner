@@ -1,4 +1,13 @@
-import { APP_ROLES, CONNECTION_KINDS, ECOS, OUTCOMES, PIECE_KINDS, PRIORITIES, SIDES, STATUSES } from '../catalog/vocabulary.ts';
+import {
+  APP_ROLES,
+  CONNECTION_KINDS,
+  ECOS,
+  OUTCOMES,
+  PIECE_KINDS,
+  PRIORITIES,
+  SIDES,
+  STATUSES,
+} from '../catalog/vocabulary.ts';
 import { Checker, show } from '../shared/checker.ts';
 
 /**
@@ -10,7 +19,8 @@ export function checkDocument(d: unknown): void {
   if (!c.object('document', d)) return c.fail();
   if (d.schemaVersion !== 1) c.add('schemaVersion', `${show(d.schemaVersion)} is not supported (1)`);
   if (c.object('strategies', d.strategies, false)) {
-    for (const [k, v] of Object.entries(d.strategies)) if (typeof v !== 'string' && c.object(`strategies.${k}`, v)) c.fields(`strategies.${k}`, v);
+    for (const [k, v] of Object.entries(d.strategies))
+      if (typeof v !== 'string' && c.object(`strategies.${k}`, v)) c.fields(`strategies.${k}`, v);
   }
   if (c.object('project', d.project)) {
     const p = d.project;
@@ -25,7 +35,10 @@ export function checkDocument(d: unknown): void {
     c.oneOf(`${w}.kind`, p.kind, PIECE_KINDS);
     c.text(`${w}.tech`, p.tech, { required: true, nonEmpty: true });
     c.oneOf(`${w}.status`, p.status, STATUSES);
-    if (c.object(`${w}.custom`, p.custom, false)) { c.text(`${w}.custom.name`, p.custom.name, { required: true }); c.text(`${w}.custom.docs`, p.custom.docs); }
+    if (c.object(`${w}.custom`, p.custom, false)) {
+      c.text(`${w}.custom.name`, p.custom.name, { required: true });
+      c.text(`${w}.custom.docs`, p.custom.docs);
+    }
     c.text(`${w}.label`, p.label);
     c.id(`${w}.partOf`, p.partOf, false);
     if (c.object(`${w}.app`, p.app, false)) {
@@ -73,12 +86,17 @@ export function checkDocument(d: unknown): void {
   c.each('flows', d.flows, (w, f) => {
     c.id(`${w}.id`, f.id);
     c.text(`${w}.title`, f.title, { required: true, nonEmpty: true });
-    c.each(`${w}.steps`, f.steps, (sw, s) => {
-      c.id(`${sw}.piece`, s.piece);
-      c.oneOf(`${sw}.side`, s.side, SIDES, false);
-      c.text(`${sw}.via`, s.via);
-      c.texts(`${sw}.checks`, s.checks);
-    }, true);
+    c.each(
+      `${w}.steps`,
+      f.steps,
+      (sw, s) => {
+        c.id(`${sw}.piece`, s.piece);
+        c.oneOf(`${sw}.side`, s.side, SIDES, false);
+        c.text(`${sw}.via`, s.via);
+        c.texts(`${sw}.checks`, s.checks);
+      },
+      true,
+    );
   });
   c.fail();
 }

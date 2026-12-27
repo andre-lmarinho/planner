@@ -14,7 +14,11 @@ const ENTRY = 'ui/app.js';
 const IMPORT = /^import\s*\{([^}]*)\}\s*from\s*'([^']+)';[ \t]*$/gm;
 const EXPORT_LIST = /^export\s*\{([^}]*)\};[ \t]*$/gm;
 const EXPORT_DECL = /^export\s+((?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*))/gm;
-const names = (list) => list.split(',').map((s) => s.trim()).filter(Boolean);
+const names = (list) =>
+  list
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 /** The modules already written, by path, each with its variable and what it exports: a module is written after everything it imports. */
 const modules = new Map();
@@ -29,18 +33,31 @@ function add(file, importers = []) {
   code = code.replace(IMPORT, (_, list, spec) => {
     const target = path.posix.join(path.posix.dirname(file), spec);
     const { variable, exported } = add(target, [...importers, file]);
-    for (const name of names(list).map((s) => s.split(/\s+as\s+/)[0])) if (!exported.includes(name)) throw new Error(`${file}: ${target} does not export ${name}`);
-    head.push(`const { ${names(list).map((s) => s.replace(/\s+as\s+/, ': ')).join(', ')} } = ${variable};`);
+    for (const name of names(list).map((s) => s.split(/\s+as\s+/)[0]))
+      if (!exported.includes(name)) throw new Error(`${file}: ${target} does not export ${name}`);
+    head.push(
+      `const { ${names(list)
+        .map((s) => s.replace(/\s+as\s+/, ': '))
+        .join(', ')} } = ${variable};`,
+    );
     return '';
   });
   if (/^import\s/m.test(code)) throw new Error(`${file}: unsupported import form: ${code.match(/^import\s.*$/m)[0]}`);
   const exported = [];
-  code = code.replace(EXPORT_LIST, (_, list) => { exported.push(...names(list)); return ''; });
-  code = code.replace(EXPORT_DECL, (_, decl, name) => { exported.push(name); return decl; });
+  code = code.replace(EXPORT_LIST, (_, list) => {
+    exported.push(...names(list));
+    return '';
+  });
+  code = code.replace(EXPORT_DECL, (_, decl, name) => {
+    exported.push(name);
+    return decl;
+  });
   if (/^export\s/m.test(code)) throw new Error(`${file}: unsupported export form: ${code.match(/^export\s.*$/m)[0]}`);
   const module = { variable: `__m${modules.size}`, exported };
   modules.set(file, module);
-  written.push(`/* ---- ${file} ---- */\nconst ${module.variable} = (() => {\n${head.join('\n')}${head.length ? '\n' : ''}${code.trimEnd()}\nreturn { ${exported.join(', ')} };\n})();`);
+  written.push(
+    `/* ---- ${file} ---- */\nconst ${module.variable} = (() => {\n${head.join('\n')}${head.length ? '\n' : ''}${code.trimEnd()}\nreturn { ${exported.join(', ')} };\n})();`,
+  );
   return module;
 }
 add(ENTRY);

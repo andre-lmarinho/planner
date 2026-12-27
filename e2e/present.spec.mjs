@@ -2,13 +2,23 @@ import { expect, link, openPage, serveGithub, test, TURISTAR, turistarWith } fro
 
 const LAYOUT = JSON.stringify({ railW: 400, promptW: 500, railOpen: true, promptOpen: true });
 const layoutSaved = (page) => page.evaluate(() => localStorage.getItem('bootstrap-planner.layout.v1'));
-const collapsed = (page) => page.evaluate(() => ['rail-collapsed', 'prompt-collapsed'].map((c) => document.getElementById('main').classList.contains(c)));
-const CHANGED = turistarWith((d) => { d.connections.find((c) => c.id === 'web-db-privileged').status = 'removing'; });
+const collapsed = (page) =>
+  page.evaluate(() =>
+    ['rail-collapsed', 'prompt-collapsed'].map((c) => document.getElementById('main').classList.contains(c)),
+  );
+const CHANGED = turistarWith((d) => {
+  d.connections.find((c) => c.id === 'web-db-privileged').status = 'removing';
+});
 
 for (const via of ['gh', 'doc']) {
-  test(`presentation (${via} link): the map takes the screen, the project leads, and the person's layout is not touched`, async ({ page }) => {
+  test(`presentation (${via} link): the map takes the screen, the project leads, and the person's layout is not touched`, async ({
+    page,
+  }) => {
     await serveGithub(page);
-    await openPage(page, { hash: via === 'gh' ? 'gh=andre-lmarinho/turistar' : await link('doc', TURISTAR, true), storage: { 'bootstrap-planner.layout.v1': LAYOUT } });
+    await openPage(page, {
+      hash: via === 'gh' ? 'gh=andre-lmarinho/turistar' : await link('doc', TURISTAR, true),
+      storage: { 'bootstrap-planner.layout.v1': LAYOUT },
+    });
     await expect(page.locator('body')).toHaveClass(/present/);
     expect(await collapsed(page)).toEqual([true, true]);
     const about = page.locator('#about');
@@ -25,7 +35,9 @@ for (const via of ['gh', 'doc']) {
     expect(await collapsed(page)).toEqual([false, true]);
     expect(await layoutSaved(page)).toBe(LAYOUT);
     // The read-only bar sits above the map, not on it or on the legend.
-    const bar = await page.locator('#readbar').boundingBox(), stage = await page.locator('#stage').boundingBox(), hud = await page.locator('#hud').boundingBox();
+    const bar = await page.locator('#readbar').boundingBox(),
+      stage = await page.locator('#stage').boundingBox(),
+      hud = await page.locator('#hud').boundingBox();
     expect(bar.y + bar.height).toBeLessThanOrEqual(stage.y + 0.5);
     expect(bar.y + bar.height).toBeLessThanOrEqual(hud.y);
   });

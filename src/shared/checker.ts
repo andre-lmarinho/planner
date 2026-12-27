@@ -6,12 +6,17 @@ const isSafeId = (value: unknown): value is string => typeof value === 'string' 
 
 type Fields = Record<string, unknown>;
 /** A wrong value as it is quoted in a problem. */
-export const show = (v: unknown) => { const s = JSON.stringify(v); return s === undefined ? String(v) : s.length > 40 ? s.slice(0, 37) + '…' : s; };
+export const show = (v: unknown) => {
+  const s = JSON.stringify(v);
+  return s === undefined ? String(v) : s.length > 40 ? s.slice(0, 37) + '…' : s;
+};
 
 /** Checks data that comes from outside field by field; `fail` throws every problem found, naming the field and where it is. */
 export class Checker {
   problems: string[] = [];
-  add(where: string, what: string) { this.problems.push(`${where}: ${what}`); }
+  add(where: string, what: string) {
+    this.problems.push(`${where}: ${what}`);
+  }
   object(where: string, v: unknown, required = true): v is Fields {
     if (isObject(v)) return true;
     if (v !== undefined) this.add(where, 'must be an object');
@@ -60,7 +65,9 @@ export class Checker {
   fail() {
     const [first, ...rest] = this.problems;
     if (first === undefined) return;
-    const more = rest.length ? ` (and ${rest.length} more: ${rest.slice(0, 2).join('; ')}${rest.length > 2 ? '; …' : ''})` : '';
+    const more = rest.length
+      ? ` (and ${rest.length} more: ${rest.slice(0, 2).join('; ')}${rest.length > 2 ? '; …' : ''})`
+      : '';
     throw new Error(first + more);
   }
 }

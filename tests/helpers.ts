@@ -19,7 +19,14 @@ export type Plan = ReturnType<typeof planFromConfig>;
 export const defaults = (answers: Config = {}): Config => ({ ...clone(DEFAULT), ...answers });
 export const planOf = (answers: Config = {}): Plan => planFromConfig(defaults(answers));
 /** An application of the form. */
-export const app = (id: string, name: string, kind: string, eco: string, framework: string, extra: object = {}) => ({ id, name, kind, eco, framework, ...extra });
+export const app = (id: string, name: string, kind: string, eco: string, framework: string, extra: object = {}) => ({
+  id,
+  name,
+  kind,
+  eco,
+  framework,
+  ...extra,
+});
 export const GO_WORKER = app('a3', 'worker', 'worker', 'go', 'go-worker');
 
 export const promptOf = (doc: ArchitectureDocument): string | null => planFromDocument(doc).prompt?.text ?? null;
@@ -28,5 +35,13 @@ export const prTitles = (text: string): string[] => [...text.matchAll(/^### PR \
 export const issueLines = ({ issues }: Analysis): string[] => issues.map((i) => `${i.level} ${i.code} ${i.refs[0]}`);
 
 /** The same value with every object's keys the other way round. */
-export const reverseKeys = (v: any): any => Array.isArray(v) ? v.map(reverseKeys)
-  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reverseKeys(x)])) : v;
+export const reverseKeys = (v: any): any =>
+  Array.isArray(v)
+    ? v.map(reverseKeys)
+    : v && typeof v === 'object'
+      ? Object.fromEntries(
+          Object.entries(v)
+            .reverse()
+            .map(([k, x]) => [k, reverseKeys(x)]),
+        )
+      : v;

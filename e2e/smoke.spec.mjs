@@ -32,7 +32,11 @@ test('the system map frames a platform around its pieces, and shows what was def
 test('hovering a block of the prompt lights what it is about, in every lens that shows it', async ({ page }) => {
   await openPage(page);
   const block = page.locator('#promptBody [data-refs="db"]').first();
-  for (const [lens, node] of [['arch', '#gNodes .n[data-id="db"]'], ['plan', '#gNodes .n[data-id="db"]'], ['system', '#gSystem .n[data-id="database"]']]) {
+  for (const [lens, node] of [
+    ['arch', '#gNodes .n[data-id="db"]'],
+    ['plan', '#gNodes .n[data-id="db"]'],
+    ['system', '#gSystem .n[data-id="database"]'],
+  ]) {
     await page.click(`[data-lens="${lens}"]`);
     await block.hover();
     await expect(page.locator(node)).toHaveClass(/\bhl\b/);

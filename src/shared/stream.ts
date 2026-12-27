@@ -9,14 +9,22 @@ export async function readText(stream: ReadableStream<Uint8Array>): Promise<stri
   const reader = stream.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const decode = (bytes?: Uint8Array): string => {
-    try { return bytes ? decoder.decode(bytes, { stream: true }) : decoder.decode(); } catch { throw new NotTextError('not UTF-8 text'); }
+    try {
+      return bytes ? decoder.decode(bytes, { stream: true }) : decoder.decode();
+    } catch {
+      throw new NotTextError('not UTF-8 text');
+    }
   };
-  let text = '', size = 0;
+  let text = '',
+    size = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) return text + decode();
     size += value.length;
-    if (size > MAX_DOCUMENT_BYTES) { await reader.cancel(); throw new TooLargeError('too large'); }
+    if (size > MAX_DOCUMENT_BYTES) {
+      await reader.cancel();
+      throw new TooLargeError('too large');
+    }
     text += decode(value);
   }
 }

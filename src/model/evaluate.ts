@@ -26,7 +26,13 @@ interface PieceState {
 }
 
 /** `linked`: it names what meets it, a capability or a piece. */
-interface RequirementState { linked: boolean; met: boolean; by: string[]; missing: Capability[]; missingPieces: string[] }
+interface RequirementState {
+  linked: boolean;
+  met: boolean;
+  by: string[];
+  missing: Capability[];
+  missingPieces: string[];
+}
 
 export interface Evaluation {
   pieces: Record<string, PieceState>;
@@ -40,7 +46,9 @@ export interface Evaluation {
 export function evaluate(doc: ArchitectureDocument, overrides: Overrides = {}): Evaluation {
   const byId = new Map(doc.pieces.map((p) => [p.id, p]));
   const active = new Set(doc.pieces.filter((p) => isActive(doc, p, overrides)).map((p) => p.id));
-  const conns = doc.connections.filter((c) => c.status !== 'removing' && active.has(c.from) && active.has(c.to) && c.from !== c.to);
+  const conns = doc.connections.filter(
+    (c) => c.status !== 'removing' && active.has(c.from) && active.has(c.to) && c.from !== c.to,
+  );
   const ok = new Set<string>();
   const caps = new Map<string, Set<Capability>>([...active].map((id) => [id, new Set<Capability>()]));
 
@@ -50,11 +58,13 @@ export function evaluate(doc: ArchitectureDocument, overrides: Overrides = {}): 
   function supporters(cond: Condition, self: Piece): string[] {
     // A piece may satisfy its own capability needs (Supabase Auth sends its own magic links).
     if ('capability' in cond) return [...active].filter((id) => caps.get(id)!.has(cond.capability));
-    if ('tech' in cond) return [...active].filter((id) => id !== self.id && ok.has(id) && byId.get(id)!.tech === cond.tech);
+    if ('tech' in cond)
+      return [...active].filter((id) => id !== self.id && ok.has(id) && byId.get(id)!.tech === cond.tech);
     const out = new Set<string>();
     for (const c of conns) {
       if (c.kind !== cond.connection || c.to !== self.id) continue;
-      const peer = byId.get(c.from)!, f = cond.peer;
+      const peer = byId.get(c.from)!,
+        f = cond.peer;
       if (f?.kind && peer.kind !== f.kind) continue;
       if (f?.role && peer.app?.role !== f.role) continue;
       if (f?.eco && peer.app?.eco !== f.eco) continue;
@@ -69,11 +79,17 @@ export function evaluate(doc: ArchitectureDocument, overrides: Overrides = {}): 
     changed = false;
     for (const id of active) {
       const p = byId.get(id)!;
-      if (!ok.has(id) && platformOk(p) && pieceConditions(p).every((c) => supporters(c, p).length)) { ok.add(id); changed = true; }
+      if (!ok.has(id) && platformOk(p) && pieceConditions(p).every((c) => supporters(c, p).length)) {
+        ok.add(id);
+        changed = true;
+      }
       if (!ok.has(id)) continue;
       for (const cap of claimedCapabilities(p)) {
         if (caps.get(id)!.has(cap)) continue;
-        if ((CAPABILITY_REQUIRES[cap] || []).every((c) => supporters(c, p).length)) { caps.get(id)!.add(cap); changed = true; }
+        if ((CAPABILITY_REQUIRES[cap] || []).every((c) => supporters(c, p).length)) {
+          caps.get(id)!.add(cap);
+          changed = true;
+        }
       }
     }
   }
@@ -81,14 +97,25 @@ export function evaluate(doc: ArchitectureDocument, overrides: Overrides = {}): 
   const pieces: Record<string, PieceState> = {};
   const requiredBy: Record<string, string[]> = {};
   for (const p of doc.pieces) {
-    if (!active.has(p.id)) { pieces[p.id] = { active: false, ok: false, capabilities: [], unmet: [], supportedBy: [] }; continue; }
+    if (!active.has(p.id)) {
+      pieces[p.id] = { active: false, ok: false, capabilities: [], unmet: [], supportedBy: [] };
+      continue;
+    }
     const unmet: Condition[] = [];
     const sup = new Set<string>();
     if (p.partOf && active.has(p.partOf)) sup.add(p.partOf);
-    for (const c of pieceConditions(p)) { const s = supporters(c, p); if (!s.length) unmet.push(c); s.forEach((x) => sup.add(x)); }
+    for (const c of pieceConditions(p)) {
+      const s = supporters(c, p);
+      if (!s.length) unmet.push(c);
+      s.forEach((x) => sup.add(x));
+    }
     if (ok.has(p.id)) {
       for (const cap of claimedCapabilities(p)) {
-        for (const c of CAPABILITY_REQUIRES[cap] || []) { const s = supporters(c, p); if (!s.length) unmet.push(c); s.forEach((x) => sup.add(x)); }
+        for (const c of CAPABILITY_REQUIRES[cap] || []) {
+          const s = supporters(c, p);
+          if (!s.length) unmet.push(c);
+          s.forEach((x) => sup.add(x));
+        }
       }
     }
     const capabilities = claimedCapabilities(p).filter((cap) => caps.get(p.id)!.has(cap));
@@ -110,7 +137,13 @@ export function evaluate(doc: ArchitectureDocument, overrides: Overrides = {}): 
     const missingPieces = (r.pieces || []).filter((id) => !pieces[id]?.ok);
     (r.pieces || []).filter((id) => pieces[id]?.ok).forEach((x) => by.add(x));
     const linked = !!(needs.length || r.pieces?.length);
-    requirements[r.id] = { linked, met: linked && !missing.length && !missingPieces.length, by: [...by].sort(), missing, missingPieces };
+    requirements[r.id] = {
+      linked,
+      met: linked && !missing.length && !missingPieces.length,
+      by: [...by].sort(),
+      missing,
+      missingPieces,
+    };
   }
 
   return { pieces, requirements, connections: conns.map((c) => c.id).sort(), requiredBy };
@@ -137,26 +170,54 @@ interface Comparison {
 export function compare(doc: ArchitectureDocument, subject: string[]): Comparison {
   const on = Object.fromEntries(subject.map((id) => [id, true]));
   const off = Object.fromEntries(subject.map((id) => [id, false]));
-  const w = evaluate(doc, on), wo = evaluate(doc, off);
+  const w = evaluate(doc, on),
+    wo = evaluate(doc, off);
   const inSubject = new Set(subject);
 
   const along = new Set<string>();
   const queue = [...subject];
   while (queue.length) {
     const id = queue.shift()!;
-    for (const s of w.pieces[id]?.supportedBy || []) if (!inSubject.has(s) && !along.has(s)) { along.add(s); queue.push(s); }
+    for (const s of w.pieces[id]?.supportedBy || [])
+      if (!inSubject.has(s) && !along.has(s)) {
+        along.add(s);
+        queue.push(s);
+      }
   }
-  const ecos = (e: Evaluation) => new Set(doc.pieces.filter((p) => e.pieces[p.id]!.active && p.app).map((p) => p.app!.eco));
-  const ecoWith = ecos(w), ecoWithout = ecos(wo);
-  const caps = [...new Set(subject.flatMap((id) => { const p = pieceById(doc, id); return p ? claimedCapabilities(p) : []; }))].sort();
+  const ecos = (e: Evaluation) =>
+    new Set(doc.pieces.filter((p) => e.pieces[p.id]!.active && p.app).map((p) => p.app!.eco));
+  const ecoWith = ecos(w),
+    ecoWithout = ecos(wo);
+  const caps = [
+    ...new Set(
+      subject.flatMap((id) => {
+        const p = pieceById(doc, id);
+        return p ? claimedCapabilities(p) : [];
+      }),
+    ),
+  ].sort();
 
   return {
     with: w,
     without: wo,
-    requirementsGained: doc.requirements.filter((r) => w.requirements[r.id]!.met && !wo.requirements[r.id]!.met).map((r) => r.id).sort(),
-    piecesBroken: doc.pieces.filter((p) => !inSubject.has(p.id) && w.pieces[p.id]!.ok && wo.pieces[p.id]!.active && !wo.pieces[p.id]!.ok).map((p) => p.id).sort(),
+    requirementsGained: doc.requirements
+      .filter((r) => w.requirements[r.id]!.met && !wo.requirements[r.id]!.met)
+      .map((r) => r.id)
+      .sort(),
+    piecesBroken: doc.pieces
+      .filter((p) => !inSubject.has(p.id) && w.pieces[p.id]!.ok && wo.pieces[p.id]!.active && !wo.pieces[p.id]!.ok)
+      .map((p) => p.id)
+      .sort(),
     bringsAlong: [...along].sort(),
-    alreadyProvided: caps.map((capability) => ({ capability, by: doc.pieces.filter((p) => wo.pieces[p.id]!.capabilities.includes(capability)).map((p) => p.id).sort() })).filter((x) => x.by.length),
+    alreadyProvided: caps
+      .map((capability) => ({
+        capability,
+        by: doc.pieces
+          .filter((p) => wo.pieces[p.id]!.capabilities.includes(capability))
+          .map((p) => p.id)
+          .sort(),
+      }))
+      .filter((x) => x.by.length),
     connections: w.connections.filter((id) => !wo.connections.includes(id)),
     toolchains: [...ecoWith].filter((e) => !ecoWithout.has(e)).sort() as Eco[],
   };

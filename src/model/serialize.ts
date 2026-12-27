@@ -5,19 +5,68 @@ import { checkDocument } from './schema.ts';
 import type { ArchitectureDocument } from './types.ts';
 
 const KEY_ORDER = [
-  'schemaVersion', 'project', 'strategies', 'pieces', 'connections', 'requirements', 'decisions', 'flows',
-  'id', 'name', 'description', 'mode', 'repository',
-  'kind', 'tech', 'custom', 'label', 'status', 'partOf', 'app', 'role', 'eco', 'path',
-  'from', 'to', 'via', 'side',
-  'text', 'source', 'catalogId', 'priority', 'acceptance', 'needs',
-  'subject', 'question', 'reason', 'outcome', 'condition', 'requirements', 'alternatives', 'decidedBy', 'decidedOn', 'cost',
-  'title', 'steps', 'piece', 'checks',
-  'settings', 'provides', 'pieces', 'notes', 'docs',
+  'schemaVersion',
+  'project',
+  'strategies',
+  'pieces',
+  'connections',
+  'requirements',
+  'decisions',
+  'flows',
+  'id',
+  'name',
+  'description',
+  'mode',
+  'repository',
+  'kind',
+  'tech',
+  'custom',
+  'label',
+  'status',
+  'partOf',
+  'app',
+  'role',
+  'eco',
+  'path',
+  'from',
+  'to',
+  'via',
+  'side',
+  'text',
+  'source',
+  'catalogId',
+  'priority',
+  'acceptance',
+  'needs',
+  'subject',
+  'question',
+  'reason',
+  'outcome',
+  'condition',
+  'requirements',
+  'alternatives',
+  'decidedBy',
+  'decidedOn',
+  'cost',
+  'title',
+  'steps',
+  'piece',
+  'checks',
+  'settings',
+  'provides',
+  'pieces',
+  'notes',
+  'docs',
 ];
-const rank = (k: string) => { const i = KEY_ORDER.indexOf(k); return i < 0 ? KEY_ORDER.length : i; };
+const rank = (k: string) => {
+  const i = KEY_ORDER.indexOf(k);
+  return i < 0 ? KEY_ORDER.length : i;
+};
 
 function orderedKeys(o: Record<string, unknown>): string[] {
-  return Object.keys(o).filter((k) => o[k] !== undefined).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  return Object.keys(o)
+    .filter((k) => o[k] !== undefined)
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
 /** One line: `{ "id": "web", "kind": "app" }`, with keys in the fixed order. */
@@ -39,7 +88,9 @@ export function serialize(doc: ArchitectureDocument): string {
   const out = orderedKeys(top).map((k) => {
     const items = top[k];
     if (!Array.isArray(items)) return `  ${JSON.stringify(k)}: ${line(items)}`;
-    return items.length ? `  ${JSON.stringify(k)}: [\n${items.map((x) => '    ' + line(x)).join(',\n')}\n  ]` : `  ${JSON.stringify(k)}: []`;
+    return items.length
+      ? `  ${JSON.stringify(k)}: [\n${items.map((x) => '    ' + line(x)).join(',\n')}\n  ]`
+      : `  ${JSON.stringify(k)}: []`;
   });
   return '{\n' + out.join(',\n') + '\n}\n';
 }
@@ -48,7 +99,11 @@ export const documentFingerprint = (doc: ArchitectureDocument): string => finger
 
 export function parseDocument(text: string): ArchitectureDocument {
   let raw: unknown;
-  try { raw = JSON.parse(text); } catch { throw new Error('not valid JSON'); }
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error('not valid JSON');
+  }
   checkDocument(raw);
   const d = raw as ArchitectureDocument;
   return {

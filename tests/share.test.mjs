@@ -6,9 +6,14 @@ import { MAX_DOCUMENT_BYTES } from '../src/shared/stream.ts';
 import { turistarText } from './helpers.ts';
 
 test('a document and a configuration survive the link, editable or read-only', async () => {
-  for (const kind of ['doc', 'config']) for (const read of [false, true]) {
-    assert.deepEqual(await readShareFragment('#' + await shareFragment(kind, turistarText, read)), { kind, text: turistarText, read });
-  }
+  for (const kind of ['doc', 'config'])
+    for (const read of [false, true]) {
+      assert.deepEqual(await readShareFragment('#' + (await shareFragment(kind, turistarText, read))), {
+        kind,
+        text: turistarText,
+        read,
+      });
+    }
 });
 
 test('the link needs no escaping, and is short enough to paste', async () => {
@@ -18,7 +23,8 @@ test('the link needs no escaping, and is short enough to paste', async () => {
 });
 
 test('a fragment that carries no architecture is not a shared link', async () => {
-  for (const f of ['', '#', '#plan', '#flow=write&open=auth', '#system']) assert.equal(await readShareFragment(f), null);
+  for (const f of ['', '#', '#plan', '#flow=write&open=auth', '#system'])
+    assert.equal(await readShareFragment(f), null);
 });
 
 test('a damaged or oversized link is refused with a reason', async () => {

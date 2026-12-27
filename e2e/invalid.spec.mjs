@@ -1,7 +1,23 @@
 import fs from 'node:fs';
-import { CONFIG_KEY, DOC_KEY, expect, importFile, link, openLink, openPage, reopen, saved, state, test, TURISTAR, turistarWith } from './helpers.mjs';
+import {
+  CONFIG_KEY,
+  DOC_KEY,
+  expect,
+  importFile,
+  link,
+  openLink,
+  openPage,
+  reopen,
+  saved,
+  state,
+  test,
+  TURISTAR,
+  turistarWith,
+} from './helpers.mjs';
 
-const BROKEN = turistarWith((d) => { d.pieces[0].kind = 'library'; });
+const BROKEN = turistarWith((d) => {
+  d.pieces[0].kind = 'library';
+});
 
 test('importing a broken document says what is wrong and keeps the saved work', async ({ page }) => {
   await openPage(page, { storage: { [DOC_KEY]: TURISTAR } });
@@ -43,7 +59,9 @@ test('unreadable saved work opens the form, and is kept for download until it is
 });
 
 test('a broken saved configuration opens the example and is kept', async ({ page }) => {
-  await openPage(page, { storage: { [CONFIG_KEY]: JSON.stringify({ apps: [{ id: 'a1', name: 'web', kind: 'robot' }] }) } });
+  await openPage(page, {
+    storage: { [CONFIG_KEY]: JSON.stringify({ apps: [{ id: 'a1', name: 'web', kind: 'robot' }] }) },
+  });
   expect((await state(page)).name).toBe('acme');
   await expect(page.locator('#savedbar')).toContainText('"robot" is not one of');
 });

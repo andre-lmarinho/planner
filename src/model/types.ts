@@ -1,4 +1,15 @@
-import type { AppRole, Capability, Condition, ConnectionKind, Eco, Outcome, PieceKind, Priority, Side, Status } from '../catalog/vocabulary.ts';
+import type {
+  AppRole,
+  Capability,
+  Condition,
+  ConnectionKind,
+  Eco,
+  Outcome,
+  PieceKind,
+  Priority,
+  Side,
+  Status,
+} from '../catalog/vocabulary.ts';
 
 /* The architecture document. Requirements met, issues, the plan and the prompt are derived from it. */
 
@@ -70,8 +81,17 @@ export interface Decision {
   cost?: string;
 }
 
-interface FlowStep { piece: string; side?: Side; via?: string; checks?: string[] }
-interface Flow { id: string; title: string; steps: FlowStep[] }
+interface FlowStep {
+  piece: string;
+  side?: Side;
+  via?: string;
+  checks?: string[];
+}
+interface Flow {
+  id: string;
+  title: string;
+  steps: FlowStep[];
+}
 
 interface Project {
   id: string;
@@ -97,13 +117,31 @@ export interface ArchitectureDocument {
 export type IssueLevel = 'block' | 'warn' | 'info';
 
 export type IssueCode =
-  | 'doc.duplicate-id' | 'doc.unknown-ref' | 'connection.self'
-  | 'piece.unknown-tech' | 'piece.custom-unnamed' | 'piece.app-missing' | 'piece.platform-inactive'
-  | 'piece.requires-unmet' | 'piece.unjustified' | 'piece.redundant' | 'piece.orphan' | 'piece.removable'
-  | 'decision.missing' | 'decision.pending' | 'decision.duplicate' | 'decision.reason-missing'
-  | 'decision.condition-missing' | 'decision.already-solved' | 'decision.gains-nothing'
-  | 'decision.deploy-undecided' | 'removal.reason-missing' | 'removal.not-adopted'
-  | 'requirement.acceptance-missing' | 'requirement.unlinked' | 'requirement.unmet'
+  | 'doc.duplicate-id'
+  | 'doc.unknown-ref'
+  | 'connection.self'
+  | 'piece.unknown-tech'
+  | 'piece.custom-unnamed'
+  | 'piece.app-missing'
+  | 'piece.platform-inactive'
+  | 'piece.requires-unmet'
+  | 'piece.unjustified'
+  | 'piece.redundant'
+  | 'piece.orphan'
+  | 'piece.removable'
+  | 'decision.missing'
+  | 'decision.pending'
+  | 'decision.duplicate'
+  | 'decision.reason-missing'
+  | 'decision.condition-missing'
+  | 'decision.already-solved'
+  | 'decision.gains-nothing'
+  | 'decision.deploy-undecided'
+  | 'removal.reason-missing'
+  | 'removal.not-adopted'
+  | 'requirement.acceptance-missing'
+  | 'requirement.unlinked'
+  | 'requirement.unmet'
   | 'project.no-requirements';
 
 export interface Issue {

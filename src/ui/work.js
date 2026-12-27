@@ -11,24 +11,44 @@ import { parseDocument, serialize } from '../model/serialize.ts';
  */
 export const SOURCES = {
   form: {
-    key:'bootstrap-planner.config.v3', what:'configuration', noun:'configuration', linkKind:'config',
-    read:text => readConfig(JSON.parse(text)), write:JSON.stringify, plan:planFromConfig, nameIn:c => c.name || 'unnamed',
+    key: 'bootstrap-planner.config.v3',
+    what: 'configuration',
+    noun: 'configuration',
+    linkKind: 'config',
+    read: (text) => readConfig(JSON.parse(text)),
+    write: JSON.stringify,
+    plan: planFromConfig,
+    nameIn: (c) => c.name || 'unnamed',
   },
   document: {
-    key:'bootstrap-planner.document.v1', what:'document', noun:'architecture', linkKind:'doc',
-    read:parseDocument, write:serialize, plan:planFromDocument, nameIn:d => d.project.name,
+    key: 'bootstrap-planner.document.v1',
+    what: 'document',
+    noun: 'architecture',
+    linkKind: 'doc',
+    read: parseDocument,
+    write: serialize,
+    plan: planFromDocument,
+    nameIn: (d) => d.project.name,
   },
 };
-export const textOf = work => SOURCES[work.source].write(work.value);
-export const readWork = ({source, text, form}) => ({source, value:SOURCES[source].read(text), ...(form ? {form:SOURCES.form.read(form)} : {})});
-export const planOf = work => SOURCES[work.source].plan(work.value);
+export const textOf = (work) => SOURCES[work.source].write(work.value);
+export const readWork = ({ source, text, form }) => ({
+  source,
+  value: SOURCES[source].read(text),
+  ...(form ? { form: SOURCES.form.read(form) } : {}),
+});
+export const planOf = (work) => SOURCES[work.source].plan(work.value);
 
 /** "architecture “acme”", for a sentence about work that is only text. */
-export function workLabel({source, text, form}){
-  const {noun, nameIn} = SOURCES[source];
+export function workLabel({ source, text, form }) {
+  const { noun, nameIn } = SOURCES[source];
   let label = `saved ${noun}`;
-  try { label = `${noun} “${nameIn(JSON.parse(text))}”`; } catch { /* named without its name */ }
-  return form ? `${label} and the ${workLabel({source:'form', text:form})}` : label;
+  try {
+    label = `${noun} “${nameIn(JSON.parse(text))}”`;
+  } catch {
+    /* named without its name */
+  }
+  return form ? `${label} and the ${workLabel({ source: 'form', text: form })}` : label;
 }
 
-export const example = () => ({source:'form', value:normalize(DEFAULT)});
+export const example = () => ({ source: 'form', value: normalize(DEFAULT) });

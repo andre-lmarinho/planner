@@ -1,10 +1,33 @@
-import { CONFIG_KEY, DOC_KEY, expect, importFile, link, openLink, openPage, reopen, saved, state, test, TURISTAR, turistarWith } from './helpers.mjs';
+import {
+  CONFIG_KEY,
+  DOC_KEY,
+  expect,
+  importFile,
+  link,
+  openLink,
+  openPage,
+  reopen,
+  saved,
+  state,
+  test,
+  TURISTAR,
+  turistarWith,
+} from './helpers.mjs';
 
-const OTHER = JSON.stringify({ name: 'other', apps: [{ id: 'a1', name: 'web', kind: 'web', eco: 'ts', framework: 'nextjs' }] });
+const OTHER = JSON.stringify({
+  name: 'other',
+  apps: [{ id: 'a1', name: 'web', kind: 'web', eco: 'ts', framework: 'nextjs' }],
+});
 
 /** Answers the next confirmation with `accept` and returns its text. */
 function answer(page, accept) {
-  return new Promise((resolve) => page.once('dialog', async (d) => { const m = d.message(); accept ? await d.accept() : await d.dismiss(); resolve(m); }));
+  return new Promise((resolve) =>
+    page.once('dialog', async (d) => {
+      const m = d.message();
+      accept ? await d.accept() : await d.dismiss();
+      resolve(m);
+    }),
+  );
 }
 
 test('import: cancelling keeps everything as it was', async ({ page }) => {
@@ -35,7 +58,10 @@ test('import: confirming keeps the previous work, and restoring swaps them back'
 
 test('nothing to lose: the untouched example is replaced without asking', async ({ page }) => {
   let asked = false;
-  page.on('dialog', (d) => { asked = true; d.dismiss(); });
+  page.on('dialog', (d) => {
+    asked = true;
+    d.dismiss();
+  });
   await openPage(page);
   await openLink(page, 'doc', TURISTAR);
   await expect.poll(async () => (await state(page)).name).toBe('Turistar');
@@ -59,7 +85,10 @@ test('an editable link asks before it replaces saved work; cancelling leaves the
 
 test('read-only saves nothing; making an editable copy asks, and keeps the previous work', async ({ page }) => {
   let dialogs = 0;
-  page.on('dialog', (d) => { dialogs++; d.dismiss(); });
+  page.on('dialog', (d) => {
+    dialogs++;
+    d.dismiss();
+  });
   await openPage(page, { storage: { [DOC_KEY]: TURISTAR }, hash: await link('config', OTHER, true) });
   await expect.poll(async () => (await state(page)).readOnly).toBe(true);
   expect(dialogs).toBe(0);
@@ -114,12 +143,22 @@ test('from one read-only link to another, whatever each one shows', async ({ pag
   const mine = JSON.stringify({ ...JSON.parse(OTHER), name: 'mine', strategy: 'per-tech' });
   await openPage(page, { storage: { [CONFIG_KEY]: mine } });
   await page.click('[data-lens="plan"]');
-  const open = async (kind, text) => { const h = await link(kind, text, true); await page.evaluate((x) => { location.hash = x; }, h); };
+  const open = async (kind, text) => {
+    const h = await link(kind, text, true);
+    await page.evaluate((x) => {
+      location.hash = x;
+    }, h);
+  };
   await open('doc', TURISTAR);
   await expect(page.locator('body')).toHaveClass(/present/);
   await page.locator('#gSystem .n[data-id="supabase-realtime"]').click();
   await expect(page.locator('#detail')).toBeVisible();
-  await open('doc', turistarWith((d) => { d.project.name = 'Second'; }));
+  await open(
+    'doc',
+    turistarWith((d) => {
+      d.project.name = 'Second';
+    }),
+  );
   await expect.poll(async () => (await state(page)).name).toBe('Second');
   await expect(page.locator('#detail')).toBeHidden(); // it told about the first one
   await open('config', JSON.stringify({ ...JSON.parse(OTHER), strategy: 'single' }));
@@ -129,9 +168,26 @@ test('from one read-only link to another, whatever each one shows', async ({ pag
 });
 
 test('a link that cannot be drawn leaves the own work open, editable and saved as it was', async ({ page }) => {
-  await openPage(page, { storage: { [DOC_KEY]: turistarWith((d) => { d.project.name = 'mine'; }) } });
-  await page.evaluate(() => Object.defineProperty(document.getElementById('about'), 'innerHTML', { set() { throw new Error('no room'); } }));
-  await page.evaluate((x) => { location.hash = x; }, await link('doc', TURISTAR, true));
+  await openPage(page, {
+    storage: {
+      [DOC_KEY]: turistarWith((d) => {
+        d.project.name = 'mine';
+      }),
+    },
+  });
+  await page.evaluate(() =>
+    Object.defineProperty(document.getElementById('about'), 'innerHTML', {
+      set() {
+        throw new Error('no room');
+      },
+    }),
+  );
+  await page.evaluate(
+    (x) => {
+      location.hash = x;
+    },
+    await link('doc', TURISTAR, true),
+  );
   await expect(page.locator('#toast')).toContainText('Could not open it: no room');
   expect(await state(page)).toMatchObject({ name: 'mine', readOnly: false });
   await expect(page.locator('body')).not.toHaveClass(/readonly|present/);

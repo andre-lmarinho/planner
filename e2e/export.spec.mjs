@@ -1,8 +1,13 @@
 import { expect, openPage, prs, saved, state, test } from './helpers.mjs';
 
-test('an existing repository missing only Resend opens in the decisions with only Resend to build, hosting still deferred', async ({ page }) => {
+test('an existing repository missing only Resend opens in the decisions with only Resend to build, hosting still deferred', async ({
+  page,
+}) => {
   let dialogs = 0;
-  page.on('dialog', (d) => { dialogs++; d.accept(); });
+  page.on('dialog', (d) => {
+    dialogs++;
+    d.accept();
+  });
   await openPage(page, { hash: 'open=repo' });
   await page.click('[data-q="repoType"][data-v="existing"]');
   await page.click('[data-presentall="1"]');
@@ -24,9 +29,13 @@ test('an existing repository missing only Resend opens in the decisions with onl
   await expect(page.locator('#promptMeta')).toContainText('1 PR inside');
 });
 
-test('the form says what the document plans differently: one PR per change, and scopes it cannot carry', async ({ page }) => {
+test('the form says what the document plans differently: one PR per change, and scopes it cannot carry', async ({
+  page,
+}) => {
   await openPage(page, { hash: 'open=repo' });
-  await expect(page.locator('.todoc')).toContainText(/into \d+ PRs; the document plans one PR per change, so it has \d+\./);
+  await expect(page.locator('.todoc')).toContainText(
+    /into \d+ PRs; the document plans one PR per change, so it has \d+\./,
+  );
   await page.click('[data-q="repoType"][data-v="existing"]');
   await page.click('[data-presentall="1"]');
   await page.click('[data-present="logging"]');

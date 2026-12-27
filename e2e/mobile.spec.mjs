@@ -2,18 +2,25 @@ import { expect, link, openPage, serveGithub, test, TURISTAR } from './helpers.m
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-const noSideScroll = (page) => page.evaluate((width) => document.documentElement.scrollWidth <= innerWidth && innerWidth <= width, page.viewportSize().width);
+const noSideScroll = (page) =>
+  page.evaluate(
+    (width) => document.documentElement.scrollWidth <= innerWidth && innerWidth <= width,
+    page.viewportSize().width,
+  );
 const transform = (page) => page.locator('#viewport').getAttribute('transform');
 /** Touches through the DevTools protocol: `steps` lists, per moment, the fingers down as [x, y]. */
 async function touch(page, steps) {
   const cdp = await page.context().newCDPSession(page);
   const points = (ps) => ps.map(([x, y], id) => ({ x, y, id }));
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(steps[0]) });
-  for (const s of steps.slice(1)) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(s) });
+  for (const s of steps.slice(1))
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(s) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('a phone at 390 px: the map without sideways scroll, moved and zoomed by touch, details in a sheet', async ({ page }) => {
+test('a phone at 390 px: the map without sideways scroll, moved and zoomed by touch, details in a sheet', async ({
+  page,
+}) => {
   await serveGithub(page);
   await openPage(page, { hash: 'gh=andre-lmarinho/turistar' });
   await expect(page.locator('body')).toHaveClass(/present/);
@@ -31,7 +38,20 @@ test('a phone at 390 px: the map without sideways scroll, moved and zoomed by to
   const moved = await transform(page);
   expect(moved).not.toBe(before);
   // Two fingers zoom it.
-  await touch(page, [[[150, 400], [250, 400]], [[130, 400], [270, 400]], [[100, 400], [300, 400]]]);
+  await touch(page, [
+    [
+      [150, 400],
+      [250, 400],
+    ],
+    [
+      [130, 400],
+      [270, 400],
+    ],
+    [
+      [100, 400],
+      [300, 400],
+    ],
+  ]);
   const k = (t) => +/scale\(([\d.]+)\)/.exec(t)[1];
   expect(k(await transform(page))).toBeGreaterThan(k(moved));
   // A tap on a piece opens its details in a sheet that closes.
@@ -69,7 +89,9 @@ test('a read-only document link at 360 px has no sideways scroll either', async 
   await expect(page.locator('#about')).toBeVisible();
 });
 
-test('a tap works straight from the field that was being typed in, and an editable copy goes back to the page width', async ({ page }) => {
+test('a tap works straight from the field that was being typed in, and an editable copy goes back to the page width', async ({
+  page,
+}) => {
   await openPage(page, { hash: await link('doc', TURISTAR, true) });
   await page.locator('#btnShare').tap();
   await expect(page.locator('#share')).toBeVisible();

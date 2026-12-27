@@ -7,10 +7,12 @@ import type { ArchitectureDocument, Decision, Piece, Requirement } from './types
 
 /* What an architecture document says about its own pieces, requirements and decisions. */
 
-export const pieceById = (doc: ArchitectureDocument, id: string): Piece | undefined => doc.pieces.find((p) => p.id === id);
+export const pieceById = (doc: ArchitectureDocument, id: string): Piece | undefined =>
+  doc.pieces.find((p) => p.id === id);
 
 /** The decision that says whether a piece comes: the first one about it. Any other is history. */
-export const decisionOn = (doc: ArchitectureDocument, pieceId: string): Decision | undefined => doc.decisions.find((d) => d.subject.pieces.includes(pieceId));
+export const decisionOn = (doc: ArchitectureDocument, pieceId: string): Decision | undefined =>
+  doc.decisions.find((d) => d.subject.pieces.includes(pieceId));
 
 export const removalDecisionId = (pieceId: string): string => `remove-${pieceId}`;
 /** Why a piece leaves. Only the decision with that id: any other about the piece is the history of why it came. */
@@ -55,20 +57,30 @@ export const isRequirementRef = (ref: string): boolean => ref.startsWith(require
 /** The name of whatever a ref points to: a piece, a requirement or a decision. */
 export function nameOfRef(doc: ArchitectureDocument, ref: string): string {
   if (pieceById(doc, ref)) return nameOfPiece(doc, ref);
-  return doc.requirements.find((r) => requirementRef(r.id) === ref)?.text || doc.decisions.find((d) => d.id === ref)?.question.trim() || ref;
+  return (
+    doc.requirements.find((r) => requirementRef(r.id) === ref)?.text ||
+    doc.decisions.find((d) => d.id === ref)?.question.trim() ||
+    ref
+  );
 }
 
 /** What a ref is about on the map: a decision's pieces, the two ends of a connection, or the ref itself. */
 export function nodesOfRef(doc: ArchitectureDocument, ref: string): string[] {
   if (pieceById(doc, ref)) return [ref];
   const connection = doc.connections.find((c) => c.id === ref);
-  return doc.decisions.find((d) => d.id === ref)?.subject.pieces || (connection ? [connection.from, connection.to] : [ref]);
+  return (
+    doc.decisions.find((d) => d.id === ref)?.subject.pieces || (connection ? [connection.from, connection.to] : [ref])
+  );
 }
 
 /** The same document with every list sorted by id, so the order of a file never changes what is derived from it. */
 export function sortedDocument(doc: ArchitectureDocument): ArchitectureDocument {
   return {
-    ...doc, pieces: sortedById(doc.pieces), connections: sortedById(doc.connections), requirements: sortedById(doc.requirements),
-    decisions: sortedById(doc.decisions), flows: sortedById(doc.flows),
+    ...doc,
+    pieces: sortedById(doc.pieces),
+    connections: sortedById(doc.connections),
+    requirements: sortedById(doc.requirements),
+    decisions: sortedById(doc.decisions),
+    flows: sortedById(doc.flows),
   };
 }

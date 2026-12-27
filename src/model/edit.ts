@@ -9,13 +9,26 @@ import type { ArchitectureDocument, Requirement } from './types.ts';
 
 /** The usual connection from an application to a piece of each kind. */
 export const DEFAULT_CONNECTION: Partial<Record<PieceKind, ConnectionKind>> = {
-  database: 'reads-writes', 'analytics-db': 'writes', cache: 'reads-writes', queue: 'publishes', realtime: 'subscribes', auth: 'authenticates',
-  storage: 'reads-writes', search: 'reads', email: 'calls', payments: 'calls', external: 'calls', observability: 'calls',
+  database: 'reads-writes',
+  'analytics-db': 'writes',
+  cache: 'reads-writes',
+  queue: 'publishes',
+  realtime: 'subscribes',
+  auth: 'authenticates',
+  storage: 'reads-writes',
+  search: 'reads',
+  email: 'calls',
+  payments: 'calls',
+  external: 'calls',
+  observability: 'calls',
 };
 
 /** A new id from `base`, unique across every list of the document. */
 export function uniqueId(doc: ArchitectureDocument, base: string): string {
-  return uniqueName(slug(base).slice(0, 32) || 'item', [...doc.pieces, ...doc.connections, ...doc.requirements, ...doc.decisions, ...doc.flows].map((x) => x.id));
+  return uniqueName(
+    slug(base).slice(0, 32) || 'item',
+    [...doc.pieces, ...doc.connections, ...doc.requirements, ...doc.decisions, ...doc.flows].map((x) => x.id),
+  );
 }
 
 interface Proposal {
@@ -37,7 +50,10 @@ interface Proposal {
 }
 
 /** Adds a proposed piece, its proposed connection and a pending decision (or joins `x.decision`). Returns their ids. */
-export function proposePiece(doc: ArchitectureDocument, x: Proposal): { piece: string; connection: string | null; decision: string } {
+export function proposePiece(
+  doc: ArchitectureDocument,
+  x: Proposal,
+): { piece: string; connection: string | null; decision: string } {
   const custom = x.tech === 'custom';
   const isApp = x.kind === 'app' && !!x.app;
   const techLabel = custom ? (x.name || '').trim() : pieceTech(x.tech)?.label || x.tech;
@@ -45,7 +61,9 @@ export function proposePiece(doc: ArchitectureDocument, x: Proposal): { piece: s
   const label = name || techLabel;
   const piece = uniqueId(doc, isApp ? name || x.app!.role : custom ? label : x.tech);
   doc.pieces.push({
-    id: piece, kind: x.kind, tech: x.tech,
+    id: piece,
+    kind: x.kind,
+    tech: x.tech,
     ...(custom ? { custom: { name: techLabel } } : {}),
     ...(isApp && name && name !== techLabel ? { label: name } : {}),
     status: 'proposed',
@@ -55,19 +73,35 @@ export function proposePiece(doc: ArchitectureDocument, x: Proposal): { piece: s
   if (x.from) connection = addConnection(doc, x.from, piece, x.connection || DEFAULT_CONNECTION[x.kind] || 'calls');
   else if (x.to) connection = addConnection(doc, piece, x.to, x.connection || 'calls');
   const joined = x.decision ? doc.decisions.find((d) => d.id === x.decision) : undefined;
-  if (joined) { joined.subject.pieces.push(piece); return { piece, connection, decision: joined.id }; }
+  if (joined) {
+    joined.subject.pieces.push(piece);
+    return { piece, connection, decision: joined.id };
+  }
   return { piece, connection, decision: addBringDecision(doc, piece, (x.question || '').trim()) };
 }
 function addBringDecision(doc: ArchitectureDocument, piece: string, question = ''): string {
   const id = uniqueId(doc, `bring-${piece}`);
-  doc.decisions.push({ id, subject: { pieces: [piece] }, question: question || `Bring ${nameOfPiece(doc, piece)}?`, reason: '', outcome: 'pending' });
+  doc.decisions.push({
+    id,
+    subject: { pieces: [piece] },
+    question: question || `Bring ${nameOfPiece(doc, piece)}?`,
+    reason: '',
+    outcome: 'pending',
+  });
   return id;
 }
 
 /** Adds a proposed connection between two pieces of the document. Returns its id, or null when it cannot be added. */
-export function addConnection(doc: ArchitectureDocument, from: string, to: string, kind: ConnectionKind): string | null {
+export function addConnection(
+  doc: ArchitectureDocument,
+  from: string,
+  to: string,
+  kind: ConnectionKind,
+): string | null {
   if (from === to || !pieceById(doc, from) || !pieceById(doc, to)) return null;
-  const same = doc.connections.find((c) => c.from === from && c.to === to && c.kind === kind && c.status !== 'removing');
+  const same = doc.connections.find(
+    (c) => c.from === from && c.to === to && c.kind === kind && c.status !== 'removing',
+  );
   if (same) return same.id;
   const id = uniqueId(doc, `${from}-${kind}-${to}`);
   doc.connections.push({ id, from, to, kind, status: 'proposed' });
@@ -94,18 +128,32 @@ export function fixesFor(doc: ArchitectureDocument, pieceId: string): Fix[] {
   const p = pieceById(doc, pieceId);
   if (!p || p.status === 'removing') return [];
   // A proposal is looked at as if its decision were adopted: what it would still miss.
-  const on = Object.fromEntries((p.status === 'proposed' ? decisionOn(doc, pieceId)?.subject.pieces || [pieceId] : []).map((id) => [id, true]));
-  const ev = evaluate(doc, on), st = ev.pieces[pieceId];
+  const on = Object.fromEntries(
+    (p.status === 'proposed' ? decisionOn(doc, pieceId)?.subject.pieces || [pieceId] : []).map((id) => [id, true]),
+  );
+  const ev = evaluate(doc, on),
+    st = ev.pieces[pieceId];
   if (!st?.active) return [];
   const fixes: Fix[] = [];
   for (const c of st.unmet) {
     if ('connection' in c) {
-      const f = c.peer, worker = f?.role === 'worker';
-      const candidates = doc.pieces.filter((q) => q.id !== pieceId && q.kind === 'app' && ev.pieces[q.id]!.active
-        && (!f?.role || q.app?.role === f.role) && (!f?.eco || q.app?.eco === f.eco)).map((q) => q.id).sort();
+      const f = c.peer,
+        worker = f?.role === 'worker';
+      const candidates = doc.pieces
+        .filter(
+          (q) =>
+            q.id !== pieceId &&
+            q.kind === 'app' &&
+            ev.pieces[q.id]!.active &&
+            (!f?.role || q.app?.role === f.role) &&
+            (!f?.eco || q.app?.eco === f.eco),
+        )
+        .map((q) => q.id)
+        .sort();
       const eco = f?.eco || pieceTech(p.tech)?.eco || 'ts';
       if (worker || !candidates.length) fixes.push({ type: 'add-worker', piece: pieceId, eco, adds: 'worker' });
-      if (candidates.length) fixes.push({ type: 'connect-app', piece: pieceId, connection: c.connection, candidates, worker });
+      if (candidates.length)
+        fixes.push({ type: 'connect-app', piece: pieceId, connection: c.connection, candidates, worker });
     } else {
       const tech = 'capability' in c ? CAPABILITY_TECH[c.capability] : c.tech;
       const spec = tech ? pieceTech(tech) : null;
@@ -120,12 +168,27 @@ export function applyFix(doc: ArchitectureDocument, fix: Fix, choice?: string): 
   const p = pieceById(doc, fix.piece);
   const open = p?.status === 'proposed' ? decisionOn(doc, fix.piece) : undefined;
   const decision = open && open.outcome !== 'reject' ? open.id : undefined;
-  if (fix.type === 'connect-app') return choice && fix.candidates.includes(choice) ? addConnection(doc, choice, fix.piece, fix.connection) : null;
+  if (fix.type === 'connect-app')
+    return choice && fix.candidates.includes(choice) ? addConnection(doc, choice, fix.piece, fix.connection) : null;
   if (fix.type === 'add-worker') {
     const fw = frameworksFor('worker', fix.eco)[0];
-    return proposePiece(doc, { kind: 'app', tech: fw || 'custom', name: fix.adds, app: { role: 'worker', eco: fix.eco }, to: fix.piece, connection: 'consumes', ...(decision ? { decision } : {}) }).piece;
+    return proposePiece(doc, {
+      kind: 'app',
+      tech: fw || 'custom',
+      name: fix.adds,
+      app: { role: 'worker', eco: fix.eco },
+      to: fix.piece,
+      connection: 'consumes',
+      ...(decision ? { decision } : {}),
+    }).piece;
   }
-  return proposePiece(doc, { kind: fix.kind, tech: fix.tech, from: fix.piece, connection: 'reads-writes', ...(decision ? { decision } : {}) }).piece;
+  return proposePiece(doc, {
+    kind: fix.kind,
+    tech: fix.tech,
+    from: fix.piece,
+    connection: 'reads-writes',
+    ...(decision ? { decision } : {}),
+  }).piece;
 }
 
 /** A pending decision for a proposed piece that has none. Returns its id. */
@@ -137,7 +200,9 @@ export function openDecision(doc: ArchitectureDocument, pieceId: string): string
 /** A decision whose pieces are all proposed is a proposal: it can be dropped. */
 export function isProposal(doc: ArchitectureDocument, decisionId: string): boolean {
   const d = doc.decisions.find((x) => x.id === decisionId);
-  return !!d && d.subject.pieces.length > 0 && d.subject.pieces.every((id) => pieceById(doc, id)?.status === 'proposed');
+  return (
+    !!d && d.subject.pieces.length > 0 && d.subject.pieces.every((id) => pieceById(doc, id)?.status === 'proposed')
+  );
 }
 
 /** Removes a proposal: its decision, its pieces and every connection and link to them. */
@@ -147,7 +212,11 @@ export function dropProposal(doc: ArchitectureDocument, decisionId: string): voi
   doc.decisions = doc.decisions.filter((d) => d.id !== decisionId);
   doc.pieces = doc.pieces.filter((p) => !gone.has(p.id));
   doc.connections = doc.connections.filter((c) => !gone.has(c.from) && !gone.has(c.to));
-  for (const r of doc.requirements) if (r.pieces) { r.pieces = r.pieces.filter((id) => !gone.has(id)); if (!r.pieces.length) delete r.pieces; }
+  for (const r of doc.requirements)
+    if (r.pieces) {
+      r.pieces = r.pieces.filter((id) => !gone.has(id));
+      if (!r.pieces.length) delete r.pieces;
+    }
   for (const f of doc.flows) f.steps = f.steps.filter((s) => !gone.has(s.piece));
 }
 
@@ -158,8 +227,17 @@ export function markRemoval(doc: ArchitectureDocument, pieceId: string, reason =
   p.status = 'removing';
   const id = removalDecisionId(pieceId);
   const d = doc.decisions.find((x) => x.id === id);
-  if (d) { d.reason = reason || d.reason; d.outcome = 'adopt'; }
-  else doc.decisions.push({ id, subject: { pieces: [pieceId] }, question: `Remove ${nameOfPiece(doc, pieceId)}?`, reason, outcome: 'adopt' });
+  if (d) {
+    d.reason = reason || d.reason;
+    d.outcome = 'adopt';
+  } else
+    doc.decisions.push({
+      id,
+      subject: { pieces: [pieceId] },
+      question: `Remove ${nameOfPiece(doc, pieceId)}?`,
+      reason,
+      outcome: 'adopt',
+    });
   return id;
 }
 
@@ -171,16 +249,32 @@ export function cancelRemoval(doc: ArchitectureDocument, pieceId: string): void 
   doc.decisions = doc.decisions.filter((d) => d.id !== removalDecisionId(pieceId));
 }
 
-type DecisionField = 'question' | 'reason' | 'outcome' | 'condition' | 'alternatives' | 'decidedBy' | 'decidedOn' | 'cost';
+type DecisionField =
+  | 'question'
+  | 'reason'
+  | 'outcome'
+  | 'condition'
+  | 'alternatives'
+  | 'decidedBy'
+  | 'decidedOn'
+  | 'cost';
 
 /** Writes a field of a decision as it was typed. An optional field left empty is removed. */
 export function editDecision(doc: ArchitectureDocument, decisionId: string, field: DecisionField, value: string): void {
   const d = doc.decisions.find((x) => x.id === decisionId);
   if (!d) return;
-  if (field === 'outcome') { d.outcome = value as Outcome; if (value !== 'defer') delete d.condition; }
-  else if (field === 'question' || field === 'reason') d[field] = value;
-  else if (field === 'alternatives') { const names = value.split(',').map((x) => x.trim()).filter(Boolean); if (names.length) d.alternatives = names; else delete d.alternatives; }
-  else if (value.trim()) d[field] = value;
+  if (field === 'outcome') {
+    d.outcome = value as Outcome;
+    if (value !== 'defer') delete d.condition;
+  } else if (field === 'question' || field === 'reason') d[field] = value;
+  else if (field === 'alternatives') {
+    const names = value
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (names.length) d.alternatives = names;
+    else delete d.alternatives;
+  } else if (value.trim()) d[field] = value;
   else delete d[field];
 }
 
@@ -191,7 +285,11 @@ export function addRequirement(doc: ArchitectureDocument, text: string): string 
   return id;
 }
 
-export function editRequirement(doc: ArchitectureDocument, id: string, patch: Partial<Pick<Requirement, 'priority' | 'acceptance' | 'pieces'>>): void {
+export function editRequirement(
+  doc: ArchitectureDocument,
+  id: string,
+  patch: Partial<Pick<Requirement, 'priority' | 'acceptance' | 'pieces'>>,
+): void {
   const r = doc.requirements.find((x) => x.id === id);
   if (!r) return;
   Object.assign(r, patch);

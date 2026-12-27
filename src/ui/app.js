@@ -11,17 +11,27 @@ import { drawRail, openQuestion } from './rail/rail.js';
 import { drawPrevious, drawUnreadable } from './replace.js';
 import { onUpdate, state, update } from './state.js';
 
-onMap({about:markPrompt, pick:id => openQuestion(...placeOf(id)), openPiece:openDetail, presentation});
-onUpdate(options => { drawLink(); drawPrevious(); drawRail(options); drawPresentation(); drawMap(); drawPrompt(); drawHeader(); drawIssues(); });
+onMap({ about: markPrompt, pick: (id) => openQuestion(...placeOf(id)), openPiece: openDetail, presentation });
+onUpdate((options) => {
+  drawLink();
+  drawPrevious();
+  drawRail(options);
+  drawPresentation();
+  drawMap();
+  drawPrompt();
+  drawHeader();
+  drawIssues();
+});
 
-onShortcut(key => {
+onShortcut((key) => {
   if (key === '[') togglePanel('rail');
   if (key === ']') togglePanel('prompt');
 });
 
 /* For the browser console and the end-to-end tests. */
-window.__planner = {state, update, setLens};
+window.__planner = { state, update, setLens };
 
-drawUnreadable(); expectLink();
+drawUnreadable();
+expectLink();
 update();
 openLink();

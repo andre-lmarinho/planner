@@ -17,7 +17,9 @@ async function adopt(page, reason) {
   await page.locator('.deced [data-decf="reason"]').blur();
 }
 
-test('BullMQ in the Turistar: worker and Redis from the screen, one decision, PRs in dependency order', async ({ page }) => {
+test('BullMQ in the Turistar: worker and Redis from the screen, one decision, PRs in dependency order', async ({
+  page,
+}) => {
   await openTuristar(page);
   await propose(page, { kind: 'queue', tech: 'bullmq' });
   const fixes = page.locator('.deced .fixes');
@@ -30,7 +32,11 @@ test('BullMQ in the Turistar: worker and Redis from the screen, one decision, PR
   await expect(page.locator('#oneBadge')).toHaveCSS('opacity', '1');
   expect(await prs(page)).toEqual(['Add Redis', 'Add worker', 'Add BullMQ']);
   const doc = await page.evaluate(() => window.__planner.state.doc);
-  expect(doc.decisions.find((d) => d.subject.pieces.includes('bullmq')).subject.pieces).toEqual(['bullmq', 'worker', 'redis']);
+  expect(doc.decisions.find((d) => d.subject.pieces.includes('bullmq')).subject.pieces).toEqual([
+    'bullmq',
+    'worker',
+    'redis',
+  ]);
 });
 
 test('Kafka: the blocked prompt offers to connect an existing app', async ({ page }) => {
@@ -64,7 +70,9 @@ test('an application can be proposed, and a proposal connected to an existing pi
   await expect(page.locator('#promptBody')).toContainText('places-api `reads-writes` PostgreSQL');
 });
 
-test('Stripe: its keys and the webhook to maintain are shown, and the estimate of the team goes into the prompt', async ({ page }) => {
+test('Stripe: its keys and the webhook to maintain are shown, and the estimate of the team goes into the prompt', async ({
+  page,
+}) => {
   await openTuristar(page);
   await propose(page, { kind: 'payments', tech: 'stripe' });
   const cost = page.locator('.deced .cost');
@@ -73,7 +81,9 @@ test('Stripe: its keys and the webhook to maintain are shown, and the estimate o
   await expect(cost).toContainText('Stripe: managed by the vendor');
   await page.fill('.deced [data-decf="cost"]', 'One person on call for webhook failures.');
   await adopt(page, 'Paid plans.');
-  await expect(page.locator('#promptBody')).toContainText('Estimated cost (team): One person on call for webhook failures.');
+  await expect(page.locator('#promptBody')).toContainText(
+    'Estimated cost (team): One person on call for webhook failures.',
+  );
 });
 
 test('a button works at the first click, straight from the field that was being typed in', async ({ page }) => {
@@ -91,7 +101,11 @@ test('the keyboard goes on from the field it leaves and the button it presses', 
   await openTuristar(page);
   await page.click('[data-propopen]');
   await page.click('[data-propgo]');
-  const focused = () => page.evaluate(() => { const el = document.activeElement; return { ...el.dataset }; });
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return { ...el.dataset };
+    });
   await page.locator('.deced [data-decf="question"]').focus();
   await page.keyboard.type('Search?');
   await page.keyboard.press('Tab');

@@ -56,7 +56,7 @@ npm run build   # writes dist/index.html
 Open `dist/index.html` in a browser. It is a single file with no runtime dependencies.
 
 ```bash
-npm run check                     # lint, build, type check and unit tests
+npm run check                     # format, lint, build, type check and unit tests
 npx playwright install chromium   # once, for the browser tests
 npm run test:e2e
 ```
